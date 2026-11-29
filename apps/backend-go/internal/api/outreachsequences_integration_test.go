@@ -312,6 +312,41 @@ func TestViewerCanList(t *testing.T) {
 	}
 }
 
+func TestEditSequenceDraftKeepsReviewedVersion(t *testing.T) {
+	e := newOseqEnv(t)
+	_, created, _ := e.as("alice", "", "POST", "/api/outreach/sequences", `{"name":"Research draft"}`)
+	path := "/api/outreach/sequences/" + created["id"].(string)
+	_, original, _ := e.as("alice", "", "GET", path, "")
+	payload := func(updated any) string {
+		body, err := json.Marshal(map[string]any{"updated_at": updated, "steps": []map[string]any{
+			{"step_number": 0, "subject": "Edited introduction", "body_html": "<p>Hi</p>", "delay_hours": 0},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	edit := payload(original["updated_at"])
+	if code, _, _ := e.as("erin", "", "PUT", path+"/draft", edit); code != 403 {
+		t.Fatalf("editor update: %d", code)
+	}
+	if code, _, raw := e.as("alice", "", "PUT", path+"/draft", edit); code != 200 {
+		t.Fatalf("first revision: %d %s", code, raw)
+	}
+	if code, _, _ := e.as("alice", "", "PUT", path+"/draft", edit); code != 409 {
+		t.Fatalf("stale update: %d", code)
+	}
+	_, got, _ := e.as("alice", "", "GET", path, "")
+	if got["status"] != "draft" || got["steps"].([]any)[0].(map[string]any)["subject"] != "Edited introduction" {
+		t.Fatalf("reviewed changes not saved as draft: %v", got)
+	}
+	e.as("alice", "", "PUT", path, `{"status":"paused"}`)
+	_, paused, _ := e.as("alice", "", "GET", path, "")
+	if code, _, _ := e.as("alice", "", "PUT", path+"/draft", payload(paused["updated_at"])); code != 409 {
+		t.Fatalf("non-draft update: %d", code)
+	}
+}
+
 func TestUpdateOnlyGivenFieldsPersisted(t *testing.T) {
 	e := newOseqEnv(t)
 	_, m, _ := e.as("alice", "", "POST", "/api/outreach/sequences", `{"name":"keep","description":"d","daily_limit":7,"send_window_tz":"Asia/Kolkata","consent_basis":"consent"}`)

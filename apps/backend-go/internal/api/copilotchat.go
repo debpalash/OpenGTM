@@ -175,11 +175,12 @@ func chatInvalidBody() *chatBodyErr {
 
 // chatRequest is the validated body of POST /api/copilotkit.
 type chatRequest struct {
-	Messages       []map[string]any
-	Context        string
-	ConversationID string
-	Approved       []copilot.Approved
-	LastUser       string
+	Messages        []map[string]any
+	CompanyResearch bool
+	Context         string
+	ConversationID  string
+	Approved        []copilot.Approved
+	LastUser        string
 }
 
 // parseChatBody validates the body like the Python handler reads it (body.get with defaults) while
@@ -250,6 +251,13 @@ func parseChatBody(r io.Reader, max int64) (chatRequest, *chatBodyErr) {
 		return req, berr
 	}
 	req.Approved = approved
+	if value, exists := body["company_research"]; exists {
+		enabled, ok := value.(bool)
+		if !ok || (enabled && (len(approved) > 0 || strings.TrimSpace(req.LastUser) == "")) {
+			return req, chatInvalidBody()
+		}
+		req.CompanyResearch = enabled
+	}
 	return req, nil
 }
 
@@ -488,7 +496,8 @@ func (h *chatHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Deps: copilot.Deps{Pool: h.d.Pool, Settings: h.settings, ToolTimeout: h.toolTimeout,
 			TurnTimeout: h.turnTimeout, Log: h.log, Budget: h.budget},
 		WS: res.WorkspaceID, Slug: res.Slug, UID: res.UserID, ConvID: convID, Auth: res,
-		OpenFault: func() bool { return !lazy.Started() },
+		CompanyResearch: req.CompanyResearch,
+		OpenFault:       func() bool { return !lazy.Started() },
 	}
 	tn.Engine = h.engine(res.WorkspaceID)
 	if h.configure != nil {
@@ -612,6 +621,14 @@ func (h *chatHandler) openConversation(ctx context.Context, res copilotauth.Reso
 // assemble builds the llm messages: the system prompt, the trusted tool context of the owned
 // conversation, the memory block, the application context, then the client's messages, all sanitised.
 func (h *chatHandler) assemble(ctx context.Context, tn *copilot.Turn, res copilotauth.Resolved, convID string, req chatRequest) ([]map[string]any, error) {
+	if req.CompanyResearch {
+		// The inspector draft already carries the facts the operator chose to send.
+		// Keep other records, past tool results and recalled memories out of this answer.
+		return []map[string]any{
+			{"role": "system", "content": "Help the user prepare for a first conversation using only the saved company facts in the current message. Follow their question. For first-call questions, write three distinct numbered, open-ended questions to ask the customer directly. Tie each to a supplied business fact. Treat hypotheses as questions. Attribute the information to the saved company record. Never invent events, people, priorities, or sources."},
+			{"role": "user", "content": req.LastUser},
+		}, nil
+	}
 	// build_system_prompt in Go; like Python a stats failure renders "Pipeline stats unavailable".
 	var prompt string
 	err := tenancy.InWorkspace(ctx, h.d.Pool, res.WorkspaceID, func(tx pgx.Tx) error {

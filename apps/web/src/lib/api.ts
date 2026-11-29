@@ -704,6 +704,7 @@ export interface ChatStreamEvent {
 export interface StreamChatOpts {
   signal?: AbortSignal
   approvedToolCalls?: ApprovedToolCall[]
+  companyResearch?: boolean
 }
 
 export async function streamChat(
@@ -729,6 +730,7 @@ export async function streamChat(
     body: JSON.stringify({
       messages,
       conversation_id: conversationId,
+      ...(opts.companyResearch ? { company_research: true } : {}),
       ...(opts.approvedToolCalls?.length ? { approved_tool_calls: opts.approvedToolCalls } : {}),
     }),
   })
@@ -1317,6 +1319,9 @@ export const updateSequence = (
 
 export const deleteSequence = (id: string): Promise<{ status: string }> =>
   apiSend(`${OUT}/sequences/${id}`, "DELETE")
+
+export const saveSequenceDraft = (id: string, updatedAt: string | null, steps: SeqStep[]): Promise<{ id: string }> =>
+  apiSend(`${OUT}/sequences/${encodeURIComponent(id)}/draft`, "PUT", { updated_at: updatedAt, steps })
 
 export const startSequence = (id: string): Promise<{ status: string }> =>
   apiSend(`${OUT}/sequences/${id}/start`, "POST")

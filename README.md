@@ -93,6 +93,12 @@ The preview keeps import and enrichment as separate actions.
 
 Open the desktop app and choose **This computer** on Windows, enter a server URL, or install a backend on your Linux server over SSH. On mobile, enter the server URL and sign in. The release notes list signing details and SHA-256 checksums. See the [native app guide](apps/native/README.md) for installation, backups, and agent access.
 
+### Try one account from research to outreach
+
+In a development build, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
+
+As a workspace administrator, choose **Draft outreach** on the company, edit the message, and save. Use **Edit draft** to revise it later. The new sequence starts with zero recipients. Drafting works with the model and email sender disconnected. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
+
 ### Self-host with Docker
 
 You need **Git, Docker with Compose v2, and roughly 4 GB of available RAM**.

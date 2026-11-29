@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Maximize2, MessageCircle, X } from "lucide-react"
-import { OPEN_QUICK_CHAT, type QuickChatRequest } from "./events"
+import { Building2, Maximize2, MessageCircle, X } from "lucide-react"
+import { getActiveWorkspace } from "@/lib/auth"
+import { OPEN_QUICK_CHAT, isCompanyChatContext, type CompanyChatContext, type QuickChatRequest } from "./events"
 import "./quick-chat.css"
 
 const ChatPage = lazy(() => import("@/pages/chat"))
@@ -13,9 +14,11 @@ export function WorkspaceAssistant() {
   const full = /^\/chat(?:\/|$)/.test(location.pathname)
   const routeId = full ? new URLSearchParams(location.search).get("id") : null
   const [session, setSession] = useState({ id: routeId, key: 0 })
+  const [origin, setOrigin] = useState<{ sessionKey: number; record: CompanyChatContext }>()
+  const company = origin?.sessionKey === session.key && isCompanyChatContext(origin.record, getActiveWorkspace()) ? origin.record : undefined
   const [used, setUsed] = useState(full)
   const [open, setOpen] = useState(false)
-  const [request, setRequest] = useState<{ sessionKey: number; draft?: string }>()
+  const [request, setRequest] = useState<{ sessionKey: number; draft?: string; companyResearch?: boolean }>()
   const panel = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -55,13 +58,14 @@ export function WorkspaceAssistant() {
     if (route.current.full) route.current.navigate(`/chat?id=${encodeURIComponent(id)}`, { replace: true })
   }, [])
 
-  const summon = useCallback((draft?: string) => {
+  const summon = useCallback((draft?: string, record?: CompanyChatContext) => {
+    if (record) setOrigin({ sessionKey: session.key, record })
     if (!full && !open) {
       returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setUsed(true)
       setOpen(true)
     }
-    setRequest({ sessionKey: session.key, draft })
+    setRequest({ sessionKey: session.key, draft, companyResearch: !!record && !!draft })
   }, [full, open, session.key])
 
   const dismiss = () => {
@@ -71,10 +75,11 @@ export function WorkspaceAssistant() {
     requestAnimationFrame(() => (target?.isConnected ? target : trigger.current)?.focus({ preventScroll: true }))
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onRequest = (event: Event) => {
-      const draft = (event as CustomEvent<QuickChatRequest>).detail?.draft
-      summon(typeof draft === "string" ? draft : undefined)
+      const detail = (event as CustomEvent<QuickChatRequest>).detail
+      if (detail?.record !== undefined && !isCompanyChatContext(detail.record, getActiveWorkspace())) return
+      summon(typeof detail?.draft === "string" ? detail.draft : undefined, detail?.record)
     }
     const overlayActive = () => Boolean(document.querySelector('[aria-modal="true"]:not([hidden]), dialog:modal') ||
       document.activeElement?.closest('[role="menu"], [role="alertdialog"]'))
@@ -97,6 +102,19 @@ export function WorkspaceAssistant() {
     }
   }, [summon])
 
+  const returnToCompany = company && (
+    <button type="button" className="quick-chat-record" title={`Return to ${company.name}`} aria-label={`Return to ${company.name}`}
+      onClick={() => {
+        if (!isCompanyChatContext(company, getActiveWorkspace())) return
+        const query = new URLSearchParams(location.pathname === "/companies" ? location.search : "")
+        query.set("record", company.recordId)
+        setOpen(false)
+        navigate({ pathname: "/companies", search: query.toString() })
+      }}>
+      <Building2 aria-hidden="true" /><span>{company.name}</span>
+    </button>
+  )
+
   return <>
     <button ref={trigger} hidden={full || open} className="quick-chat-launch" type="button" onClick={() => summon()}
       aria-label="Open quick chat" title="Open quick chat" aria-haspopup="dialog" aria-expanded={false} aria-controls="workspace-assistant"
@@ -113,10 +131,12 @@ export function WorkspaceAssistant() {
           dismiss()
         }
       }}>
+      {full && company && <div className="quick-chat-heading">{returnToCompany}</div>}
       {!full && <header className="quick-chat-heading">
         <MessageCircle aria-hidden="true" /><h2>Quick chat</h2>
+        {returnToCompany}
         <button type="button" title="Open full assistant" aria-label="Open full assistant"
-          onClick={() => navigate(session.id ? `/chat?id=${encodeURIComponent(session.id)}` : "/chat")}><Maximize2 /></button>
+          onClick={() => { setOpen(false); navigate(session.id ? `/chat?id=${encodeURIComponent(session.id)}` : "/chat") }}><Maximize2 /></button>
         <button type="button" title="Close quick chat" aria-label="Close quick chat" onClick={dismiss}><X /></button>
       </header>}
       {(used || full) && <div className="quick-chat-body">

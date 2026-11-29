@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Building2,
   Check,
+  ChevronDown,
   CircleHelp,
   Clock3,
   FileSpreadsheet,
@@ -75,7 +76,7 @@ export default function OverviewPage() {
             </Link>
             <Button
               onClick={() => void query.refetch()}
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label="Refresh workspace overview"
               disabled={query.isFetching}
@@ -222,37 +223,6 @@ export default function OverviewPage() {
                   </div>
                 )}
               </section>
-              {data.imports.length > 0 && (
-                <section className="workbench-panel overview-imports">
-                  <SectionHeading title="Recent imports" />
-                  <div className="overview-import-list">
-                    {data.imports.map((batch, index) => (
-                      <div
-                        className="overview-import"
-                        key={`${batch.source}:${batch.created_at}:${index}`}
-                      >
-                        <span className="overview-import-icon">
-                          <Check aria-hidden="true" />
-                        </span>
-                        <div>
-                          <strong>
-                            {batch.source.replace(/^import:/, "")}
-                          </strong>
-                          <span>
-                            {number.format(batch.imported)} accepted
-                            {batch.rejected
-                              ? ` · ${number.format(batch.rejected)} rejected`
-                              : ""}
-                          </span>
-                        </div>
-                        <time dateTime={batch.created_at}>
-                          {relativeTime(batch.created_at)}
-                        </time>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
             </div>
             <aside className="overview-sidebar">
               {(data.failed_workbooks > 0 || gaps > 0 || data.companies_needing_domain > 0) && (
@@ -309,8 +279,39 @@ export default function OverviewPage() {
                 )}
                 </section>
               )}
-              <section className="workbench-panel overview-shortcuts">
-                <SectionHeading title="Workspace tools" />
+              {data.imports.length > 0 && (
+                <section className="workbench-panel overview-imports">
+                  <SectionHeading title="Recent imports" />
+                  <div className="overview-import-list">
+                    {data.imports.map((batch, index) => (
+                      <div
+                        className="overview-import"
+                        key={`${batch.source}:${batch.created_at}:${index}`}
+                      >
+                        <span className="overview-import-icon">
+                          <Check aria-hidden="true" />
+                        </span>
+                        <div>
+                          <strong>
+                            {batch.source.replace(/^import:/, "")}
+                          </strong>
+                          <span>
+                            {number.format(batch.imported)} accepted
+                            {batch.rejected
+                              ? ` · ${number.format(batch.rejected)} rejected`
+                              : ""}
+                          </span>
+                        </div>
+                        <time dateTime={batch.created_at}>
+                          {relativeTime(batch.created_at)}
+                        </time>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <details className="workbench-panel overview-shortcuts">
+                <summary><h2>Workspace tools</h2><ChevronDown aria-hidden="true" /></summary>
                 <Link to="/sources">
                   <Sparkles aria-hidden="true" />
                   <span>Data sources</span>
@@ -326,7 +327,7 @@ export default function OverviewPage() {
                   <span>Assistant</span>
                   <ArrowUpRight aria-hidden="true" />
                 </Link>
-              </section>
+              </details>
             </aside>
           </div>
         </div>

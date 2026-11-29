@@ -271,7 +271,7 @@ interface ChatPageProps {
   activeConvId: string | null
   onConversationCreated: (id: string) => void
   compact: boolean
-  request?: { draft?: string }
+  request?: { draft?: string; companyResearch?: boolean }
 }
 
 export default function ChatPage({ activeConvId, onConversationCreated, compact, request }: ChatPageProps) {
@@ -297,12 +297,14 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
   const inputRef = useRef<ComposerHandle>(null)
   const editRef = useRef<HTMLTextAreaElement>(null)
   const appliedRequest = useRef<ChatPageProps["request"]>(undefined)
+  const companyResearchDraft = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (!request || appliedRequest.current === request) return
     appliedRequest.current = request
     if (request.draft) {
+      companyResearchDraft.current = request.companyResearch === true
       const suggestion = request.draft
       setInput(previous => previous.trim() ? `${previous}\n${suggestion}` : suggestion)
     }
@@ -314,6 +316,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
 
   useEffect(() => {
     if (!draft || activeConvId) return
+    companyResearchDraft.current = false
     setInput(draft)
     const next = new URLSearchParams(searchParams)
     next.delete("draft")
@@ -326,6 +329,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     const onDraft = (event: Event) => {
       const nextDraft = (event as CustomEvent<{ draft?: string }>).detail?.draft
       if (!nextDraft) return
+      companyResearchDraft.current = false
       setInput(nextDraft)
       requestAnimationFrame(() => inputRef.current?.focus())
     }
@@ -359,7 +363,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
   const sendMessages = useCallback(async (
     history: Array<{ role: string; content: string }>,
     optimistic: ChatMessage[],
-    opts: { approvedToolCalls?: ApprovedToolCall[] } = {},
+    opts: { approvedToolCalls?: ApprovedToolCall[]; companyResearch?: boolean } = {},
   ) => {
     setOptimisticMessages(optimistic)
     setIsLoading(true)
@@ -416,7 +420,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
         }
         if (event.warning) toast.warning(event.warning)
         if (event.error) toast.error(event.error)
-      }, { signal: ac.signal, approvedToolCalls: opts.approvedToolCalls })
+      }, { ...opts, signal: ac.signal })
 
       if (currentConvId) {
         await queryClient.invalidateQueries({ queryKey: queryKeys.conversations.detail(currentConvId) })
@@ -469,6 +473,8 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
   const handleSend = useCallback(async (override?: string) => {
     const text = (override ?? input).trim()
     if (!text || isLoading) return
+    const companyResearch = override === undefined && companyResearchDraft.current
+    companyResearchDraft.current = false
 
     const userMsg: ChatMessage = {
       id: randomId(),
@@ -482,7 +488,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     setInput("")
     const history = serverMessages.map(m => ({ role: m.role, content: m.content || "" }))
     history.push({ role: "user", content: text })
-    await sendMessages(history, [userMsg])
+    await sendMessages(history, [userMsg], { companyResearch })
   }, [input, isLoading, activeConvId, serverMessages, sendMessages])
 
   // ── Edit & resubmit ──
@@ -553,7 +559,10 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     <Composer
       ref={inputRef}
       value={input}
-      onChange={setInput}
+      onChange={text => {
+        if (!text.trim()) companyResearchDraft.current = false
+        setInput(text)
+      }}
       onSend={handleSend}
       onStop={handleStop}
       isLoading={isLoading}

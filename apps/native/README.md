@@ -31,7 +31,7 @@ The Windows build was verified with a fresh install. During a development upgrad
 
 ## Quick chat in development builds
 
-While signed in, open the chat bubble to ask a question from the current page. In a company record, **Ask Assistant** prepares a first-call question using the company's name, domain and industry. Edit the draft and choose **Send** when ready. Press **Escape** in the panel to return to the page, or choose **Open full assistant** to continue in the same conversation.
+While signed in, open the chat bubble to ask a question from the current page. In a company record, **Ask Assistant** prepares first-call questions using saved company facts, with public sources and research dates when available. Edit the prompt and choose **Send** when ready. Select the company name to reopen its record, press **Escape** to minimize chat, or choose **Open full assistant** to continue in the same conversation.
 
 On desktop, choose **Quick chat** from the Workspace menu or the tray. Enable **Global quick chat shortcut** in the Workspace menu to summon it from another app with **Ctrl+Shift+Space** (**⌘⇧Space** on macOS). In the browser, the same shortcut works while OpenGTM has focus.
 
@@ -54,7 +54,7 @@ The files live under `~/opengtm-desktop-server/app` and Docker uses the project 
 
 On **Overview**, select **Install Global 100 demo**. Open **Global 100 account research** for the ranked list, or **Records → Companies** for the company websites. The snapshot uses the first 100 companies in the [2026 Fortune Global 500 by revenue](https://fortune.com/ranking/global500/2026/). Each record includes a link to its source profile. **Remove demo workspace** on its Overview deletes the workspace and its edits. Reinstalling creates a fresh copy.
 
-Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. **Review sequence** turns the brief into an editable opt-in sequence. Company marks are bundled for offline use. The pack includes observed nameservers for every domain and dated registry information where available. **Website details** records the latest readable page, and **Domain registration and DNS** runs a separate lookup on demand.
+Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. In the published preview, **Outreach brief → Review sequence** opens an editable opt-in sequence. In development builds, **Draft outreach** is on the company overview and also works for companies without a brief. Saving creates a draft with zero recipients. Company marks are bundled for offline use. **Website details** shows the latest readable page. **Domain registration and DNS** shows observed nameservers and dated registry information where available.
 
 **Engage → Outreach → Account research introduction** contains an initial email and a follow-up after 72 hours. Enrollment starts empty. To try your own inbox, add a person with that address and their company, use **Verify email** on the person’s record, select the person in **Records → People**, and enroll them in the sequence. Supply the consent source. Set the sender, password and mailing address in **Settings → Email**, then start the sequence and check its sends log.
 
@@ -81,7 +81,7 @@ opengtm --profile team agent-config
 opengtm --endpoint https://gtm.example.org/mcp agent-config codex
 ```
 
-Use the output of `agent-config` in a client that supports stdio MCP. The optional `opengtm --profile local agent claude "Read Company ID …"` adapter requires a separately installed and authenticated Claude CLI. The protocol bridge also works independently of that adapter.
+To try a read, open a company in the same workspace, choose **Copy company ID**, and ask your connected client to call `get_company` with that `company_id`. The response includes the shared record version and its saved fields, including source URLs when available. The optional `opengtm --profile local agent claude "Read Company ID …"` adapter requires a separately installed and authenticated Claude CLI.
 
 For a remote CLI profile, start the optional authenticated MCP endpoint on your self-hosted server from the repository root.
 

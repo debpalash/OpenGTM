@@ -2,7 +2,7 @@ import { RecordTable } from "@/features/records/collection/record-table"
 import { ColumnConfiguration } from "@/features/records/collection/column-configuration"
 import { useColumnLayout } from "@/features/records/collection/use-column-layout"
 import { useUrlSearchInput } from "@/lib/use-url-search-input"
-import { useDeferredValue, useState, useRef } from "react"
+import { useDeferredValue, useEffect, useState, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
@@ -115,6 +115,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
   }
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const returnFocus = useRef<HTMLElement | null>(null)
+  const afterEditorClose = useRef<(() => void) | null>(null)
   const setView = (key: string, value: string) => {
     setSelected(new Set())
     setParams(
@@ -297,7 +298,13 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       return next
     })
   }
-  function closeEditor() {
+  function closeEditor(afterClose?: () => void) {
+    afterEditorClose.current = afterClose ?? (() => {
+      const target = returnFocus.current?.isConnected
+        ? returnFocus.current
+        : document.querySelector<HTMLElement>("[data-page-title]")
+      target?.focus()
+    })
     setEditor(null)
     setParams(
       (previous) => {
@@ -307,13 +314,17 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       },
       { replace: true }
     )
-    requestAnimationFrame(() => {
-      const target = returnFocus.current?.isConnected
-        ? returnFocus.current
-        : document.querySelector<HTMLElement>("[data-page-title]")
-      target?.focus()
-    })
   }
+  useEffect(() => {
+    if (recordID || editor || !afterEditorClose.current) return
+    const frame = requestAnimationFrame(() => {
+      const afterClose = afterEditorClose.current
+      afterEditorClose.current = null
+      afterClose?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [recordID, editor])
+
   const emptyCollection = query.isSuccess && query.data.total === 0 && !searchInput.value && !search && !deferred && filter === "all" && offset === 0
   const checkedOnPage = rows.filter((row) => selected.has(row.id)).length
   return (

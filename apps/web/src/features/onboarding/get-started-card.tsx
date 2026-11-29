@@ -92,7 +92,7 @@ export function GetStartedCard() {
         {announcement}
       </div>
       {visible && state && (
-        <section className="workbench-panel getstarted" aria-labelledby="getstarted-title">
+        <section className="workbench-panel getstarted" data-expanded={expanded} aria-labelledby="getstarted-title">
           <div className="getstarted-head">
             <h2 id="getstarted-title">Get started</h2>
             <div className="getstarted-head-side">

@@ -10,6 +10,13 @@ A representative journey starts with a company CSV. An operator previews the imp
 
 ## Interface direction
 
+**Product goal.** Make daily work feel calm and predictable across web, desktop, and mobile. Judge the experience by following one account from sign-in to a saved outreach draft.
+
+- People can see which server they are signing into and reach their company list directly from the demo.
+- The company’s sources stay within reach while researching or editing. Returning from chat restores the same company and list filters.
+- The message gets the most space in the draft editor. Delivery settings expand on demand. Saving, revising, enrolling, and activating are distinct actions.
+- At phone width, form fields and primary actions fit the viewport. At desktop width, dense data can use the available space while reading and writing areas keep a comfortable line length. Check focus, touch targets, and contrast in both themes.
+
 Use OpenBot as the primary reference for most **app-level interactions**. Its persistent workspaces, resumable queues, per-agent sessions, shared files, and visible task ownership translate naturally to long-running research. OpenGTM owns the visual implementation, terminology, copy, icons, and assets. The reference repository publishes PolyForm Noncommercial terms and lists a separate commercial licensing contact. Direct reuse of upstream materials would require a separate rights decision for our distribution. [OpenBot product reference](https://github.com/nightly-labs/openbot#what-works) · [License](https://github.com/nightly-labs/openbot/blob/main/LICENSE) · [Notice](https://github.com/nightly-labs/openbot/blob/main/NOTICE)
 
 | Surface | Proposed OpenGTM behavior | Existing site foundation |

@@ -1,7 +1,7 @@
 {
   "name": "opengtm-desktop",
   "version": "0.1.20",
-  "engineComponentVersion": "0.1.5",
+  "engineComponentVersion": "0.1.6",
   "description": "Local and connected OpenGTM workspaces",
   "author": "OpenGTM contributors",
   "private": true,

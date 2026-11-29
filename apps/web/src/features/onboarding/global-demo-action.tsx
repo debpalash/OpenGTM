@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Globe, Loader2 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { toast } from "@/lib/notify"
 
 export function GlobalDemoAction() {
+  const navigate = useNavigate()
   const { activeWorkspaceId, workspaces, user, switchWorkspace, refreshWorkspaces } = useAuth()
   const demo = workspaces.find(w => w.id.startsWith("demo100-") && w.owner_id === user?.id)
   const inside = !!demo && demo.id === activeWorkspaceId
@@ -44,7 +45,10 @@ export function GlobalDemoAction() {
           if (!res.ok) throw new Error(res.status === 404 ? "Update this server to install the demo." : (await res.json()).detail || "Could not install demo")
           id = (await res.json()).id as string
         }
-        if (await switchWorkspace(id)) toast.success("Global 100 demo opened")
+        if (await switchWorkspace(id)) {
+          navigate("/companies")
+          toast.success("Global 100 demo opened")
+        }
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Demo workspace unavailable")

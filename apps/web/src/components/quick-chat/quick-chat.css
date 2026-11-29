@@ -30,7 +30,7 @@
   box-shadow: 0 6px 28px rgb(0 0 0 / 18%);
 }
 .quick-chat-launch[hidden], .quick-chat-panel[hidden] { display: none; }
-.quick-chat-full { position: absolute; inset: 0; }
+.quick-chat-full { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .quick-chat-heading { display: flex; gap: 8px; align-items: center; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--border); }
 .quick-chat-heading h2 { flex: 1; font-size: .875rem; font-weight: 600; }
 .quick-chat-heading svg { width: 17px; height: 17px; }
@@ -47,3 +47,14 @@
   }
   .quick-chat-heading button { width: 44px; height: 44px; }
 }
+.quick-chat-heading .quick-chat-record {
+  display: inline-flex;
+  width: auto;
+  max-width: 45%;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  font-size: .8125rem;
+}
+.quick-chat-record svg { flex-shrink: 0; }
+.quick-chat-record span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

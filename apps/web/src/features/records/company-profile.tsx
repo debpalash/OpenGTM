@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { useCanRole } from "@/components/gate"
+import { useRole } from "@/lib/automation-hooks"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowUpRight } from "lucide-react"
@@ -58,7 +58,8 @@ function DomainDetails({record,readOnly,onChanged}:{record:SharedRecord;readOnly
 }
 
 export function CompanyProfile({ record, readOnly, onChanged, onPeople }: { record: SharedRecord; readOnly: boolean; onChanged: () => void; onPeople: () => void }) {
-  const { allowed: canDraft } = useCanRole("admin")
+  const { canAdmin } = useRole()
+  const workspace = getActiveWorkspace()
   const f = record.fields
   const site = websiteObservation(f)
   const parents = corporateParents(f)
@@ -84,6 +85,9 @@ export function CompanyProfile({ record, readOnly, onChanged, onPeople }: { reco
     <div className="profile-actions">
       <Evidence value={f.website} label="Website" /><Evidence value={f.source_url} label="Company source" />
       <Button size="sm" variant="outline" disabled={readOnly} onClick={() => setFinding(true)}>Find contacts</Button>
+      {!readOnly && canAdmin && workspace && <Link className="record-external-link"
+        to={{ pathname: "/outreach", search: "?" + new URLSearchParams({ company: record.id, workspace }) }}>
+        Draft outreach <ArrowUpRight aria-hidden="true" /></Link>}
       {activity.data && <Button size="sm" variant="ghost" onClick={onPeople}>{activity.data.people} linked · {activity.data.with_email} with email</Button>}
     </div>
     {activity.isError && <button onClick={() => void activity.refetch()}>Retry contact and outreach history</button>}
@@ -107,7 +111,6 @@ export function CompanyProfile({ record, readOnly, onChanged, onPeople }: { reco
     {factText(f.outreach_draft) && <details><summary>Outreach brief</summary>
       <dl>{[["Business units", f.business_units], ["Roles to research", f.target_roles], ["Fit hypothesis", f.fit_hypothesis], ["Timing signal", f.why_now || "Unconfirmed"], ["Draft", f.outreach_draft]].map(([label, value]) => <div key={String(label)}><dt>{String(label)}</dt><dd>{factText(value)}</dd></div>)}</dl>
       <div className="profile-actions"><Evidence value={f.research_source_url} label="Research source" />{factText(f.research_checked_at)}
-      {canDraft && <Link className="record-external-link" to="/outreach" state={{ brief: { workspace: getActiveWorkspace(), name: factText(f.name), draft: factText(f.outreach_draft), source: factText(f.research_source_url) } }}>Review sequence <ArrowUpRight /></Link>}
       <Button size="sm" variant="outline" onClick={async () => { if (await copyText(factText(f.outreach_draft))) toast.success("Draft copied"); else toast.error("Copy failed") }}>Copy draft</Button></div>
     </details>}
     {!!activity.data?.activity.length && <details><summary>Outreach activity</summary><ul>{activity.data.activity.map((a,i) => <li key={i}><strong>{a.event}</strong> · {a.subject}<br/>{a.to_email} · {new Date(a.at).toLocaleString()}</li>)}</ul></details>}
