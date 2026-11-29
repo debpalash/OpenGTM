@@ -29,9 +29,8 @@ async function run() {
       'opengtm-desktop-runtime:local', '-c', entry, '/opt/opengtm/engine.py', 'serve')
     const origin = 'http://' + docker('port', container, '43123/tcp')
     const deadline = Date.now() + 90000
-    while (true) {
-      try { if ((await fetch(origin + '/healthz')).ok) break } catch { /* booting */ }
-      if (Date.now() > deadline) throw new Error('Disposable API did not start.')
+    while (docker('exec', container, '/opt/opengtm/engine.py', 'status') !== 'ready') {
+      if (Date.now() > deadline) throw new Error('Disposable engine did not become ready.')
       await delay(400)
     }
     const token = docker('exec', container, '/opt/opengtm/engine.py', 'setup-token')
