@@ -1,0 +1,19 @@
+FROM debian:bookworm-slim AS compiler
+ARG REV=e74c92e84236b2bab3f3c77bee4ead94928be360
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl g++ cmake make
+RUN mkdir -p /src /payload && curl -fsSL --retry 4 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/${REV} | tar -xz -C /src --strip-components=1 \
+ && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
+ && cmake --build /build --target llama-server --parallel 4 \
+ && cp /build/bin/llama-server /payload/ && cp /src/LICENSE /payload/llama.cpp-LICENSE
+
+FROM debian:bookworm-slim AS weights
+ARG MODEL_REV=9217f5db79a29953eb74d5343926648285ec7e67
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
+RUN mkdir /model && cd /model \
+ && curl -fsSL --retry 4 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/${MODEL_REV}/qwen2.5-0.5b-instruct-q4_k_m.gguf -o model.gguf \
+ && echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  model.gguf' | sha256sum -c - \
+ && curl -fsSL --retry 4 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/${MODEL_REV}/LICENSE -o Qwen-LICENSE
+
+FROM scratch
+COPY --from=compiler /payload/ /ai/
+COPY --from=weights /model/ /ai/

@@ -20,7 +20,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
-COPY scripts/entrypoint.sh /app/scripts/entrypoint.sh
+COPY --chmod=0755 scripts/entrypoint.sh /app/scripts/entrypoint.sh
 RUN uv sync --frozen --no-dev \
  && /app/.venv/bin/playwright install --with-deps --only-shell chromium \
  && /app/.venv/bin/patchright install --only-shell chromium \
@@ -28,6 +28,7 @@ RUN uv sync --frozen --no-dev \
  && useradd --system --uid 10001 --create-home --home-dir /home/browser browser \
  && useradd --system --uid 10002 --no-create-home --home-dir /tmp chromium
 
+RUN chmod -R a+rX /app/src && chmod 0755 /app/scripts
 USER 10001
 ENV PATH=/app/.venv/bin:$PATH \
     BROWSER_SERVICE_HOST=0.0.0.0 \

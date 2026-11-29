@@ -1,0 +1,17 @@
+const { contextBridge, ipcRenderer } = require('electron')
+contextBridge.exposeInMainWorld('openGTMDesktop', {
+  mac: process.platform === 'darwin',
+  protectSession: (server, token) => ipcRenderer.sendSync('opengtm:session', 'protect', server, token),
+  restoreSession: (server, ciphertext) => ipcRenderer.sendSync('opengtm:session', 'restore', server, ciphertext),
+  openWorkspaceMenu: () => ipcRenderer.invoke('opengtm:workspace-menu'),
+  setCaptionTheme: dark => ipcRenderer.invoke('opengtm:caption-theme', dark === true),
+  localEngine: process.platform === 'win32' && process.arch === 'x64',
+  installServer: options => ipcRenderer.invoke('opengtm:install-server',options),
+  onInstallProgress: callback => {
+    const listener = (_event, phase) => callback(phase)
+    ipcRenderer.on('opengtm:install-progress',listener)
+    return () => ipcRenderer.removeListener('opengtm:install-progress',listener)
+  },
+  startEngine: () => ipcRenderer.invoke('opengtm:start'),
+  setupLocalAdmin: account => ipcRenderer.invoke('opengtm:local-setup', account)
+})

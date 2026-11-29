@@ -25,7 +25,7 @@ func TestRegistryMatchesCatalog(t *testing.T) {
 	}
 	sort.Strings(got)
 	var want []string
-	for _, s := range Specs {
+	for _, s := range publicSpecs {
 		want = append(want, s.Name)
 		if c := registryCapability(r, s.Name); c != s.Capability {
 			t.Errorf("%s: capability %q, catalog %q", s.Name, c, s.Capability)

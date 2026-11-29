@@ -1,13 +1,12 @@
 /**
- * Chat composer: auto-growing textarea with a `/` command menu, and (on the
- * empty state) action pills above it. Enter sends, Shift+Enter breaks a line;
+ * Chat composer: auto-growing textarea with a `/` command menu. Enter sends, Shift+Enter breaks a line;
  * in the menu ↑/↓ move, Enter/Tab pick and Esc closes.
  */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowUp, CornerDownLeft, Slash, Square } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { PILLS, matchCommands, placeholderRange, type ChatAction, type SlashCommand } from "./commands"
+import { matchCommands, placeholderRange, type ChatAction, type SlashCommand } from "./commands"
 
 export interface ComposerHandle { focus: () => void; apply: (action: ChatAction) => void }
 
@@ -88,18 +87,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <div className={cn("gtm-composer relative w-full", hero ? "max-w-2xl" : "max-w-3xl")}>
-      {hero && (
-        <div className="gtm-composer-pills mb-3 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="toolbar" aria-label="Quick actions">
-          {PILLS.map(pill => (
-            <button key={pill.name} type="button" onClick={() => pick(pill)}
-              className="gtm-chat-pill inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium">
-              <pill.icon className="size-3.5" aria-hidden="true" />
-              {pill.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {menuOpen && (
         <div id="gtm-slash-menu" role="listbox" aria-label="Commands"
           className={cn("gtm-slash-menu absolute inset-x-0 z-30 max-h-[340px] overflow-y-auto rounded-2xl p-1.5",
@@ -139,7 +126,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onKeyDown={onKeyDown}
           onKeyDownCapture={onKeyDownCapture}
           disabled={isLoading}
-          placeholder={hero ? "Ask for a list, a person, a brief… or type / for commands" : "Reply, or type / for commands"}
+          placeholder={hero ? "Message the assistant…" : "Reply…"}
           aria-label="Message OpenGTM"
           aria-controls={menuOpen ? "gtm-slash-menu" : undefined}
           aria-activedescendant={menuOpen ? `gtm-slash-${matches[active]?.name}` : undefined}
@@ -151,17 +138,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             className="gtm-composer-tool inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium" aria-label="Commands">
             <Slash className="size-3.5" aria-hidden="true" /> Commands
           </button>
-          <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
-            <kbd className="gtm-kbd">Enter</kbd> send · <kbd className="gtm-kbd">Shift</kbd>+<kbd className="gtm-kbd">Enter</kbd> new line
-          </span>
           {isLoading ? (
             <button type="button" onClick={onStop} title="Stop generating" aria-label="Stop generating"
-              className="flex size-9 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 active:scale-95 sm:ml-2">
+              className="flex size-9 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 active:scale-95 ml-auto">
               <Square className="size-3.5 fill-current" />
             </button>
           ) : (
-            <button type="button" onClick={() => onSend()} disabled={!value.trim() || menuOpen} aria-label="Send"
-              className="gtm-send flex size-9 items-center justify-center rounded-full transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-35 max-sm:ml-auto sm:ml-2">
+            <button type="button" onClick={() => onSend()} disabled={!value.trim() || menuOpen} aria-label="Send" title="Send (Enter) · New line (Shift+Enter)"
+              className="gtm-send flex size-9 items-center justify-center rounded-full transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-35 ml-auto">
               <ArrowUp className="size-4" />
             </button>
           )}

@@ -9,13 +9,16 @@ import {
 } from "react"
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { queryClient } from "./query-client"
+import { managedLocal, nativeClient } from "./native-connection"
 import {
   getToken,
   setToken,
   clearToken,
   getActiveWorkspace,
   setActiveWorkspace,
-  onUnauthorized
+  onUnauthorized,
+  sameDesktopLogin,
+  TOKEN_KEY
 } from "./auth"
 
 export interface AuthUser {
@@ -26,6 +29,7 @@ export interface AuthUser {
 }
 
 export interface AuthWorkspace {
+  owner_id?: number
   id: string
   name: string
   slug: string
@@ -117,7 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch("/auth/me")
       if (!res.ok) {
-        clearToken()
         setUser(null)
         return
       }
@@ -133,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Wire the global 401 handler and validate any persisted token on mount.
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1))
-    const ssoToken = fragment.get("sso_access_token")
+    const ssoToken = nativeClient ? null : fragment.get("sso_access_token")
     if (ssoToken) {
       setToken(ssoToken)
       window.history.replaceState(
@@ -181,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(err.detail || "Incorrect username or password")
       }
       const data = await res.json()
-      setToken(data.access_token)
+      setToken(data.access_token, data.refresh_token)
       setLoading(true)
       await loadUser()
     },
@@ -190,16 +193,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeSetup = useCallback(
     async (input: SetupInput) => {
-      const res = await fetch("/auth/setup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: input.username,
-          password: input.password,
-          workspace_name: input.workspaceName || undefined,
-          setup_token: input.setupToken || undefined
+      const account = { username: input.username, password: input.password, workspace_name: input.workspaceName || undefined }
+      let res: Response
+      if (managedLocal && window.openGTMDesktop) {
+        const result = await window.openGTMDesktop.setupLocalAdmin(account)
+        res = Response.json(result.body, { status: result.status })
+      } else {
+        res = await fetch("/auth/setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...account, setup_token: input.setupToken || undefined })
         })
-      })
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
         if (res.status === 409) setSetupRequired(false)
@@ -212,7 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(detail || "Setup failed")
       }
       const data = await res.json()
-      setToken(data.access_token)
+      setToken(data.access_token, data.refresh_token)
       setSetupRequired(false)
       setLoading(true)
       await loadUser()
@@ -225,9 +230,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const changed = (event: StorageEvent) => {
       if (
         event.storageArea !== localStorage ||
-        (event.key !== "yupcha_token" && event.key !== null)
+        (event.key !== TOKEN_KEY && event.key !== null)
       )
         return
+      if (sameDesktopLogin(event.oldValue, event.newValue)) return
       cancelLeave()
       void queryClient.cancelQueries()
       queryClient.clear()

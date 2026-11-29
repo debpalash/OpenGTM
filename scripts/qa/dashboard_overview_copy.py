@@ -184,12 +184,11 @@ with sync_playwright() as p:
         expect(
             page.get_by_role("heading", name="No workbooks yet", exact=True)
         ).to_be_visible()
-        expect(page.get_by_text("No people yet", exact=True)).to_be_visible()
+        expect(page.locator(".overview-metric").nth(2)).to_contain_text("0")
         expect(
-            page.get_by_text(
-                "No missing domains/emails or failed workbooks.", exact=True
-            )
-        ).to_be_visible()
+            page.get_by_role("link", name="Select companies", exact=True)
+        ).to_have_attribute("href", "/companies")
+        expect(page.locator(".overview-attention")).to_have_count(0)
         audit("concise-empty-overview-remains-actionable")
         assert not report["page_errors"]
         print(

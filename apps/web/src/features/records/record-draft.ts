@@ -35,9 +35,9 @@ export function createRecordDraft(
 ): RecordDraft {
   const fields = {
     ...(kind === "company"
-      ? { name: "", domain: "", industry: "", city: "", description: "" }
+      ? { name: "", domain: "", industry: "", city: "", description: "", website: "", account_owner: "", next_action: "", why_now: "", why_now_date: "", why_now_source_url: "", parent_company: "", parent_source_url: "" }
       : { full_name: "", email: "", linkedin_url: "", phone: "" }),
-    ...record?.fields
+    ...Object.fromEntries(Object.entries(record?.fields ?? {}).filter(([key]) => key !== "website_observation"))
   }
   return {
     fields: Object.fromEntries(

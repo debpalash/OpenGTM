@@ -1,0 +1,4642 @@
+[
+  {
+    "registered_domain": "amazon.com",
+    "website_host": "www.amazon.com",
+    "city": "Seattle",
+    "sector": "Retailing",
+    "employee_count_exact": 1576000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 716924,
+    "ranking_year": 2026,
+    "description": "Amazon runs retail stores, AWS and logistics operations.",
+    "favicon_source_url": "https://www.amazon.com/favicon.ico",
+    "state": "Washington",
+    "rank": 1,
+    "name": "Amazon",
+    "website": "https://www.amazon.com",
+    "country": "U.S.",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/amazon-com/",
+    "domain": "amazon.com",
+    "next_action": "Find a relevant contact",
+    "research_source_url": "https://www.aboutamazon.com/what-we-do",
+    "business_units": "AWS, Amazon Stores",
+    "target_roles": "Partner operations, Marketplace operations",
+    "outreach_draft": "Which team checks partner identities before an AWS marketplace handoff? I can share a three-account example that ties each entry to its source.",
+    "fit_hypothesis": "Research whether the partner operations team needs better account matching.",
+    "research_checked_at": "2026-11-28",
+    "domain_check": {
+      "domain": "amazon.com",
+      "checked_at": "2026-11-29T00:00:18.121648+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-521.awsdns-01.net",
+          "ns-1447.awsdns-52.org",
+          "ns-1707.awsdns-21.co.uk",
+          "ns-264.awsdns-33.com"
+        ],
+        "mx_records": [
+          "5 amazon-smtp.amazon.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1994-11-01T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/amazon.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=amazon.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "walmart.com",
+    "website_host": "corporate.walmart.com",
+    "city": "Bentonville",
+    "sector": "Retailing",
+    "employee_count_exact": 2100000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 713163,
+    "ranking_year": 2026,
+    "description": "Walmart runs retail and supplier programs across Walmart and Sam’s Club.",
+    "website_title": "Walmart Corporate News, Purpose & Leadership",
+    "website_final_url": "https://corporate.walmart.com/",
+    "website_description": "Explore Walmart’s corporate news, purpose, leadership, investor information and supplier resources—all in one place.",
+    "website_canonical_url": "https://corporate.walmart.com/",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=walmart.com&sz=64",
+    "state": "Arkansas",
+    "rank": 2,
+    "name": "Walmart",
+    "website": "https://corporate.walmart.com/",
+    "country": "U.S.",
+    "industry": "General Merchandisers",
+    "source_url": "https://fortune.com/company/walmart/",
+    "domain": "walmart.com",
+    "next_action": "Find a relevant contact",
+    "research_source_url": "https://corporate.walmart.com/about",
+    "business_units": "Sam’s Club, Walmart International",
+    "target_roles": "Supplier development, Supplier onboarding",
+    "outreach_draft": "When a supplier applies across banners, how do you match it to its parent company? I can share an account-family example for review.",
+    "fit_hypothesis": "Research whether the supplier development team needs better account matching.",
+    "research_checked_at": "2026-11-28",
+    "domain_check": {
+      "domain": "walmart.com",
+      "checked_at": "2026-11-29T00:00:18.122164+00:00",
+      "dns": {
+        "ns_records": [
+          "pdnswm4.ultradns.org",
+          "a10-66.akam.net",
+          "pdnswm2.ultradns.net",
+          "a1-185.akam.net",
+          "a22-67.akam.net",
+          "pdnswm5.ultradns.info",
+          "pdnswm3.ultradns.org",
+          "pdnswm1.ultradns.net",
+          "a5-65.akam.net",
+          "a3-64.akam.net",
+          "pdnswm6.ultradns.co.uk",
+          "a8-66.akam.net"
+        ],
+        "mx_records": [
+          "10 mxb-000c7201.gslb.pphosted.com",
+          "10 mxa-000c7201.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-02-23T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/walmart.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=walmart.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "sgcc.com.cn",
+    "website_host": "www.sgcc.com.cn",
+    "city": "Beijing",
+    "sector": "Energy",
+    "employee_count_exact": 1347273,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 555371,
+    "ranking_year": 2026,
+    "description": "Operates electricity transmission and distribution networks in China.",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/f/f5/State_Grid_Corporation_of_China_logo.svg/250px-State_Grid_Corporation_of_China_logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 3,
+    "name": "State Grid",
+    "website": "https://www.sgcc.com.cn",
+    "country": "Mainland China",
+    "industry": "Utilities",
+    "source_url": "https://fortune.com/company/state-grid/",
+    "domain": "sgcc.com.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "sgcc.com.cn",
+      "checked_at": "2026-11-29T00:00:18.122164+00:00",
+      "dns": {
+        "ns_records": [
+          "ns.sgcc.com.cn",
+          "dl-dns6.sgcc.cn",
+          "dl-dns5.sgcc.cn",
+          "dl-dns1.sgcc.cn",
+          "dl-dns2.sgcc.cn",
+          "dl-dns3.sgcc.cn",
+          "dl-dns4.sgcc.cn"
+        ],
+        "mx_records": [
+          "10 mailgw.sgcc.com.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=sgcc.com.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "unitedhealthgroup.com",
+    "website_host": "www.unitedhealthgroup.com",
+    "city": "Eden Prairie",
+    "sector": "Health Care",
+    "employee_count_exact": 390000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 447567,
+    "ranking_year": 2026,
+    "description": "Provides health benefits through UnitedHealthcare and health services through Optum.",
+    "website_title": "Helping People Live Healthier Lives - UnitedHealth Group",
+    "website_final_url": "https://www.unitedhealthgroup.com/",
+    "website_description": "UnitedHealth Group helps people live healthier lives and helps make the health system work better for everyone.",
+    "website_canonical_url": "https://www.unitedhealthgroup.com",
+    "favicon_source_url": "https://www.unitedhealthgroup.com/etc.clientlibs/uhg/clientlibs/clientlib-site/resources/images/favicon.ico",
+    "state": "Minnesota",
+    "rank": 4,
+    "name": "UnitedHealth Group",
+    "website": "https://www.unitedhealthgroup.com",
+    "country": "U.S.",
+    "industry": "Health Care: Insurance and Managed Care",
+    "source_url": "https://fortune.com/company/unitedhealth-group/",
+    "domain": "unitedhealthgroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "unitedhealthgroup.com",
+      "checked_at": "2026-11-29T00:00:18.122674+00:00",
+      "dns": {
+        "ns_records": [
+          "epla1.corpnamesvcs.com",
+          "epla2.corpnamesvcs.com"
+        ],
+        "mx_records": [
+          "5 mxb-0077b904.gslb.pphosted.com",
+          "5 mxa-0077b904.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1998-10-02T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/unitedhealthgroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=unitedhealthgroup.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "aramco.com",
+    "website_host": "www.aramco.com",
+    "city": "Dhahran",
+    "sector": "Energy",
+    "employee_count_exact": 76664,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 445528,
+    "ranking_year": 2026,
+    "description": "Produces crude oil and natural gas and operates refining and chemicals businesses.",
+    "favicon_source_url": "https://www.aramco.com/favicon.ico",
+    "rank": 5,
+    "name": "Saudi Aramco",
+    "website": "https://www.aramco.com",
+    "country": "Saudi Arabia",
+    "industry": "Mining, Crude-Oil Production",
+    "source_url": "https://fortune.com/company/saudi-aramco/",
+    "domain": "aramco.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "aramco.com",
+      "checked_at": "2026-11-29T00:00:18.122674+00:00",
+      "dns": {
+        "ns_records": [
+          "a10-64.akam.net",
+          "a7-67.akam.net",
+          "a1-247.akam.net",
+          "a9-64.akam.net",
+          "a20-65.akam.net",
+          "a26-66.akam.net"
+        ],
+        "mx_records": [
+          "100 smtp21.aramco.com",
+          "5 smtp7.aramco.com",
+          "5 smtp5.aramco.com",
+          "5 smtp9.aramco.com",
+          "5 smtp6.aramco.com",
+          "5 smtp8.aramco.com",
+          "5 smtp1.aramco.com",
+          "5 smtp11.aramco.com",
+          "5 smtp2.aramco.com",
+          "5 smtp4.aramco.com",
+          "5 smtp3.aramco.com",
+          "5 smtp12.aramco.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1994-01-27T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/aramco.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=aramco.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "apple.com",
+    "website_host": "www.apple.com",
+    "city": "Cupertino",
+    "sector": "Technology",
+    "employee_count_exact": 166000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 416161,
+    "ranking_year": 2026,
+    "description": "Apple works with supplier facilities across more than 60 countries.",
+    "website_title": "Apple",
+    "website_final_url": "https://www.apple.com/",
+    "website_description": "Discover the innovative world of Apple and shop everything iPhone, iPad, Apple Watch, Mac, and Apple TV, plus explore accessories, entertainment, and expert device support.",
+    "website_canonical_url": "https://www.apple.com/",
+    "favicon_source_url": "https://www.apple.com/favicon.ico",
+    "state": "California",
+    "rank": 6,
+    "name": "Apple",
+    "website": "https://www.apple.com",
+    "country": "U.S.",
+    "industry": "Computers, Office Equipment",
+    "source_url": "https://fortune.com/company/apple/",
+    "domain": "apple.com",
+    "next_action": "Find a relevant contact",
+    "research_source_url": "https://www.apple.com/supply-chain/",
+    "business_units": "Apple supply chain",
+    "target_roles": "Supplier responsibility, Supplier operations",
+    "outreach_draft": "How does your team distinguish a supplier facility from its parent when reviewing a list? I can share a small example with evidence for each link.",
+    "fit_hypothesis": "Research whether the supplier responsibility team needs better account matching.",
+    "research_checked_at": "2026-11-28",
+    "domain_check": {
+      "domain": "apple.com",
+      "checked_at": "2026-11-29T00:00:18.122674+00:00",
+      "dns": {
+        "ns_records": [
+          "c.ns.apple.com",
+          "b.ns.apple.com",
+          "d.ns.apple.com",
+          "a.ns.apple.com"
+        ],
+        "mx_records": [
+          "20 mx-in-vib.apple.com",
+          "20 mx-in-sg.apple.com",
+          "20 mx-in-hfd.apple.com",
+          "20 mx-in-ma.apple.com",
+          "20 mx-in-rn.apple.com",
+          "10 mx-in.g.apple.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Nom-iq Ltd. dba COM LAUDE",
+        "registration_date": "1987-02-19T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/apple.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=apple.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "mckesson.com",
+    "website_host": "www.mckesson.com",
+    "city": "Irving",
+    "sector": "Health Care",
+    "employee_count_exact": 42300,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 403430,
+    "ranking_year": 2026,
+    "description": "Distributes medicines and supplies and provides services to pharmacies and health systems.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=mckesson.com&sz=64",
+    "state": "Texas",
+    "rank": 7,
+    "name": "McKesson",
+    "website": "https://www.mckesson.com",
+    "country": "U.S.",
+    "industry": "Wholesalers: Health Care",
+    "source_url": "https://fortune.com/company/mckesson/",
+    "domain": "mckesson.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "mckesson.com",
+      "checked_at": "2026-11-29T00:00:18.123191+00:00",
+      "dns": {
+        "ns_records": [
+          "ep1ns02.mckesson.net",
+          "ep1ns01.mckesson.com",
+          "ep2ns03.mckesson.org",
+          "ep1ns03.mckesson.org",
+          "ep2ns01.mckesson.com",
+          "ep2ns02.mckesson.net",
+          "ep1ns04.mckesson.com"
+        ],
+        "mx_records": [
+          "10 mx0a-0016dd01.pphosted.com",
+          "10 mx0b-0016dd01.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1994-11-09T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/mckesson.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=mckesson.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "abc.xyz",
+    "website_host": "abc.xyz",
+    "city": "Mountain View",
+    "sector": "Technology",
+    "employee_count_exact": 190820,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 402836,
+    "ranking_year": 2026,
+    "description": "Alphabet is the parent of Google and oversees a portfolio of independently managed businesses.",
+    "website_title": "Alphabet Investor Relations - Home",
+    "website_final_url": "https://abc.xyz/",
+    "favicon_source_url": "https://s206.q4cdn.com/479360582/files/favicon-16.png",
+    "state": "California",
+    "rank": 8,
+    "name": "Alphabet",
+    "website": "https://abc.xyz",
+    "country": "U.S.",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/alphabet/",
+    "domain": "abc.xyz",
+    "next_action": "Find a relevant contact",
+    "research_source_url": "https://abc.xyz/",
+    "business_units": "Google, Calico",
+    "target_roles": "Business development, Portfolio operations",
+    "outreach_draft": "When an account appears under both Google and Alphabet, how do you route it to the right team? I can share an example with separate parent and operating-company records.",
+    "fit_hypothesis": "Research whether the business development team needs better account matching.",
+    "research_checked_at": "2026-11-28",
+    "domain_check": {
+      "domain": "abc.xyz",
+      "checked_at": "2026-11-29T00:00:18.123700+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.google.com",
+          "ns2.google.com",
+          "ns3.google.com",
+          "ns4.google.com"
+        ],
+        "mx_records": [
+          "0 smtp.google.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "2014-03-20T12:59:17.0Z"
+      },
+      "rdap_source_url": "https://rdap.centralnic.com/xyz/domain/abc.xyz",
+      "dns_lookup_url": "https://dns.google/resolve?name=abc.xyz&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cvshealth.com",
+    "website_host": "www.cvshealth.com",
+    "city": "Woonsocket",
+    "sector": "Health Care",
+    "employee_count_exact": 259500,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 402067,
+    "ranking_year": 2026,
+    "description": "Operates retail pharmacies, manages prescription benefits and provides health insurance.",
+    "website_title": "Leading Health Solutions Company | CVS Health",
+    "website_final_url": "https://www.cvshealth.com/",
+    "website_description": "America's leading health solutions company, CVS Health® provides advanced health care from pharmacy services and health plans to health and wellness.",
+    "favicon_source_url": "https://www.cvshealth.com/favicon.ico",
+    "state": "Rhode Island",
+    "rank": 9,
+    "name": "CVS Health",
+    "website": "https://www.cvshealth.com",
+    "country": "U.S.",
+    "industry": "Health Care: Pharmacy and Other Services",
+    "source_url": "https://fortune.com/company/cvs-health/",
+    "domain": "cvshealth.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cvshealth.com",
+      "checked_at": "2026-11-29T00:00:18.123700+00:00",
+      "dns": {
+        "ns_records": [
+          "a13-66.akam.net",
+          "a1-226.akam.net",
+          "a2-67.akam.net",
+          "a7-66.akam.net",
+          "a14-65.akam.net",
+          "a22-65.akam.net"
+        ],
+        "mx_records": [
+          "10 usb-smtp-inbound-2.mimecast.com",
+          "10 usb-smtp-inbound-1.mimecast.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "2005-04-15T01:45:52Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/cvshealth.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=cvshealth.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cnpc.com.cn",
+    "website_host": "www.cnpc.com.cn",
+    "city": "Beijing",
+    "sector": "Energy",
+    "employee_count_exact": 948579,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 401927,
+    "ranking_year": 2026,
+    "description": "Explores for oil and gas, refines petroleum and distributes fuels.",
+    "favicon_source_url": "https://www.cnpc.com.cn/favicon.ico",
+    "rank": 10,
+    "name": "China National Petroleum",
+    "website": "https://www.cnpc.com.cn",
+    "country": "Mainland China",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/china-national-petroleum/",
+    "domain": "cnpc.com.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cnpc.com.cn",
+      "checked_at": "2026-11-29T00:00:18.124213+00:00",
+      "dns": {
+        "ns_records": [
+          "dns1.cnpc.com.cn",
+          "extdns_ds.cnpc.com.cn",
+          "dns2.cnpc.com.cn",
+          "extdns_wt.cnpc.com.cn"
+        ],
+        "mx_records": [
+          "10 mx1.cnpc.com.cn",
+          "10 mx3.cnpc.com.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=cnpc.com.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "berkshirehathaway.com",
+    "website_host": "www.berkshirehathaway.com",
+    "city": "Omaha",
+    "sector": "Financials",
+    "employee_count_exact": 387800,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 371444,
+    "ranking_year": 2026,
+    "description": "Owns operating businesses in insurance, rail transport, energy and manufacturing.",
+    "website_title": "BERKSHIRE HATHAWAY INC.",
+    "website_final_url": "https://www.berkshirehathaway.com/",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Berkshire_Hathaway.svg/250px-Berkshire_Hathaway.svg.png",
+    "state": "Nebraska",
+    "rank": 11,
+    "name": "Berkshire Hathaway",
+    "website": "https://www.berkshirehathaway.com",
+    "country": "U.S.",
+    "industry": "Insurance: Property and Casualty (Stock)",
+    "source_url": "https://fortune.com/company/berkshire-hathaway/",
+    "domain": "berkshirehathaway.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "berkshirehathaway.com",
+      "checked_at": "2026-11-29T00:00:18.124722+00:00",
+      "dns": {
+        "ns_records": [
+          "ns9.worldnic.com",
+          "ns10.worldnic.com"
+        ],
+        "mx_records": [
+          "5 berkshirehathaway-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Network Solutions, LLC",
+        "registration_date": "1996-09-06T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/berkshirehathaway.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=berkshirehathaway.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "sinopec.com",
+    "website_host": "www.sinopec.com",
+    "city": "Beijing",
+    "sector": "Energy",
+    "employee_count_exact": 488019,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 364032,
+    "ranking_year": 2026,
+    "description": "Refines petroleum and produces and distributes fuels and petrochemicals.",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/6/6f/Sinopec_logo.svg/250px-Sinopec_logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 12,
+    "name": "Sinopec Group",
+    "website": "https://www.sinopec.com",
+    "country": "Mainland China",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/sinopec-group/",
+    "domain": "sinopec.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "sinopec.com",
+      "checked_at": "2026-11-29T00:00:18.125830+00:00",
+      "dns": {
+        "ns_records": [
+          "ns7.sinopec.com",
+          "ns1.sinopec.com",
+          "ns3.sinopec.com",
+          "ns8.sinopec.com",
+          "ns6.sinopec.com",
+          "ns4.sinopec.com",
+          "ns5.sinopec.com",
+          "ns2.sinopec.com"
+        ],
+        "mx_records": [
+          "4 mailmx4.sinopec.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Beijing Guoxu Network Technology Co., Ltd.",
+        "registration_date": "1997-03-17T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/sinopec.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=sinopec.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "volkswagen-group.com",
+    "website_host": "volkswagen-group.com",
+    "city": "Wolfsburg",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 628893,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 363090,
+    "ranking_year": 2026,
+    "description": "Manufactures vehicles across brands including Volkswagen, Audi and Porsche.",
+    "website_title": "Mobility for Generations | Volkswagen Group",
+    "website_final_url": "https://www.volkswagen-group.com/en",
+    "website_description": "The Volkswagen Group is shaping the future of mobility through strong brands, innovative technologies, and future-focused solutions.",
+    "website_canonical_url": "https://www.volkswagen-group.com/en",
+    "favicon_source_url": "https://assets.vw-mms.de/assets/images/favicons/cws/favicon-I63O3BYD.ico",
+    "rank": 13,
+    "name": "Volkswagen",
+    "website": "https://volkswagen-group.com",
+    "country": "Germany",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/volkswagen/",
+    "domain": "volkswagen-group.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "volkswagen-group.com",
+      "checked_at": "2026-11-29T00:00:18.125830+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.volkswagen.de",
+          "ns2.volkswagen.de",
+          "ns1.volkswagen.de",
+          "ns4.volkswagen.de"
+        ],
+        "mx_records": [
+          "10 mx10.vwgroup.com",
+          "20 mx20.vwgroup.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "1API GmbH",
+        "registration_date": "1996-12-10T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/volkswagen-group.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=volkswagen-group.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "global.toyota",
+    "website_host": "global.toyota",
+    "city": "Toyota",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 390927,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 336305,
+    "ranking_year": 2026,
+    "description": "Manufactures passenger and commercial vehicles under brands including Toyota and Lexus.",
+    "website_title": "Toyota Motor Corporation Official Global Website",
+    "website_final_url": "https://global.toyota/en/",
+    "website_description": "Toyota Motor Corporation Official Global Website―company, ir, newsroom, mobility, sustainability.",
+    "website_canonical_url": "https://global.toyota/en/index.html",
+    "favicon_source_url": "https://global.toyota/favicon.ico",
+    "rank": 14,
+    "name": "Toyota Motor",
+    "website": "https://global.toyota/en/",
+    "country": "Japan",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/toyota-motor/",
+    "domain": "global.toyota",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "global.toyota",
+      "checked_at": "2026-11-29T00:00:18.126339+00:00",
+      "dns": {
+        "ns_records": [
+          "a8-64.akam.net",
+          "a4-67.akam.net",
+          "a13-65.akam.net",
+          "a1-81.akam.net",
+          "a3-66.akam.net",
+          "a10-64.akam.net"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "GMO BRAND SECURITY Inc.",
+        "registration_date": "2018-12-27T02:44:27.0Z"
+      },
+      "rdap_source_url": "https://rdap.gmoregistry.net/rdap/domain/global.toyota",
+      "dns_lookup_url": "https://dns.google/resolve?name=global.toyota&type=NS"
+    }
+  },
+  {
+    "registered_domain": "exxonmobil.com",
+    "website_host": "corporate.exxonmobil.com",
+    "city": "Spring",
+    "sector": "Energy",
+    "employee_count_exact": 57900,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 332238,
+    "ranking_year": 2026,
+    "description": "Produces oil and natural gas, refines fuels and manufactures chemicals.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=exxonmobil.com&sz=64",
+    "state": "Texas",
+    "rank": 15,
+    "name": "Exxon Mobil Holdings",
+    "website": "https://corporate.exxonmobil.com",
+    "country": "U.S.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/exxon-mobil/",
+    "domain": "exxonmobil.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "exxonmobil.com",
+      "checked_at": "2026-11-29T00:00:19.536749+00:00",
+      "dns": {
+        "ns_records": [
+          "ns2-67.akam.net",
+          "a10-67.akam.net",
+          "use6.akam.net",
+          "a1-116.akam.net",
+          "a18-64.akam.net",
+          "a14-65.akam.net"
+        ],
+        "mx_records": [
+          "10 mxb-00016305.gslb.pphosted.com",
+          "10 mxa-00016305.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1998-11-25T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/exxonmobil.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=exxonmobil.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cencora.com",
+    "website_host": "www.cencora.com",
+    "city": "Conshohocken",
+    "sector": "Health Care",
+    "employee_count_exact": 49000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 321332,
+    "ranking_year": 2026,
+    "description": "Distributes pharmaceuticals and supports manufacturers bringing medicines to market.",
+    "website_title": "Creating healthier futures | Cencora",
+    "website_final_url": "https://www.cencora.com/",
+    "website_description": "Cencora is a leading global pharmaceutical solutions organization, connecting manufacturers, pharmacies, and healthcare providers to create healthier futures.",
+    "website_canonical_url": "https://www.cencora.com/",
+    "favicon_source_url": "https://www.cencora.com/-/media/assets/corporate/global/icons/cencora_favicon.png",
+    "state": "Pennsylvania",
+    "rank": 16,
+    "name": "Cencora",
+    "website": "https://www.cencora.com",
+    "country": "U.S.",
+    "industry": "Wholesalers: Health Care",
+    "source_url": "https://fortune.com/company/amerisourcebergen/",
+    "domain": "cencora.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cencora.com",
+      "checked_at": "2026-11-29T00:00:19.582296+00:00",
+      "dns": {
+        "ns_records": [
+          "dns4.p01.nsone.net",
+          "dns1.p01.nsone.net",
+          "dns3.p01.nsone.net",
+          "ns2.cencora.com",
+          "dns2.p01.nsone.net"
+        ],
+        "mx_records": [
+          "10 mxa-00320f01.gslb.pphosted.com",
+          "10 mxb-00320f01.gslb.pphosted.com",
+          "20 mx0a-00320f01.pphosted.com",
+          "30 mxroute2.cencora.com",
+          "20 mx0b-00320f01.pphosted.com",
+          "30 mxroute1.cencora.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "2017-12-08T17:06:16Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/cencora.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=cencora.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cscec.com",
+    "website_host": "www.cscec.com",
+    "city": "Beijing",
+    "sector": "Engineering & Construction",
+    "employee_count_exact": 370272,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 289892,
+    "ranking_year": 2026,
+    "description": "Builds housing, commercial developments and infrastructure.",
+    "website_title": "中国建筑",
+    "website_final_url": "https://www.cscec.com/",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/China_State_Construction_Engineering_Corporation_logo.svg/250px-China_State_Construction_Engineering_Corporation_logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 17,
+    "name": "China State Construction Engineering",
+    "website": "https://www.cscec.com",
+    "country": "Mainland China",
+    "industry": "Engineering & Construction",
+    "source_url": "https://fortune.com/company/china-state-construction-engineering/",
+    "domain": "cscec.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cscec.com",
+      "checked_at": "2026-11-29T00:00:19.710544+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.xdnsvip.info",
+          "ns2.xdnsvip.com",
+          "ns1.xdnsvip.cn"
+        ],
+        "mx_records": [
+          "1 mx1.cscec.com",
+          "2 cdn02.mail2relay.com",
+          "2 cdn01.mail2relay.com",
+          "1 mx2.cscec.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Beijing Guoxu Network Technology Co., Ltd.",
+        "registration_date": "1997-04-03T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/cscec.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=cscec.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "microsoft.com",
+    "website_host": "www.microsoft.com",
+    "city": "Redmond",
+    "sector": "Technology",
+    "employee_count_exact": 228000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 281724,
+    "ranking_year": 2026,
+    "description": "Microsoft Partner Center supports referrals and joint selling between partners and Microsoft sales teams.",
+    "favicon_source_url": "https://www.microsoft.com/favicon.ico?v2",
+    "state": "Washington",
+    "rank": 18,
+    "name": "Microsoft",
+    "website": "https://www.microsoft.com",
+    "country": "U.S.",
+    "industry": "Computer Software",
+    "source_url": "https://fortune.com/company/microsoft/",
+    "domain": "microsoft.com",
+    "next_action": "Find a relevant contact",
+    "research_source_url": "https://learn.microsoft.com/en-us/partner-center/referrals/manage-co-sell-opportunities",
+    "business_units": "Microsoft Partner Center",
+    "target_roles": "Partner operations, Co-sell program manager",
+    "outreach_draft": "When a referral arrives, how do you confirm which customer account it belongs to? I can share a short example with the company domain and supporting evidence.",
+    "fit_hypothesis": "Research whether the partner operations team needs better account matching.",
+    "research_checked_at": "2026-11-28",
+    "why_now": "Microsoft consolidated referral sharing in Partner Center in March 2026. Check whether the change still affects the team's workflow.",
+    "why_now_date": "2026-03",
+    "why_now_source_url": "https://learn.microsoft.com/en-us/partner-center/announcements/2026-march",
+    "domain_check": {
+      "domain": "microsoft.com",
+      "checked_at": "2026-11-29T00:00:19.776893+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3-39.azure-dns.org",
+          "ns2-39.azure-dns.net",
+          "ns1-39.azure-dns.com",
+          "ns4-39.azure-dns.info"
+        ],
+        "mx_records": [
+          "10 microsoft-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1991-05-02T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/microsoft.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=microsoft.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "jpmorganchase.com",
+    "website_host": "www.jpmorganchase.com",
+    "city": "New York",
+    "sector": "Financials",
+    "employee_count_exact": 318512,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 280345,
+    "ranking_year": 2026,
+    "description": "Provides consumer banking, commercial lending, investment banking and asset management.",
+    "website_title": "Home | JPMorganChase",
+    "website_final_url": "https://www.jpmorganchase.com/",
+    "website_canonical_url": "https://www.jpmorganchase.com/",
+    "favicon_source_url": "https://www.jpmorganchase.com/etc.clientlibs/cws/clientlibs/clientlib-base/resources/jpmc/images/jpmc-favicon.ico",
+    "state": "New York",
+    "rank": 19,
+    "name": "JPMorgan Chase",
+    "website": "https://www.jpmorganchase.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/jpmorgan-chase/",
+    "domain": "jpmorganchase.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "jpmorganchase.com",
+      "checked_at": "2026-11-29T00:00:19.778908+00:00",
+      "dns": {
+        "ns_records": [
+          "ns2.jpmorganchase.com",
+          "ns06.jpmorganchase.com",
+          "ns0087.secondary.cloudflare.com",
+          "ns0134.secondary.cloudflare.com",
+          "ns05.jpmorganchase.com",
+          "ns1.jpmorganchase.com"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "2000-09-12T21:30:40Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/jpmorganchase.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=jpmorganchase.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "costco.com",
+    "website_host": "www.costco.com",
+    "city": "Issaquah",
+    "sector": "Retailing",
+    "employee_count_exact": 341000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 275235,
+    "ranking_year": 2026,
+    "description": "Operates membership warehouses that sell groceries and general merchandise.",
+    "website_title": "Welcome to Costco Wholesale",
+    "website_final_url": "https://www.costco.com/",
+    "website_description": "Shop Costco.com for electronics, computers, furniture, outdoor living, appliances, jewelry and more. Enjoy low warehouse prices on name-brands products delivered to your door",
+    "website_canonical_url": "https://www.costco.com",
+    "favicon_source_url": "https://www.costco.com/nextGBrowseAssets/favicon.ico",
+    "state": "Washington",
+    "rank": 20,
+    "name": "Costco Wholesale",
+    "website": "https://www.costco.com",
+    "country": "U.S.",
+    "industry": "General Merchandisers",
+    "source_url": "https://fortune.com/company/costco/",
+    "domain": "costco.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "costco.com",
+      "checked_at": "2026-11-29T00:00:19.779931+00:00",
+      "dns": {
+        "ns_records": [
+          "a6-64.akam.net",
+          "a28-66.akam.net",
+          "a5-64.akam.net",
+          "a14-67.akam.net",
+          "a1-116.akam.net",
+          "a9-66.akam.net"
+        ],
+        "mx_records": [
+          "5 mxb-001f9d01.gslb.pphosted.com",
+          "5 mxa-001f9d01.gslb.pphosted.com",
+          "10 mx0b-001f9d01.pphosted.com",
+          "10 mx0a-001f9d01.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1997-03-17T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/costco.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=costco.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "thecignagroup.com",
+    "website_host": "www.thecignagroup.com",
+    "city": "Bloomfield",
+    "sector": "Health Care",
+    "employee_count_exact": 66685,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 274900,
+    "ranking_year": 2026,
+    "description": "Offers health coverage and manages pharmacy and other health services.",
+    "website_title": "Homepage | The Cigna Group",
+    "website_final_url": "https://www.thecignagroup.com/",
+    "website_canonical_url": "https://www.thecignagroup.com/",
+    "favicon_source_url": "https://www.thecignagroup.com/themes/custom/thecignagroup/favicon.ico",
+    "state": "Connecticut",
+    "rank": 21,
+    "name": "Cigna Group",
+    "website": "https://www.thecignagroup.com",
+    "country": "U.S.",
+    "industry": "Health Care: Pharmacy and Other Services",
+    "source_url": "https://fortune.com/company/cigna/",
+    "domain": "thecignagroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "thecignagroup.com",
+      "checked_at": "2026-11-29T00:00:19.780448+00:00",
+      "dns": {
+        "ns_records": [
+          "ns.cigna.com",
+          "ns2.cigna.com"
+        ],
+        "mx_records": [
+          "10 mxb-000e5c18.gslb.pphosted.com",
+          "10 mxa-000e5c18.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Corsearch Domains LLC",
+        "registration_date": "2022-07-05T19:51:24Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/thecignagroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=thecignagroup.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "shell.com",
+    "website_host": "www.shell.com",
+    "city": "London",
+    "sector": "Energy",
+    "employee_count_exact": 85000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 273731,
+    "ranking_year": 2026,
+    "description": "Produces and trades energy, including oil, gas and refined products.",
+    "website_title": "Shell Global",
+    "website_final_url": "https://www.shell.com/",
+    "website_description": "Shell is a global group of energy and petrochemical companies. Learn more about Shell on our global website.",
+    "website_canonical_url": "https://www.shell.com/",
+    "favicon_source_url": "https://www.shell.com/etc.clientlibs/amidala/clientlibs/theme-base/resources/favicon/favicon.ico",
+    "rank": 22,
+    "name": "Shell",
+    "website": "https://www.shell.com",
+    "country": "U.K.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/royal-dutch-shell/",
+    "domain": "shell.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "shell.com",
+      "checked_at": "2026-11-29T00:00:19.783586+00:00",
+      "dns": {
+        "ns_records": [
+          "dns4.shell.eu",
+          "dns1.shell.com",
+          "dns3.shell.com",
+          "dns2.shell.com"
+        ],
+        "mx_records": [
+          "10 shell-com.q-v1.mx.microsoft"
+        ]
+      },
+      "rdap": {
+        "registrar": "Nom-iq Ltd. dba COM LAUDE",
+        "registration_date": "1989-07-15T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/shell.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=shell.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "honhai.com",
+    "website_host": "www.honhai.com",
+    "city": "New Taipei City",
+    "sector": "Technology",
+    "employee_count_exact": 648492,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 260083,
+    "ranking_year": 2026,
+    "description": "Manufactures and assembles electronics for other companies under the Foxconn brand.",
+    "favicon_source_url": "https://www.honhai.com/favicon.ico",
+    "rank": 23,
+    "name": "Hon Hai Precision Industry",
+    "website": "https://www.honhai.com",
+    "country": "Taiwan",
+    "industry": "Electronics, Electrical Equip.",
+    "source_url": "https://fortune.com/company/hon-hai-precision-industry/",
+    "domain": "honhai.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "honhai.com",
+      "checked_at": "2026-11-29T00:00:19.784608+00:00",
+      "dns": {
+        "ns_records": [
+          "3dnstw.honhai.com",
+          "3dnscn.honhai.com",
+          "3dnsus.honhai.com"
+        ],
+        "mx_records": [
+          "10 smtp30.honhai.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "GoDaddy.com, LLC",
+        "registration_date": "2001-06-11T12:23:36Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/honhai.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=honhai.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "glencore.com",
+    "website_host": "www.glencore.com",
+    "city": "Baar",
+    "sector": "Energy",
+    "employee_count_exact": 80423,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 247535,
+    "ranking_year": 2026,
+    "description": "Produces and markets metals, minerals and energy commodities.",
+    "website_title": "Glencore",
+    "website_final_url": "https://www.glencore.com/",
+    "website_description": "Responsibly sourcing the commodities that advance everyday life",
+    "website_canonical_url": "https://www.glencore.com",
+    "favicon_source_url": "https://www.glencore.com/.resources/gc/webresources/img/fav/favicon-32x32.png",
+    "rank": 24,
+    "name": "Glencore",
+    "website": "https://www.glencore.com",
+    "country": "Switzerland",
+    "industry": "Mining, Crude-Oil Production",
+    "source_url": "https://fortune.com/company/glencore/",
+    "domain": "glencore.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "glencore.com",
+      "checked_at": "2026-11-29T00:00:19.806985+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-cloud-e4.googledomains.com",
+          "ns2-05.azure-dns.net",
+          "ns3-05.azure-dns.org",
+          "ns-cloud-e1.googledomains.com",
+          "ns1-05.azure-dns.com",
+          "ns4-05.azure-dns.info",
+          "ns-cloud-e2.googledomains.com",
+          "ns-cloud-e3.googledomains.com"
+        ],
+        "mx_records": [
+          "10 mxb-00932001.gslb.pphosted.com",
+          "10 mxa-00932001.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Ascio Technologies, Inc. Danmark - Filial af Ascio technologies, Inc. USA",
+        "registration_date": "1996-05-29T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/glencore.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=glencore.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "trafigura.com",
+    "website_host": "www.trafigura.com",
+    "city": "Singapore",
+    "sector": "Wholesalers",
+    "employee_count_exact": 14476,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 240268,
+    "ranking_year": 2026,
+    "description": "Trades and transports commodities including oil, metals and minerals.",
+    "website_title": "Home  | Trafigura",
+    "website_final_url": "https://www.trafigura.com/",
+    "website_description": "Trafigura is a leading supplier of commodities, founded in 1993.",
+    "website_canonical_url": "https://www.trafigura.com/",
+    "favicon_source_url": "https://www.trafigura.com/favicon.ico",
+    "rank": 25,
+    "name": "Trafigura Group",
+    "website": "https://www.trafigura.com",
+    "country": "Singapore",
+    "industry": "Trading",
+    "source_url": "https://fortune.com/company/trafigura-group/",
+    "domain": "trafigura.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "trafigura.com",
+      "checked_at": "2026-11-29T00:00:20.043639+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-90.awsdns-11.com",
+          "ns-1460.awsdns-54.org",
+          "ns-1539.awsdns-00.co.uk",
+          "ns-576.awsdns-08.net"
+        ],
+        "mx_records": [
+          "10 mail10.smtpdaemon.net",
+          "15 mail16.smtpdaemon.net",
+          "15 mail15.smtpdaemon.net",
+          "10 mail12.smtpdaemon.net",
+          "10 mail11.smtpdaemon.net",
+          "15 mail17.smtpdaemon.net"
+        ]
+      },
+      "rdap": {
+        "registrar": "eNom, LLC",
+        "registration_date": "1996-07-16T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/trafigura.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=trafigura.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "samsung.com",
+    "website_host": "www.samsung.com",
+    "city": "Suwon, Gyeonggi-do",
+    "sector": "Technology",
+    "employee_count_exact": 259149,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 234675,
+    "ranking_year": 2026,
+    "description": "Manufactures smartphones, televisions, memory chips and other electronics.",
+    "website_title": "Samsung India | Mobile | Tablets | TV | Home Appliances",
+    "website_final_url": "https://www.samsung.com/in/",
+    "website_description": "Discover the latest smartphones, tablets, wearables, TVs & home appliances, a wide range of electronics & appliances at Samsung India.",
+    "website_canonical_url": "https://www.samsung.com/in/",
+    "favicon_source_url": "https://resources.samsung.com/etc.clientlibs/samsung/clientlibs/consumer/global/clientlib-common/resources/images/Favicon.png",
+    "rank": 26,
+    "name": "Samsung Electronics",
+    "website": "https://www.samsung.com",
+    "country": "South Korea",
+    "industry": "Electronics, Electrical Equip.",
+    "source_url": "https://fortune.com/company/samsung-electronics/",
+    "domain": "samsung.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "samsung.com",
+      "checked_at": "2026-11-29T00:00:20.053935+00:00",
+      "dns": {
+        "ns_records": [
+          "dns-awskr1.samsung.com",
+          "dnssm.samsung.com",
+          "dns-gi2.samsung.com",
+          "auth01.sam.ic",
+          "dnsst.samsung.com",
+          "dnsst2.samsung.com",
+          "dnssm2.samsung.com",
+          "dns-gi1.samsung.com"
+        ],
+        "mx_records": [
+          "10 mailin.samsung.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Whois Corp.",
+        "registration_date": "1994-11-29T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/samsung.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=samsung.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cardinalhealth.com",
+    "website_host": "www.cardinalhealth.com",
+    "city": "Dublin",
+    "sector": "Health Care",
+    "employee_count_exact": 55392,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 222578,
+    "ranking_year": 2026,
+    "description": "Distributes medicines, medical products and supplies to healthcare providers.",
+    "favicon_source_url": "https://www.cardinalhealth.com/favicon.ico",
+    "state": "Ohio",
+    "rank": 27,
+    "name": "Cardinal Health",
+    "website": "https://www.cardinalhealth.com",
+    "country": "U.S.",
+    "industry": "Wholesalers: Health Care",
+    "source_url": "https://fortune.com/company/cardinal-health/",
+    "domain": "cardinalhealth.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cardinalhealth.com",
+      "checked_at": "2026-11-29T00:00:20.244521+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-cloud-e2.googledomains.com",
+          "ns-cloud-e3.googledomains.com",
+          "ns-cloud-e4.googledomains.com",
+          "ns-cloud-e1.googledomains.com"
+        ],
+        "mx_records": [
+          "10 mx1.hc2781-64.iphmx.com",
+          "10 mx2.hc2781-64.iphmx.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1996-03-20T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/cardinalhealth.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=cardinalhealth.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "nvidia.com",
+    "website_host": "www.nvidia.com",
+    "city": "Santa Clara",
+    "sector": "Technology",
+    "employee_count_exact": 42000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 215938,
+    "ranking_year": 2026,
+    "description": "Designs graphics processors, networking products and computing platforms for AI.",
+    "website_title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+    "website_final_url": "https://www.nvidia.com/en-in/",
+    "website_description": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics.",
+    "website_canonical_url": "https://www.nvidia.com/en-in/",
+    "favicon_source_url": "https://www.nvidia.com/favicon.ico",
+    "state": "California",
+    "rank": 28,
+    "name": "Nvidia",
+    "website": "https://www.nvidia.com",
+    "country": "U.S.",
+    "industry": "Semiconductors and Other Electronic Components",
+    "source_url": "https://fortune.com/company/nvidia/",
+    "domain": "nvidia.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "nvidia.com",
+      "checked_at": "2026-11-29T00:00:20.348654+00:00",
+      "dns": {
+        "ns_records": [
+          "dns1.p09.nsone.net",
+          "ns6.dnsmadeeasy.com",
+          "dns2.p09.nsone.net",
+          "ns7.dnsmadeeasy.com",
+          "ns5.dnsmadeeasy.com"
+        ],
+        "mx_records": [
+          "10 nvidia-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "SafeNames Ltd.",
+        "registration_date": "1993-04-20T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/nvidia.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=nvidia.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "icbc-ltd.com",
+    "website_host": "www.icbc-ltd.com",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 409758,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 210589,
+    "ranking_year": 2026,
+    "description": "Provides corporate and personal banking, payments and lending services.",
+    "website_title": "中国工商银行股份有限公司网站",
+    "website_final_url": "https://www.icbc-ltd.com/",
+    "website_description": "工商银行提供广泛而优质的金融产品和服务，坚持用科学发展理念获取新的成长动力，着力通过改善经营结构、加强内部管理、推进创新发展，在严峻复杂的经营环境下保持了健康发展的良好势头，实现了较高的盈利增长。",
+    "favicon_source_url": "https://www.icbc-ltd.com/favicon.ico",
+    "rank": 29,
+    "name": "Industrial & Commercial Bank of China",
+    "website": "https://www.icbc-ltd.com",
+    "country": "Mainland China",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/industrial-commercial-bank-of-china/",
+    "domain": "icbc-ltd.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "icbc-ltd.com",
+      "checked_at": "2026-11-29T00:00:20.386086+00:00",
+      "dns": {
+        "ns_records": [
+          "shuni.icbc.com.cn",
+          "tns1.icbc.com.cn",
+          "shtns.icbc.com.cn",
+          "bjcns2.icbc.com.cn",
+          "cns2.icbc.com.cn",
+          "bjtns2.icbc.com.cn"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing (Beijing) Co., Ltd.",
+        "registration_date": "2005-07-07T09:05:23Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/icbc-ltd.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=icbc-ltd.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "meta.com",
+    "website_host": "www.meta.com",
+    "city": "Menlo Park",
+    "sector": "Technology",
+    "employee_count_exact": 78865,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 200966,
+    "ranking_year": 2026,
+    "description": "Operates Facebook, Instagram and WhatsApp and sells digital advertising.",
+    "website_title": "Meta: Shop AI Glasses, Meta Glasses & Quest Headsets (en-IN)",
+    "website_final_url": "https://www.meta.com/in/",
+    "website_description": "Shop AI glasses, take photos, play music and talk to AI. Explore Meta wearable tech for everyday life. Ray-Ban Meta, Oakley Meta and Quest 3S starting at ₹22,400.",
+    "website_canonical_url": "https://www.meta.com/in/",
+    "favicon_source_url": "https://static.xx.fbcdn.net/rsrc.php/y5/r/m4nf26cLQxS.ico",
+    "state": "California",
+    "rank": 30,
+    "name": "Meta Platforms",
+    "website": "https://www.meta.com",
+    "country": "U.S.",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/facebook/",
+    "domain": "meta.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "meta.com",
+      "checked_at": "2026-11-29T00:00:20.460791+00:00",
+      "dns": {
+        "ns_records": [
+          "d.ns.facebook.com",
+          "b.ns.facebook.com",
+          "c.ns.facebook.com",
+          "a.ns.facebook.com"
+        ],
+        "mx_records": [
+          "20 mx0a-00082601.pphosted.com",
+          "10 mxa-00082601.gslb.pphosted.com",
+          "10 mxb-00082601.gslb.pphosted.com",
+          "20 mx0b-00082601.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "RegistrarSafe, LLC",
+        "registration_date": "1991-01-21T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/meta.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=meta.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "elevancehealth.com",
+    "website_host": "www.elevancehealth.com",
+    "city": "Indianapolis",
+    "sector": "Health Care",
+    "employee_count_exact": 96615,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 199125,
+    "ranking_year": 2026,
+    "description": "Provides health benefits and services, including coverage through affiliated health plans.",
+    "website_title": "Elevance Health | Advancing Health Beyond Healthcare",
+    "website_final_url": "https://www.elevancehealth.com/",
+    "website_description": "Elevance Health, formerly Anthem, Inc., serves people across their entire health journey taking an integrated whole-health approach.",
+    "website_canonical_url": "https://www.elevancehealth.com/",
+    "favicon_source_url": "https://www.elevancehealth.com/content/dam/elevance-health-non-index/logos/Elevance_Health_Avatar_1200x1200.png",
+    "state": "Indiana",
+    "rank": 31,
+    "name": "Elevance Health",
+    "website": "https://www.elevancehealth.com",
+    "country": "U.S.",
+    "industry": "Health Care: Insurance and Managed Care",
+    "source_url": "https://fortune.com/company/elevance-health/",
+    "domain": "elevancehealth.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "elevancehealth.com",
+      "checked_at": "2026-11-29T00:00:20.525082+00:00",
+      "dns": {
+        "ns_records": [
+          "a13-67.akam.net",
+          "a20-67.akam.net",
+          "a22-65.akam.net",
+          "a3-65.akam.net",
+          "a1-41.akam.net",
+          "a4-64.akam.net"
+        ],
+        "mx_records": [
+          "10 mxb-001bee01.gslb.pphosted.com",
+          "10 mxa-001bee01.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "2021-07-20T16:55:11Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/elevancehealth.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=elevancehealth.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "centene.com",
+    "website_host": "www.centene.com",
+    "city": "St. Louis",
+    "sector": "Health Care",
+    "employee_count_exact": 61100,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 194777,
+    "ranking_year": 2026,
+    "description": "Manages health plans serving government-sponsored healthcare programs.",
+    "website_title": "Managed Care & Healthcare Solutions | Centene Corporation",
+    "website_final_url": "https://www.centene.com/",
+    "website_description": "As a managed care organization, we provide access to high-quality healthcare solutions that help families & individuals. Learn more about Centene.",
+    "website_canonical_url": "https://www.centene.com",
+    "favicon_source_url": "https://www.centene.com/content/dam/centenedotcom/logos/centene-favicon.ico",
+    "state": "Missouri",
+    "rank": 32,
+    "name": "Centene",
+    "website": "https://www.centene.com",
+    "country": "U.S.",
+    "industry": "Health Care: Insurance and Managed Care",
+    "source_url": "https://fortune.com/company/centene/",
+    "domain": "centene.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "centene.com",
+      "checked_at": "2026-11-29T00:00:20.541951+00:00",
+      "dns": {
+        "ns_records": [
+          "ns13.centene.com",
+          "ns11.centene.com",
+          "ns22.centene.com",
+          "ns21.centene.com"
+        ],
+        "mx_records": [
+          "100 mxb-0020eb02.gslb.pphosted.com",
+          "10 mxa-0020eb02.gslb.pphosted.com",
+          "10 mxb-0020eb02.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1997-04-15T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/centene.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=centene.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "bp.com",
+    "website_host": "www.bp.com",
+    "city": "London",
+    "sector": "Energy",
+    "employee_count_exact": 93700,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 192549,
+    "ranking_year": 2026,
+    "description": "Explores for and produces oil and gas, refines petroleum and markets fuels.",
+    "website_title": "bp global",
+    "website_final_url": "https://www.bp.com/",
+    "website_description": "bp, a global energy company that produces oil & gas, trades energy, and makes, ships and sells energy products to help meet the world’s energy needs.",
+    "website_canonical_url": "https://www.bp.com/",
+    "favicon_source_url": "https://www.bp.com/apple-icon.png?9d70f173904839e3",
+    "rank": 33,
+    "name": "BP",
+    "website": "https://www.bp.com",
+    "country": "U.K.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/bp/",
+    "domain": "bp.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "bp.com",
+      "checked_at": "2026-11-29T00:00:20.605834+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-91.awsdns-11.com",
+          "ns-1877.awsdns-42.co.uk",
+          "nelci.ns.cloudflare.com",
+          "cesar.ns.cloudflare.com",
+          "ns-692.awsdns-22.net",
+          "ns-1139.awsdns-14.org"
+        ],
+        "mx_records": [
+          "10 bp-com.mail.protection.outlook.com",
+          "20 bp-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1989-11-10T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/bp.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=bp.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "bankofamerica.com",
+    "website_host": "www.bankofamerica.com",
+    "city": "Charlotte",
+    "sector": "Financials",
+    "employee_count_exact": 213207,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 191567,
+    "ranking_year": 2026,
+    "description": "Provides retail banking, commercial banking, wealth management and investment banking.",
+    "website_title": "Bank of America - Banking, Credit Cards, Loans and Merrill Investing",
+    "website_final_url": "https://www.bankofamerica.com/",
+    "website_description": "What would you like the power to do? At Bank of America, our purpose is to help make financial lives better through the power of every connection.",
+    "website_canonical_url": "https://www.bankofamerica.com/",
+    "favicon_source_url": "https://www.bankofamerica.com/homepage/spa-assets/images/assets-images-global-favicon-apple-touch-icon-CSX889b28c.png",
+    "state": "North Carolina",
+    "rank": 34,
+    "name": "Bank of America",
+    "website": "https://www.bankofamerica.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/bank-of-america-corp/",
+    "domain": "bankofamerica.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "bankofamerica.com",
+      "checked_at": "2026-11-29T00:00:20.639238+00:00",
+      "dns": {
+        "ns_records": [
+          "c.ns-bac.net",
+          "g.ns-bac.com",
+          "b.ns-bac.org",
+          "f.ns-boa.us",
+          "d.ns-bac.info",
+          "e.ns-boa.biz",
+          "a.ns-bac.com"
+        ],
+        "mx_records": [
+          "10 mxa-0000ec05.gslb.pphosted.com",
+          "10 mxb-0000ec05.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1998-12-28T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/bankofamerica.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=bankofamerica.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "abchina.com",
+    "website_host": "www.abchina.com",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 457835,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 190707,
+    "ranking_year": 2026,
+    "description": "Provides personal and corporate banking, including services for rural communities.",
+    "website_title": "中国农业银行",
+    "website_final_url": "https://www.abchina.com/cn/",
+    "favicon_source_url": "https://www.abchina.com/favicon.ico",
+    "rank": 35,
+    "name": "Agricultural Bank of China",
+    "website": "https://www.abchina.com",
+    "country": "Mainland China",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/agricultural-bank-of-china/",
+    "domain": "abchina.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "abchina.com",
+      "checked_at": "2026-11-29T00:00:20.741961+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.abchina.com",
+          "ns5.abchina.com",
+          "ns2.abchina.com",
+          "ns6.abchina.com",
+          "ns4.abchina.com",
+          "ns.abchina.com"
+        ],
+        "mx_records": [
+          "5 mail-sps.abchina.com",
+          "15 mailb.abchina.com",
+          "10 mail.abchina.com",
+          "15 mailc.abchina.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Beijing Guokeyun Computing Technology Co., Ltd",
+        "registration_date": "1996-09-03T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/abchina.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=abchina.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "chevron.com",
+    "website_host": "www.chevron.com",
+    "city": "Houston",
+    "sector": "Energy",
+    "employee_count_exact": 43039,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 189031,
+    "ranking_year": 2026,
+    "description": "Produces oil and natural gas and markets refined fuels and lubricants.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=chevron.com&sz=64",
+    "state": "Texas",
+    "rank": 36,
+    "name": "Chevron",
+    "website": "https://www.chevron.com",
+    "country": "U.S.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/chevron/",
+    "domain": "chevron.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "chevron.com",
+      "checked_at": "2026-11-29T00:00:20.805302+00:00",
+      "dns": {
+        "ns_records": [
+          "nssghq.chevron.com",
+          "nshou150.chevron.com",
+          "nswfc.chevron.com"
+        ],
+        "mx_records": [
+          "10 mx1.hc2860-13.iphmx.com",
+          "10 mx2.hc2860-13.iphmx.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1990-04-13T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/chevron.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=chevron.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "ccb.com",
+    "website_host": "www.ccb.com",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 378344,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 188656,
+    "ranking_year": 2026,
+    "description": "Provides corporate lending, personal banking and infrastructure financing.",
+    "favicon_source_url": "https://www.ccb.com/favicon.ico",
+    "rank": 37,
+    "name": "China Construction Bank",
+    "website": "https://www.ccb.com",
+    "country": "Mainland China",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/china-construction-bank/",
+    "domain": "ccb.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "ccb.com",
+      "checked_at": "2026-11-29T00:00:20.817381+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.ccb.com",
+          "ns2.ccb.com",
+          "ns5.ccb.com",
+          "ns3.ccb.com",
+          "ns4.ccb.com"
+        ],
+        "mx_records": [
+          "5 mail-in4.ccb.com",
+          "5 mail-in1.ccb.com",
+          "5 mail-in2.ccb.com",
+          "5 mail-in3.ccb.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing (Beijing) Co., Ltd.",
+        "registration_date": "1995-02-24T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/ccb.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=ccb.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "ford.com",
+    "website_host": "www.ford.com",
+    "city": "Dearborn",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 169000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 187267,
+    "ranking_year": 2026,
+    "description": "Manufactures Ford and Lincoln vehicles and offers vehicle financing.",
+    "favicon_source_url": "https://www.ford.com/favicon.ico",
+    "state": "Michigan",
+    "rank": 38,
+    "name": "Ford Motor",
+    "website": "https://www.ford.com",
+    "country": "U.S.",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/ford-motor/",
+    "domain": "ford.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "ford.com",
+      "checked_at": "2026-11-29T00:00:20.836380+00:00",
+      "dns": {
+        "ns_records": [
+          "extdns002.ford.com",
+          "extdns010.ford.com",
+          "dns006.ford.com",
+          "extdns009.ford.com",
+          "extdns007.ford.com",
+          "dns005.ford.com",
+          "extdns008.ford.com",
+          "extdns001.ford.com"
+        ],
+        "mx_records": [
+          "10 mxb-00498f03.gslb.pphosted.com",
+          "20 mx0b-00498f03.pphosted.com",
+          "10 mxa-00498f03.gslb.pphosted.com",
+          "20 mx0a-00498f03.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1988-09-01T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/ford.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=ford.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "gm.com",
+    "website_host": "www.gm.com",
+    "city": "Detroit",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 156000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 185019,
+    "ranking_year": 2026,
+    "description": "Manufactures vehicles under brands including Chevrolet, GMC and Cadillac.",
+    "website_title": "General Motors: Iconic Vehicles for Every Drive",
+    "website_final_url": "https://www.gm.com/",
+    "website_description": "GM is home to Chevrolet, Buick, GMC & Cadillac and has been leading the auto industry for over a century. See how we create a vehicle for every drive.",
+    "website_canonical_url": "https://www.gm.com",
+    "favicon_source_url": "https://www.gm.com/content/dam/company/img/us/en/gmcom/v4_webready/favicons/icon-192.png",
+    "state": "Michigan",
+    "rank": 39,
+    "name": "General Motors",
+    "website": "https://www.gm.com",
+    "country": "U.S.",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/general-motors/",
+    "domain": "gm.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "gm.com",
+      "checked_at": "2026-11-29T00:00:20.983638+00:00",
+      "dns": {
+        "ns_records": [
+          "nsx1.gm.com",
+          "nsx2.gm.com",
+          "nsx4.gm.com",
+          "nsx3.gm.com"
+        ],
+        "mx_records": [
+          "10 gm-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1992-01-16T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/gm.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=gm.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "totalenergies.com",
+    "website_host": "www.totalenergies.com",
+    "city": "Courbevoie",
+    "sector": "Energy",
+    "employee_count_exact": 101513,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 182344,
+    "ranking_year": 2026,
+    "description": "Produces and markets oil, gas and electricity.",
+    "website_title": "TotalEnergies - integrated multi-energy company | TotalEnergies.com",
+    "website_final_url": "https://totalenergies.com/",
+    "website_description": "TotalEnergies is a global integrated energy company that produces and markets energies: oil and biofuels, natural gas and green gases, renewables and electricity.",
+    "website_canonical_url": "https://totalenergies.com/",
+    "favicon_source_url": "https://totalenergies.com/themes/custom/totalenergies_com/dist/img/favicon.png",
+    "rank": 40,
+    "name": "TotalEnergies",
+    "website": "https://www.totalenergies.com",
+    "country": "France",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/total/",
+    "domain": "totalenergies.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "totalenergies.com",
+      "checked_at": "2026-11-29T00:00:21.039991+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.totalenergies.net",
+          "ns2.totalenergies.org",
+          "ns4.totalenergies.info",
+          "ns3.totalenergies.biz"
+        ],
+        "mx_records": [
+          "10 totalenergies-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Nameshield SAS",
+        "registration_date": "2014-03-08T07:32:58Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/totalenergies.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=totalenergies.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "jd.com",
+    "website_host": "www.jd.com",
+    "city": "Beijing",
+    "sector": "Retailing",
+    "employee_count_exact": 776682,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 182129,
+    "ranking_year": 2026,
+    "description": "Runs an online retail business and operates a logistics network.",
+    "website_title": "京东全球版-专业的综合网上购物商城",
+    "website_final_url": "https://global.jd.com",
+    "website_description": "京东全球版-专业的综合网上购物商城，为您提供正品低价的购物选择、优质便捷的服务体验。商品来自全球数十万品牌商家，囊括家电、手机、计算机、服装、居家、母婴、美妆、个护、食品等丰富品类，满足各种购物需求。香港的用户支持自提、京东集运和国际卡支付，现时已覆盖香港、澳门、台湾、新加坡、马来西亚、美国、加拿大、澳大利亚、新西兰和日本等海外200多个国家和地区。",
+    "favicon_source_url": "https://storage.360buyimg.com/retail-mall/mall-common-component/favicon.ico",
+    "rank": 41,
+    "name": "JD.com",
+    "website": "https://www.jd.com",
+    "country": "Mainland China",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/jd-com/",
+    "domain": "jd.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "jd.com",
+      "checked_at": "2026-11-29T00:00:21.041015+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.jdcache.com",
+          "ns4.jd.com",
+          "ns1.jd.com",
+          "ns2.jdcache.com",
+          "ns5.jdcache.com",
+          "ns3.jdcache.com",
+          "ns2.jd.com",
+          "ns3.jd.com",
+          "ns5.jd.com",
+          "ns4.jdcache.com"
+        ],
+        "mx_records": [
+          "30 mx1.jd.com",
+          "5 mx.jd.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Information Technology (Shanghai) Co., Ltd.",
+        "registration_date": "1992-09-29T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/jd.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=jd.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "chinalife.com.cn",
+    "website_host": "www.chinalife.com.cn",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 175710,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 178215,
+    "ranking_year": 2026,
+    "description": "Provides life insurance, annuities and other insurance products.",
+    "website_title": "中国人寿官网-保险·投资·银行-中国人寿",
+    "website_final_url": "https://www.chinalife.com.cn/",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=chinalife.com.cn&sz=64",
+    "rank": 42,
+    "name": "China Life Insurance",
+    "website": "https://www.chinalife.com.cn",
+    "country": "Mainland China",
+    "industry": "Insurance: Life, Health (stock)",
+    "source_url": "https://fortune.com/company/china-life-insurance/",
+    "domain": "chinalife.com.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "chinalife.com.cn",
+      "checked_at": "2026-11-29T00:00:21.074655+00:00",
+      "dns": {
+        "ns_records": [
+          "j3dns.chinalife.com.cn",
+          "jdns.chinalife.com.cn",
+          "j2dns.chinalife.com.cn",
+          "j1dns.chinalife.com.cn"
+        ],
+        "mx_records": [
+          "10 mx1.chinalifeonline.com.cn",
+          "20 mx3.chinalifeonline.com.cn",
+          "20 mx2.chinalifeonline.com.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=chinalife.com.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "stellantis.com",
+    "website_host": "www.stellantis.com",
+    "city": "Hoofddorp",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 259206,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 173144,
+    "ranking_year": 2026,
+    "description": "Manufactures vehicles under brands including Jeep, Peugeot, Fiat and Ram.",
+    "favicon_source_url": "https://www.stellantis.com/favicon.ico",
+    "rank": 43,
+    "name": "Stellantis",
+    "website": "https://www.stellantis.com",
+    "country": "Netherlands",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/stellantis/",
+    "domain": "stellantis.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "stellantis.com",
+      "checked_at": "2026-11-29T00:00:21.217796+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-125-a.gandi.net",
+          "ns-189-c.gandi.net",
+          "ns-17-b.gandi.net",
+          "z.dns.gandi.net"
+        ],
+        "mx_records": [
+          "10 stellantis-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Gandi SAS",
+        "registration_date": "2005-11-06T10:41:31Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/stellantis.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=stellantis.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "boc.cn",
+    "website_host": "www.boc.cn",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 313746,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 171582,
+    "ranking_year": 2026,
+    "description": "Offers commercial banking, cross-border payments and trade finance.",
+    "website_title": "中国银行网站_全球门户首页",
+    "website_final_url": "https://www.boc.cn/",
+    "website_description": "中国银行是中国国际化和多元化程度最高的银行，在中国内地及六十多个国家和地区为客户提供全面的金融服务。主要经营商业银行业务：公司金融、个人金融和金融市场业务，并通过附属机构开展投资银行、保险、直接投资、投资管理、基金管理和飞机租赁业务。",
+    "favicon_source_url": "https://www.boc.cn/favicon.ico",
+    "rank": 44,
+    "name": "Bank of China",
+    "website": "https://www.boc.cn",
+    "country": "Mainland China",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/bank-of-china/",
+    "domain": "boc.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "boc.cn",
+      "checked_at": "2026-11-29T00:00:21.255693+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.boc.cn",
+          "ns1.boc.cn",
+          "ns2.boc.cn",
+          "ns6.boc.cn",
+          "ns4.boc.cn",
+          "ns5.boc.cn"
+        ],
+        "mx_records": [
+          "10 mx.boc.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=boc.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "citigroup.com",
+    "website_host": "www.citigroup.com",
+    "city": "New York",
+    "sector": "Financials",
+    "employee_count_exact": 226000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 168297,
+    "ranking_year": 2026,
+    "description": "Provides corporate banking, investment banking, payments and consumer financial services.",
+    "website_title": "Citi | Global Investment Bank and Financial Services",
+    "website_final_url": "https://www.citigroup.com/global",
+    "website_description": "Citi is a leading global bank for institutions with cross-border needs, a global provider in wealth management and a U.S. personal bank.",
+    "website_canonical_url": "https://www.citigroup.com/global",
+    "favicon_source_url": "https://www.citigroup.com/global/citigroup-ui/akpublic/images/gpa_favicon.ico",
+    "state": "New York",
+    "rank": 45,
+    "name": "Citigroup",
+    "website": "https://www.citigroup.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/citigroup/",
+    "domain": "citigroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "citigroup.com",
+      "checked_at": "2026-11-29T00:00:21.294558+00:00",
+      "dns": {
+        "ns_records": [
+          "ns2.nsroot2.com",
+          "ns1.nsroot1.com"
+        ],
+        "mx_records": [
+          "5 mx-b.mail.citi.com",
+          "5 mx-a.mail.citi.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1998-04-06T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/citigroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=citigroup.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "homedepot.com",
+    "website_host": "www.homedepot.com",
+    "city": "Atlanta",
+    "sector": "Retailing",
+    "employee_count_exact": 472400,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 164683,
+    "ranking_year": 2026,
+    "description": "Sells home improvement products to homeowners and professional contractors.",
+    "favicon_source_url": "https://www.homedepot.com/favicon.ico",
+    "state": "Georgia",
+    "rank": 46,
+    "name": "Home Depot",
+    "website": "https://www.homedepot.com",
+    "country": "U.S.",
+    "industry": "Specialty Retailers",
+    "source_url": "https://fortune.com/company/home-depot/",
+    "domain": "homedepot.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "homedepot.com",
+      "checked_at": "2026-11-29T00:00:21.419657+00:00",
+      "dns": {
+        "ns_records": [
+          "a1-27.akam.net",
+          "a16-66.akam.net",
+          "a7-66.akam.net",
+          "a18-67.akam.net",
+          "a3-64.akam.net",
+          "a6-65.akam.net"
+        ],
+        "mx_records": [
+          "20 mx0b-000e6608.pphosted.com",
+          "10 mxa-000e6608.gslb.pphosted.com",
+          "30 exchanger2.homedepot.com",
+          "30 exchanger1.homedepot.com",
+          "20 mx0a-000e6608.pphosted.com",
+          "10 mxb-000e6608.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1992-08-04T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/homedepot.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=homedepot.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "fanniemae.com",
+    "website_host": "www.fanniemae.com",
+    "city": "Washington, D.C.",
+    "sector": "Financials",
+    "employee_count_exact": 7000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 159169,
+    "ranking_year": 2026,
+    "description": "Buys residential mortgages and packages loans into mortgage-backed securities.",
+    "website_title": "Powering America’s Housing | Fannie Mae",
+    "website_final_url": "https://www.fanniemae.com/",
+    "website_canonical_url": "https://www.fanniemae.com/",
+    "favicon_source_url": "https://www.fanniemae.com/themes/custom/particle/apps/drupal-corp/favicon.ico",
+    "state": "District Of Columbia",
+    "rank": 47,
+    "name": "Fannie Mae",
+    "website": "https://www.fanniemae.com",
+    "country": "U.S.",
+    "industry": "Diversified Financials",
+    "source_url": "https://fortune.com/company/fannie-mae/",
+    "domain": "fanniemae.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "fanniemae.com",
+      "checked_at": "2026-11-29T00:00:21.594686+00:00",
+      "dns": {
+        "ns_records": [
+          "pdns111.ultradns.biz",
+          "pdns111.ultradns.com",
+          "pdns111.ultradns.org",
+          "pdns111.ultradns.net",
+          "ns4.fanniemae.com",
+          "ns5.fanniemae.com"
+        ],
+        "mx_records": [
+          "10 mx2.hc3413-83.iphmx.com",
+          "10 mx1.hc3413-83.iphmx.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-04-28T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/fanniemae.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=fanniemae.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "pingan.com",
+    "website_host": "group.pingan.com",
+    "city": "Shenzhen",
+    "sector": "Financials",
+    "employee_count_exact": 258806,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 158649,
+    "ranking_year": 2026,
+    "description": "Operates insurance, banking and asset management businesses.",
+    "website_title": "Homepage",
+    "website_final_url": "https://group.pingan.com/",
+    "website_description": "Ping An aspires to be a world-leading retail financial services group and China's leading managed care provider.",
+    "favicon_source_url": "https://group.pingan.com/.resources/pingan-templates/webresources/assets/images/favicon.ico",
+    "rank": 48,
+    "name": "Ping An Insurance",
+    "website": "https://group.pingan.com/",
+    "country": "Mainland China",
+    "industry": "Insurance: Life, Health (stock)",
+    "source_url": "https://fortune.com/company/ping-an-insurance/",
+    "domain": "pingan.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "pingan.com",
+      "checked_at": "2026-11-29T00:00:21.601958+00:00",
+      "dns": {
+        "ns_records": [
+          "pans3.pa18.com",
+          "pans1.pa18.com",
+          "pans2.pa18.com"
+        ],
+        "mx_records": [
+          "10 mx4.pingan.com.cn",
+          "10 mx7.pingan.com.cn",
+          "10 mx5.pingan.com.cn",
+          "10 mx8.pingan.com.cn"
+        ]
+      },
+      "rdap": {
+        "registrar": "Beijing Brandma International Networking Technology Ltd.",
+        "registration_date": "1997-03-25T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/pingan.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=pingan.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "crecg.com",
+    "website_host": "www.crecg.com",
+    "city": "Beijing",
+    "sector": "Engineering & Construction",
+    "employee_count_exact": 302527,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 152201,
+    "ranking_year": 2026,
+    "description": "Designs and builds railways, bridges, tunnels and other infrastructure.",
+    "website_title": "中国中铁 | 中国中铁股份有限公司",
+    "website_final_url": "https://www.crecg.com/",
+    "website_description": "中国中铁股份有限公司是集勘察设计、施工安装、工业制造、特色地产、资源利用、金融投资和其他新兴业务于一体的特大型企业集团，总部设在中国北京。作为全球最大建筑工程承包商之一，中国中铁连续20年进入世界企业500强，2025年在《财富》世界500强企业中排名第43位，在中国企业500强中排名第9位。",
+    "favicon_source_url": "https://www.crecg.com/web/imageDir/siteIcon.ico",
+    "rank": 49,
+    "name": "China Railway Engineering Group",
+    "website": "https://www.crecg.com",
+    "country": "Mainland China",
+    "industry": "Engineering & Construction",
+    "source_url": "https://fortune.com/company/china-railway-engineering/",
+    "domain": "crecg.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "crecg.com",
+      "checked_at": "2026-11-29T00:00:21.815003+00:00",
+      "dns": {
+        "ns_records": [
+          "ns2.crecg.com",
+          "ns1.crecg.com"
+        ],
+        "mx_records": [
+          "10 mx1.crecg.com",
+          "20 mx2.crecg.com",
+          "10 mx3.crecg.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Beijing Guokeyun Computing Technology Co., Ltd",
+        "registration_date": "1999-07-06T07:47:04Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/crecg.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=crecg.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "bmwgroup.com",
+    "website_host": "www.bmwgroup.com",
+    "city": "Munich",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 154540,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 150523,
+    "ranking_year": 2026,
+    "description": "Produces BMW, MINI and Rolls-Royce vehicles and provides automotive financing.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=bmwgroup.com&sz=64",
+    "rank": 50,
+    "name": "BMW Group",
+    "website": "https://www.bmwgroup.com",
+    "country": "Germany",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/bmw-group/",
+    "domain": "bmwgroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "bmwgroup.com",
+      "checked_at": "2026-11-29T00:00:21.906827+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.m-online.net",
+          "ns2.m-online.net",
+          "ns.bmw.de",
+          "ns4.m-online.net"
+        ],
+        "mx_records": [
+          "10 bmwgroup-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1998-11-04T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/bmwgroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=bmwgroup.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "mercedes-benz.com",
+    "website_host": "group.mercedes-benz.com",
+    "city": "Stuttgart",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 158324,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 149126,
+    "ranking_year": 2026,
+    "description": "Manufactures Mercedes-Benz passenger cars and vans.",
+    "website_title": "Home | Mercedes-Benz Group",
+    "website_final_url": "https://group.mercedes-benz.com/en/",
+    "website_description": "With our brands Mercedes-Benz, Mercedes-AMG and Mercedes-Maybach we are one of the leading global suppliers of high-end passenger cars and premium vans.",
+    "website_canonical_url": "https://group.mercedes-benz.com/en/",
+    "favicon_source_url": "https://group.mercedes-benz.com/system/img/favicon.ico",
+    "rank": 51,
+    "name": "Mercedes-Benz Group",
+    "website": "https://group.mercedes-benz.com",
+    "country": "Germany",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/daimler/",
+    "domain": "mercedes-benz.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "mercedes-benz.com",
+      "checked_at": "2026-11-29T00:00:21.958482+00:00",
+      "dns": {
+        "ns_records": [
+          "ns.mercedes-benz.net",
+          "ns.mercedes-benz.com",
+          "ns.mercedes-benz.de",
+          "ns.mercedes-benz.au"
+        ],
+        "mx_records": [
+          "0 one.mail-in.corpinter.net",
+          "0 two.mail-in.corpinter.net"
+        ]
+      },
+      "rdap": {
+        "registrar": "Key-Systems GmbH",
+        "registration_date": "1994-12-09T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/mercedes-benz.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=mercedes-benz.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "thekrogerco.com",
+    "website_host": "www.thekrogerco.com",
+    "city": "Cincinnati",
+    "sector": "Food & Drug Stores",
+    "employee_count_exact": 403000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 147642,
+    "ranking_year": 2026,
+    "description": "Operates supermarkets selling food, groceries and pharmacy products.",
+    "website_title": "Home - The Kroger Co.",
+    "website_final_url": "https://www.thekrogerco.com/",
+    "website_description": "What it takes to win in food retail Our teams work year-round to bring fresh, quality food to every table at prices families can count on. A letter from CEO Greg Foran A letter from Chairman Ron Sargent $4.4B Meals donated to our communities ~400K Associates company-wide 11M Customers served daily ~2,700 Stores across 35 […]",
+    "website_canonical_url": "https://www.thekrogerco.com/",
+    "favicon_source_url": "https://www.thekrogerco.com/apple-touch-icon.png",
+    "state": "Ohio",
+    "rank": 52,
+    "name": "Kroger",
+    "website": "https://www.thekrogerco.com",
+    "country": "U.S.",
+    "industry": "Food & Drug Stores",
+    "source_url": "https://fortune.com/company/kroger/",
+    "domain": "thekrogerco.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "thekrogerco.com",
+      "checked_at": "2026-11-29T00:00:22.036226+00:00",
+      "dns": {
+        "ns_records": [
+          "sage.kroger.com",
+          "thyme.kroger.com"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "Network Solutions, LLC",
+        "registration_date": "2004-10-11T15:55:02Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/thekrogerco.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=thekrogerco.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "10086.cn",
+    "website_host": "www.10086.cn",
+    "city": "Beijing",
+    "sector": "Telecommunications",
+    "employee_count_exact": 468496,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 146550,
+    "ranking_year": 2026,
+    "description": "Provides mobile networks, broadband and enterprise telecommunications services.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=10086.cn&sz=64",
+    "rank": 53,
+    "name": "China Mobile Communications",
+    "website": "https://www.10086.cn",
+    "country": "Mainland China",
+    "industry": "Telecommunications",
+    "source_url": "https://fortune.com/company/china-mobile-communications/",
+    "domain": "10086.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "10086.cn",
+      "checked_at": "2026-11-29T00:00:22.090354+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.cnmobile.net",
+          "ns2.cnmobile.net",
+          "ns2.cmmobile.cn",
+          "ns1.cmmobile.cn"
+        ],
+        "mx_records": [
+          "10 mx.139.com"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=10086.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "santander.com",
+    "website_host": "www.santander.com",
+    "city": "Madrid",
+    "sector": "Financials",
+    "employee_count_exact": 200741,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 145070,
+    "ranking_year": 2026,
+    "description": "Offers retail and commercial banking across multiple national markets.",
+    "website_title": "Santander Corporate Website",
+    "website_final_url": "https://www.santander.com/en/home",
+    "website_description": "Our purpose is to help people and businesses prosper. We strive to make all we do Simple, Personal and Fair.",
+    "website_canonical_url": "https://www.santander.com/en/home",
+    "favicon_source_url": "https://www.santander.com/content/dam/santander-com/resources/favicon/apple-touch-icon.png",
+    "rank": 54,
+    "name": "Banco Santander",
+    "website": "https://www.santander.com",
+    "country": "Spain",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/banco-santander/",
+    "domain": "santander.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "santander.com",
+      "checked_at": "2026-11-29T00:00:22.133698+00:00",
+      "dns": {
+        "ns_records": [
+          "a2-65.akam.net",
+          "a14-67.akam.net",
+          "a1-49.akam.net",
+          "a9-65.akam.net",
+          "a12-65.akam.net",
+          "a11-67.akam.net"
+        ],
+        "mx_records": [
+          "40 mx1.hc5532-55.iphmx.com",
+          "5 mxa-006ef803.gslb.pphosted.com",
+          "50 mx2.hc6154-33.iphmx.com",
+          "30 mx2.santandergroup.c3s2.iphmx.com",
+          "30 mx1.santandergroup.c3s2.iphmx.com",
+          "20 gruposantander-com.mail.protection.outlook.com",
+          "40 mx2.hc5532-55.iphmx.com",
+          "50 mx1.hc6154-33.iphmx.com",
+          "5 mxb-006ef803.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Tucows Domains Inc.",
+        "registration_date": "1998-04-23T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/santander.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=santander.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "global.honda",
+    "website_host": "global.honda",
+    "city": "Tokyo",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 195109,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 144625,
+    "ranking_year": 2026,
+    "description": "Manufactures motorcycles, cars and power equipment.",
+    "website_title": "Honda Motor Co.,Ltd.｜Honda Global Corporate Website",
+    "website_final_url": "https://global.honda/en/",
+    "website_description": "Visit Honda’s official corporate website for company details including sustainability, investor relations, newsroom, and employment opportunities.",
+    "website_canonical_url": "https://global.honda/en/",
+    "favicon_source_url": "https://global.honda/favicon.ico",
+    "rank": 55,
+    "name": "Honda Motor",
+    "website": "https://global.honda/",
+    "country": "Japan",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/honda-motor/",
+    "domain": "global.honda",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "global.honda",
+      "checked_at": "2026-11-29T00:00:22.172682+00:00",
+      "dns": {
+        "ns_records": [
+          "ns-1970.awsdns-54.co.uk",
+          "ns-619.awsdns-13.net",
+          "ns-1236.awsdns-26.org",
+          "ns-160.awsdns-20.com"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "GMO BRAND SECURITY Inc.",
+        "registration_date": "2017-11-21T12:24:50.0Z"
+      },
+      "rdap_source_url": "https://rdap.gmoregistry.net/rdap/domain/global.honda",
+      "dns_lookup_url": "https://dns.google/resolve?name=global.honda&type=NS"
+    }
+  },
+  {
+    "registered_domain": "alibabagroup.com",
+    "website_host": "www.alibabagroup.com",
+    "city": "Hangzhou",
+    "sector": "Retailing",
+    "employee_count_exact": 131462,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 144169,
+    "ranking_year": 2026,
+    "description": "Operates digital commerce platforms and provides cloud computing services.",
+    "website_title": "Alibaba Group Official Website",
+    "website_final_url": "https://www.alibabagroup.com/en-US/",
+    "website_description": "Alibaba Group’s mission is to make it easy to do business anywhere. We enable businesses to transform the way they market, sell and operate and improve their efficiencies. We provide the technology infrastructure and marketing reach to help merchants, brands, retailers and other businesses to leverage the power of new technology to engage with their users and customers and operate in a more effici",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/8/80/Alibaba-Group-Logo.svg/250px-Alibaba-Group-Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 56,
+    "name": "Alibaba Group",
+    "website": "https://www.alibabagroup.com",
+    "country": "Mainland China",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/alibaba-group-holding/",
+    "domain": "alibabagroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "alibabagroup.com",
+      "checked_at": "2026-11-29T00:00:22.177309+00:00",
+      "dns": {
+        "ns_records": [
+          "ns2.alibabadns.cn",
+          "ns2.alibabadns.com",
+          "ns1.alibabadns.cn",
+          "ns1.alibabadns.com"
+        ],
+        "mx_records": [
+          "10 mxw.mxhichina.com",
+          "5 mxn.mxhichina.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing Ltd. d/b/a HiChina (www.net.cn)",
+        "registration_date": "2007-03-10T06:56:01Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/alibabagroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=alibabagroup.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "crcc.cn",
+    "website_host": "www.crcc.cn",
+    "city": "Beijing",
+    "sector": "Engineering & Construction",
+    "employee_count_exact": 304927,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 143506,
+    "ranking_year": 2026,
+    "description": "Builds transportation infrastructure, including rail lines, roads and urban transit.",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/9/94/Crcc_china_logo.png/250px-Crcc_china_logo.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 57,
+    "name": "China Railway Construction",
+    "website": "https://www.crcc.cn",
+    "country": "Mainland China",
+    "industry": "Engineering & Construction",
+    "source_url": "https://fortune.com/company/china-railway-construction/",
+    "domain": "crcc.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "crcc.cn",
+      "checked_at": "2026-11-29T00:00:22.199755+00:00",
+      "dns": {
+        "ns_records": [
+          "vip4.alidns.com",
+          "vip3.alidns.com"
+        ],
+        "mx_records": [
+          "10 smtp.crcc.cn",
+          "5 mx-crcc-cn.icoremail.net"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=crcc.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "group.bnpparibas",
+    "website_host": "group.bnpparibas",
+    "city": "Paris",
+    "sector": "Financials",
+    "employee_count_exact": 179840,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 141642,
+    "ranking_year": 2026,
+    "description": "Provides retail banking, corporate and institutional banking and investment services.",
+    "favicon_source_url": "https://group.bnpparibas/favicon.ico",
+    "rank": 58,
+    "name": "BNP Paribas",
+    "website": "https://group.bnpparibas",
+    "country": "France",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/bnp-paribas/",
+    "domain": "group.bnpparibas",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "group.bnpparibas",
+      "checked_at": "2026-11-29T00:00:22.276266+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.bnpparibas.com",
+          "ns2.bnpparibas.com",
+          "ns3.domivesta.net",
+          "ns5.bnpparibas.com",
+          "ns4.domivesta.com"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "Nameshield SAS",
+        "registration_date": "2016-03-18T08:11:04.107Z"
+      },
+      "rdap_source_url": "https://rdap.identitydigital.services/rdap/domain/group.bnpparibas",
+      "dns_lookup_url": "https://dns.google/resolve?name=group.bnpparibas&type=NS"
+    }
+  },
+  {
+    "registered_domain": "group.citic",
+    "website_host": "www.group.citic",
+    "city": "Beijing",
+    "sector": "Financials",
+    "employee_count_exact": 216477,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 139275,
+    "ranking_year": 2026,
+    "description": "Operates businesses in financial services and industrial sectors.",
+    "website_title": "中信集团",
+    "website_final_url": "https://www.group.citic/",
+    "website_description": "Description...",
+    "favicon_source_url": "https://www.group.citic/favicon.ico",
+    "rank": 59,
+    "name": "CITIC Group",
+    "website": "https://www.group.citic",
+    "country": "Mainland China",
+    "industry": "Diversified Financials",
+    "source_url": "https://fortune.com/company/citic-group/",
+    "domain": "group.citic",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "group.citic",
+      "checked_at": "2026-11-29T00:00:22.331949+00:00",
+      "dns": {
+        "ns_records": [
+          "vns1.zdnscloud.biz",
+          "dns1.zdnscloud.info",
+          "ins1.zdnscloud.com",
+          "cns1.zdnscloud.net"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "互联网域名系统北京市工程研究中心有限公司",
+        "registration_date": "2014-07-23T03:21:01.0Z"
+      },
+      "rdap_source_url": "https://rdap.zdnsgtld.com/citic/domain/group.citic",
+      "dns_lookup_url": "https://dns.google/resolve?name=group.citic&type=NS"
+    }
+  },
+  {
+    "registered_domain": "verizon.com",
+    "website_host": "www.verizon.com",
+    "city": "New York",
+    "sector": "Telecommunications",
+    "employee_count_exact": 89900,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 138191,
+    "ranking_year": 2026,
+    "description": "Provides wireless connectivity, broadband and network services.",
+    "website_title": "Verizon: Wireless, Internet, TV and Phone Services | Official Site",
+    "website_final_url": "https://www.verizon.com/",
+    "website_description": "Shop Verizon smartphone deals and wireless plans on the largest 4G LTE network. First to 5G. Get Fios for the fastest internet, TV and phone service.",
+    "website_canonical_url": "https://www.verizon.com/",
+    "favicon_source_url": "https://www.verizon.com/favicon.ico",
+    "state": "New York",
+    "rank": 60,
+    "name": "Verizon Communications",
+    "website": "https://www.verizon.com",
+    "country": "U.S.",
+    "industry": "Telecommunications",
+    "source_url": "https://fortune.com/company/verizon/",
+    "domain": "verizon.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "verizon.com",
+      "checked_at": "2026-11-29T00:00:22.615793+00:00",
+      "dns": {
+        "ns_records": [
+          "a24-66.akam.net",
+          "a13-67.akam.net",
+          "a1-18.akam.net",
+          "a26-67.akam.net",
+          "a9-67.akam.net",
+          "a12-65.akam.net"
+        ],
+        "mx_records": [
+          "15 mxb-0024a201.gslb.pphosted.com",
+          "15 mxa-0024a201.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "2000-03-06T15:30:08Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/verizon.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=verizon.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "phillips66.com",
+    "website_host": "www.phillips66.com",
+    "city": "Houston",
+    "sector": "Energy",
+    "employee_count_exact": 12600,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 136560,
+    "ranking_year": 2026,
+    "description": "Refines crude oil and operates fuel distribution and midstream businesses.",
+    "website_title": "Leader in Energy Solutions | Phillips 66",
+    "website_final_url": "https://www.phillips66.com/",
+    "website_description": "Phillips 66 leads in energy manufacturing and logistics. Discover how we're powering the future. Learn more!",
+    "website_canonical_url": "https://www.phillips66.com/",
+    "favicon_source_url": "https://www.phillips66.com/wp-content/uploads/sites/2/2022/08/cropped-icon-512.png?w=32",
+    "state": "Texas",
+    "rank": 61,
+    "name": "Phillips 66",
+    "website": "https://www.phillips66.com",
+    "country": "U.S.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/phillips/",
+    "domain": "phillips66.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "phillips66.com",
+      "checked_at": "2026-11-29T00:00:22.752806+00:00",
+      "dns": {
+        "ns_records": [
+          "pdns2.cscdns.net",
+          "pdns1.cscdns.net"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-09-22T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/phillips66.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=phillips66.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "hsbc.com",
+    "website_host": "www.hsbc.com",
+    "city": "London",
+    "sector": "Financials",
+    "employee_count_exact": 208720,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 135617,
+    "ranking_year": 2026,
+    "description": "Provides international banking, wealth services and trade finance.",
+    "website_title": "HSBC - Opening up a world of opportunity | HSBC Holdings plc",
+    "website_final_url": "https://www.hsbc.com/",
+    "website_description": "HSBC, one of the largest banking and financial services institutions in the world, serves millions of customers through its four global businesses.",
+    "website_canonical_url": "https://www.hsbc.com/",
+    "favicon_source_url": "https://www.hsbc.com/assets/basekit.features/favicon/images/favicon.ico",
+    "rank": 62,
+    "name": "HSBC Holdings",
+    "website": "https://www.hsbc.com",
+    "country": "U.K.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/hsbc-holdings/",
+    "domain": "hsbc.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "hsbc.com",
+      "checked_at": "2026-11-29T00:00:22.938302+00:00",
+      "dns": {
+        "ns_records": [
+          "ns20.hsbc.net",
+          "ns21.hsbc.net",
+          "ns21.hsbc.uk",
+          "ns6.hsbc.com",
+          "ns20.hsbc.uk",
+          "ns3.hsbc.com"
+        ],
+        "mx_records": [
+          "10 mxb-00299f02.gslb.pphosted.com",
+          "10 mxa-00299f02.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1999-01-29T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/hsbc.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=hsbc.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "marathonpetroleum.com",
+    "website_host": "www.marathonpetroleum.com",
+    "city": "Findlay",
+    "sector": "Energy",
+    "employee_count_exact": 18500,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 135222,
+    "ranking_year": 2026,
+    "description": "Refines petroleum and transports and markets fuel products.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=marathonpetroleum.com&sz=64",
+    "state": "Ohio",
+    "rank": 63,
+    "name": "Marathon Petroleum",
+    "website": "https://www.marathonpetroleum.com",
+    "country": "U.S.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/marathon-petroleum/",
+    "domain": "marathonpetroleum.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "marathonpetroleum.com",
+      "checked_at": "2026-11-29T00:00:22.954996+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1-09.azure-dns.com",
+          "ns4-09.azure-dns.info",
+          "ns2-09.azure-dns.net",
+          "ns3-09.azure-dns.org"
+        ],
+        "mx_records": [
+          "10 mx0a-002c4401.pphosted.com",
+          "10 mx0b-002c4401.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Network Solutions, LLC",
+        "registration_date": "2004-09-01T03:22:20Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/marathonpetroleum.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=marathonpetroleum.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "sberbank.ru",
+    "website_host": "www.sberbank.ru",
+    "city": "Moscow",
+    "sector": "Financials",
+    "employee_count_exact": 291795,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 135076,
+    "ranking_year": 2026,
+    "description": "Provides retail and corporate banking and payments services.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=sberbank.ru&sz=64",
+    "rank": 64,
+    "name": "Sberbank",
+    "website": "https://www.sberbank.ru",
+    "country": "Russia",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/sberbank/",
+    "domain": "sberbank.ru",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "sberbank.ru",
+      "checked_at": "2026-11-29T00:00:22.973303+00:00",
+      "dns": {
+        "ns_records": [
+          "nsq.sberbank.ru",
+          "ns4.sberbank.ru",
+          "tmp2.sberbank.ru",
+          "ns1.sberbank.ru",
+          "ns3.gldn.net",
+          "ns2.gldn.net",
+          "tmp1.sberbank.ru"
+        ],
+        "mx_records": [
+          "50 email15.sberbank.ru",
+          "50 email14.sberbank.ru",
+          "50 email16.sberbank.ru",
+          "50 email13.sberbank.ru"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=sberbank.ru&type=NS"
+    }
+  },
+  {
+    "registered_domain": "telekom.com",
+    "website_host": "www.telekom.com",
+    "city": "Bonn",
+    "sector": "Telecommunications",
+    "employee_count_exact": 198079,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 134313,
+    "ranking_year": 2026,
+    "description": "Operates fixed and mobile communications networks and serves business customers.",
+    "website_title": "Home | Deutsche Telekom",
+    "website_final_url": "https://www.telekom.com/en",
+    "website_canonical_url": "https://www.telekom.com/en",
+    "favicon_source_url": "https://www.telekom.com/content/dam/dxp/sites/favicon/default/favicon.ico",
+    "rank": 65,
+    "name": "Deutsche Telekom",
+    "website": "https://www.telekom.com",
+    "country": "Germany",
+    "industry": "Telecommunications",
+    "source_url": "https://fortune.com/company/deutsche-telekom/",
+    "domain": "telekom.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "telekom.com",
+      "checked_at": "2026-11-29T00:00:23.103797+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.telekom.net",
+          "dns2.telekom.de",
+          "dns1.telekom.de",
+          "pns.dtag.de"
+        ],
+        "mx_records": [
+          "100 mailin.ng.telekom.net"
+        ]
+      },
+      "rdap": {
+        "registrar": "Deutsche Telekom AG",
+        "registration_date": "1995-03-21T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/telekom.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=telekom.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "ccccltd.cn",
+    "website_host": "www.ccccltd.cn",
+    "city": "Beijing",
+    "sector": "Engineering & Construction",
+    "employee_count_exact": 198592,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 134088,
+    "ranking_year": 2026,
+    "description": "Designs and builds transport infrastructure, including ports, roads and bridges.",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/6/61/CCCC_Corporate_Logo_%28English%29.png/250px-CCCC_Corporate_Logo_%28English%29.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 66,
+    "name": "China Communications Construction",
+    "website": "https://www.ccccltd.cn",
+    "country": "Mainland China",
+    "industry": "Engineering & Construction",
+    "source_url": "https://fortune.com/company/china-communications-construction/",
+    "domain": "ccccltd.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "ccccltd.cn",
+      "checked_at": "2026-11-29T00:00:23.129267+00:00",
+      "dns": {
+        "ns_records": [
+          "vip3.alidns.com",
+          "vip4.alidns.com"
+        ],
+        "mx_records": [
+          "1 mx-ccccltd-cn.icoremail.net",
+          "10 mail.ccccltd.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=ccccltd.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "allianz.com",
+    "website_host": "www.allianz.com",
+    "city": "Munich",
+    "sector": "Financials",
+    "employee_count_exact": 156875,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 133983,
+    "ranking_year": 2026,
+    "description": "Provides insurance and asset management services.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=allianz.com&sz=64",
+    "rank": 67,
+    "name": "Allianz",
+    "website": "https://www.allianz.com",
+    "country": "Germany",
+    "industry": "Insurance: Life, Health (stock)",
+    "source_url": "https://fortune.com/company/allianz/",
+    "domain": "allianz.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "allianz.com",
+      "checked_at": "2026-11-29T00:00:23.180549+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.allianz.com",
+          "ns6.az-ip.net",
+          "ns3.allianz.de",
+          "ns4.allianz.de",
+          "ns2.allianz.com",
+          "ns5.az-ip.net"
+        ],
+        "mx_records": [
+          "10 mx1.hc1435-93.eu.iphmx.com",
+          "10 mx2.hc1435-93.eu.iphmx.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1997-05-21T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/allianz.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=allianz.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "crc.com.hk",
+    "website_host": "www.crc.com.hk",
+    "city": "Hong Kong",
+    "sector": "Financials",
+    "employee_count_exact": 397398,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 133290,
+    "ranking_year": 2026,
+    "description": "Operates businesses in consumer products, energy, healthcare and other industries.",
+    "website_title": "华润集团欢迎您（中国华润有限公司）",
+    "website_final_url": "https://www.crc.com.hk/",
+    "website_description": "华润（集团）有限公司是一家在香港注册和运营的多元化控股企业集团，其前身是1938年于香港成立的“联和行”，1948年改组更名为华润公司。2003年归属国务院国有资产监督管理委员会直接管理，被列为国有重点骨干企业。华润是与大众生活息息相关的多元化企业。",
+    "favicon_source_url": "https://www.crc.com.hk/image/favicon.ico?openTime=1795771817663",
+    "rank": 68,
+    "name": "China Resources",
+    "website": "https://www.crc.com.hk",
+    "country": "Mainland China",
+    "industry": "Diversified Financials",
+    "source_url": "https://fortune.com/company/china-resources-national/",
+    "domain": "crc.com.hk",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "crc.com.hk",
+      "checked_at": "2026-11-29T00:00:23.278627+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.dnsv4.com",
+          "ns4.dnsv4.com"
+        ],
+        "mx_records": [
+          "5 xcrmx1.crc.com.cn",
+          "5 xcrmx3.crc.com.hk",
+          "5 xcrmx2.crc.com.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=crc.com.hk&type=NS"
+    }
+  },
+  {
+    "registered_domain": "stonex.com",
+    "website_host": "www.stonex.com",
+    "city": "New York",
+    "sector": "Financials",
+    "employee_count_exact": 5430,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 132378,
+    "ranking_year": 2026,
+    "description": "Provides trading, clearing, hedging and payments services.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=stonex.com&sz=64",
+    "state": "New York",
+    "rank": 69,
+    "name": "StoneX Group",
+    "website": "https://www.stonex.com",
+    "country": "U.S.",
+    "industry": "Diversified Financials",
+    "source_url": "https://fortune.com/company/stonex-group/",
+    "domain": "stonex.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "stonex.com",
+      "checked_at": "2026-11-29T00:00:23.313970+00:00",
+      "dns": {
+        "ns_records": [
+          "sasha.ns.cloudflare.com",
+          "clay.ns.cloudflare.com"
+        ],
+        "mx_records": [
+          "5 mxa-003e4a01.gslb.pphosted.com",
+          "10 mxb-003e4a01.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "GoDaddy.com, LLC",
+        "registration_date": "2003-05-26T19:34:23Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/stonex.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=stonex.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "statefarm.com",
+    "website_host": "www.statefarm.com",
+    "city": "Bloomington",
+    "sector": "Financials",
+    "employee_count_exact": 64273,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 132311,
+    "ranking_year": 2026,
+    "description": "Provides auto, home and other insurance through affiliated insurers.",
+    "favicon_source_url": "https://www.statefarm.com/favicon.ico",
+    "state": "Illinois",
+    "rank": 70,
+    "name": "State Farm Insurance",
+    "website": "https://www.statefarm.com",
+    "country": "U.S.",
+    "industry": "Insurance: Property and Casualty (Mutual)",
+    "source_url": "https://fortune.com/company/state-farm-insurance-cos/",
+    "domain": "statefarm.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "statefarm.com",
+      "checked_at": "2026-11-29T00:00:23.387878+00:00",
+      "dns": {
+        "ns_records": [
+          "ns31.statefarm.com",
+          "ns29.statefarm.com"
+        ],
+        "mx_records": [
+          "10 mxa-00104b02.gslb.pphosted.com",
+          "10 mxb-00104b02.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1995-05-24T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/statefarm.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=statefarm.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "freddiemac.com",
+    "website_host": "www.freddiemac.com",
+    "city": "McLean",
+    "sector": "Financials",
+    "employee_count_exact": 7345,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 131688,
+    "ranking_year": 2026,
+    "description": "Buys mortgages from lenders and issues mortgage-backed securities.",
+    "website_title": "Freddie Mac - We Make Home Possible - Freddie Mac - Freddie Mac",
+    "website_final_url": "https://www.freddiemac.com/",
+    "website_description": "We are supporting America's homeowners and renters while serving as a stabilizing force in the U.S. housing finance system.",
+    "website_canonical_url": "https://www.freddiemac.com/home",
+    "favicon_source_url": "https://www.freddiemac.com/sites/g/files/ynjofi111/themes/site/fm_theme/favicon.ico",
+    "state": "Virginia",
+    "rank": 71,
+    "name": "Freddie Mac",
+    "website": "https://www.freddiemac.com",
+    "country": "U.S.",
+    "industry": "Diversified Financials",
+    "source_url": "https://fortune.com/company/freddie-mac/",
+    "domain": "freddiemac.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "freddiemac.com",
+      "checked_at": "2026-11-29T00:00:23.430919+00:00",
+      "dns": {
+        "ns_records": [
+          "ns10.freddiemac.com",
+          "ns6.freddiemac.com",
+          "ns5.freddiemac.com",
+          "ns9.freddiemac.com"
+        ],
+        "mx_records": [
+          "20 mx0b-000e0f01.pphosted.com",
+          "10 mxb-000e0f01.gslb.pphosted.com",
+          "10 mxa-000e0f01.gslb.pphosted.com",
+          "20 mx0a-000e0f01.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-03-23T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/freddiemac.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=freddiemac.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "hyundai.com",
+    "website_host": "www.hyundai.com",
+    "city": "Seoul",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 75137,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 131020,
+    "ranking_year": 2026,
+    "description": "Manufactures passenger and commercial vehicles, including electric vehicles.",
+    "website_title": "Hyundai Motor Company Official Website - Hyundai Worldwide",
+    "website_final_url": "https://www.hyundai.com/worldwide/en",
+    "website_description": "Hyundai Motor Company compiles a clear vehicle lineup alongside global campaign details rooted in clean mobility, sustainability, and sports involvement.\"",
+    "website_canonical_url": "https://www.hyundai.com/worldwide/en",
+    "favicon_source_url": "https://www.hyundai.com/etc/designs/hyundai/ww/favicon.ico",
+    "rank": 72,
+    "name": "Hyundai Motor",
+    "website": "https://www.hyundai.com/worldwide/en",
+    "country": "South Korea",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/hyundai-motor/",
+    "domain": "hyundai.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "hyundai.com",
+      "checked_at": "2026-11-29T00:00:23.643312+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.hyundai-motor.com",
+          "ns.hyundai-motor.com"
+        ],
+        "mx_records": [
+          "10 mail.hyundai.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Megazone Corp., dba HOSTING.KR",
+        "registration_date": "1998-06-24T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/hyundai.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=hyundai.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "humana.com",
+    "website_host": "www.humana.com",
+    "city": "Louisville",
+    "sector": "Health Care",
+    "employee_count_exact": 67060,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 129664,
+    "ranking_year": 2026,
+    "description": "Offers health insurance and healthcare services, including Medicare Advantage plans.",
+    "website_title": "Humana | Find Medicare Plans and Health Insurance Coverage",
+    "website_final_url": "https://www.humana.com/",
+    "website_description": "Shop Medicare plans and health insurance coverage to fit your lifestyle. Turning 65 or recently qualified? Sign up for Medicare coverage! Start with healthy, start with Humana.",
+    "website_canonical_url": "https://www.humana.com",
+    "favicon_source_url": "https://www.humana.com/assets/icons/apple-touch-icon-120x120.png",
+    "state": "Kentucky",
+    "rank": 73,
+    "name": "Humana",
+    "website": "https://www.humana.com",
+    "country": "U.S.",
+    "industry": "Health Care: Insurance and Managed Care",
+    "source_url": "https://fortune.com/company/humana/",
+    "domain": "humana.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "humana.com",
+      "checked_at": "2026-11-29T00:00:23.748033+00:00",
+      "dns": {
+        "ns_records": [
+          "edns1.ultradns.biz",
+          "edns1.ultradns.org",
+          "edns1.ultradns.net",
+          "edns1.ultradns.com"
+        ],
+        "mx_records": [
+          "10 mxa-00496301.gslb.pphosted.com",
+          "10 mxb-00496301.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1995-11-30T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/humana.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=humana.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "edf.fr",
+    "website_host": "www.edf.fr",
+    "city": "Paris",
+    "sector": "Energy",
+    "employee_count_exact": 188679,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 127754,
+    "ranking_year": 2026,
+    "description": "Generates and sells electricity, including power from French nuclear plants.",
+    "website_title": "EDF France | Groupe EDF",
+    "website_final_url": "https://www.edf.fr/",
+    "website_canonical_url": "https://www.edf.fr/",
+    "favicon_source_url": "https://www.edf.fr/favicon/default/favicon.ico",
+    "rank": 74,
+    "name": "Electricité de France",
+    "website": "https://www.edf.fr",
+    "country": "France",
+    "industry": "Utilities",
+    "source_url": "https://fortune.com/company/electricite-de-france/",
+    "domain": "edf.fr",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "edf.fr",
+      "checked_at": "2026-11-29T00:00:23.758114+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.edf.fr",
+          "ns2.edf.fr"
+        ],
+        "mx_records": [
+          "10 mx1.hc2212-17.eu.iphmx.com",
+          "10 mx2.hc2212-17.eu.iphmx.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "NAMESHIELD",
+        "registration_date": "1994-12-31T23:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.nic.fr/domain/edf.fr",
+      "dns_lookup_url": "https://dns.google/resolve?name=edf.fr&type=NS"
+    }
+  },
+  {
+    "registered_domain": "att.com",
+    "website_host": "www.att.com",
+    "city": "Dallas",
+    "sector": "Telecommunications",
+    "employee_count_exact": 133030,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 125648,
+    "ranking_year": 2026,
+    "description": "Provides wireless, fiber broadband and business connectivity services.",
+    "favicon_source_url": "https://www.att.com/favicon.ico",
+    "state": "Texas",
+    "rank": 75,
+    "name": "AT&T",
+    "website": "https://www.att.com",
+    "country": "U.S.",
+    "industry": "Telecommunications",
+    "source_url": "https://fortune.com/company/att/",
+    "domain": "att.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "att.com",
+      "checked_at": "2026-11-29T00:00:23.815153+00:00",
+      "dns": {
+        "ns_records": [
+          "a11-65.akam.net",
+          "a22-67.akam.net",
+          "a2-64.akam.net",
+          "a5-66.akam.net",
+          "a1-187.akam.net",
+          "a4-64.akam.net"
+        ],
+        "mx_records": [
+          "20 mx0a-00191d01.pphosted.com",
+          "20 mx0b-00191d01.pphosted.com",
+          "10 mxb-00191d01.gslb.pphosted.com",
+          "10 mxa-00191d01.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1986-04-25T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/att.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=att.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "mitsubishicorp.com",
+    "website_host": "www.mitsubishicorp.com",
+    "city": "Tokyo",
+    "sector": "Wholesalers",
+    "employee_count_exact": 63037,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 125511,
+    "ranking_year": 2026,
+    "description": "Trades commodities and invests in operating businesses across industries.",
+    "favicon_source_url": "https://www.mitsubishicorp.com/favicon.ico",
+    "rank": 76,
+    "name": "Mitsubishi Corporation",
+    "website": "https://www.mitsubishicorp.com",
+    "country": "Japan",
+    "industry": "Trading",
+    "source_url": "https://fortune.com/company/mitsubishi/",
+    "domain": "mitsubishicorp.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "mitsubishicorp.com",
+      "checked_at": "2026-11-29T00:00:23.829461+00:00",
+      "dns": {
+        "ns_records": [
+          "a1-170.akam.net",
+          "a6-66.akam.net",
+          "a20-65.akam.net",
+          "a14-66.akam.net",
+          "a5-65.akam.net",
+          "a9-67.akam.net"
+        ],
+        "mx_records": [
+          "10 mxb-00a6c201.gslb.pphosted.com",
+          "10 mxa-00a6c201.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Key-Systems GmbH",
+        "registration_date": "1998-12-18T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/mitsubishicorp.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=mitsubishicorp.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "goldmansachs.com",
+    "website_host": "www.goldmansachs.com",
+    "city": "New York",
+    "sector": "Financials",
+    "employee_count_exact": 47400,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 125097,
+    "ranking_year": 2026,
+    "description": "Provides investment banking, market-making and asset management services.",
+    "website_title": "Home | Goldman Sachs",
+    "website_final_url": "https://www.goldmansachs.com/",
+    "website_description": "The Goldman Sachs Group, Inc. is a leading global investment banking, securities, and asset and wealth management firm that provides a wide range of financial services.",
+    "website_canonical_url": "https://www.goldmansachs.com",
+    "favicon_source_url": "https://cdn.gs.com/images/goldman-sachs/v2/gs-favicon.ico",
+    "state": "New York",
+    "rank": 77,
+    "name": "Goldman Sachs Group",
+    "website": "https://www.goldmansachs.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/goldman-sachs-group/",
+    "domain": "goldmansachs.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "goldmansachs.com",
+      "checked_at": "2026-11-29T00:00:23.944208+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1.goldmansachs.info",
+          "ns1.goldmansachs.biz",
+          "ns7.gs.com",
+          "ns4.gs.com",
+          "ns6.gs.com",
+          "ns1.gs.com",
+          "ns1.gs360.net",
+          "ns2.gs.com",
+          "ns3.gs.com",
+          "ns5.gs.com"
+        ],
+        "mx_records": [
+          "10 mxa-0014b501.gslb.pphosted.com",
+          "10 mxb-0014b501.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-07-25T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/goldmansachs.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=goldmansachs.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "hengli.com",
+    "website_host": "www.hengli.com",
+    "city": "Suzhou",
+    "sector": "Industrials",
+    "employee_count_exact": 311600,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 125084,
+    "ranking_year": 2026,
+    "description": "Produces polyester fibers and materials through an integrated petrochemical business.",
+    "website_title": "Hengli Group",
+    "website_final_url": "https://www.hengli.com/global/",
+    "website_description": "Hengli Group, established in 1994, is an international enterprise that focuses on oil refining, petrochemical, advanced polyester materials, and textile.",
+    "favicon_source_url": "https://www.hengli.com/global/favicon.ico",
+    "rank": 78,
+    "name": "Hengli Group",
+    "website": "https://www.hengli.com",
+    "country": "Mainland China",
+    "industry": "Textiles",
+    "source_url": "https://fortune.com/company/hengli-group/",
+    "domain": "hengli.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "hengli.com",
+      "checked_at": "2026-11-29T00:00:24.008435+00:00",
+      "dns": {
+        "ns_records": [
+          "vip3.alidns.com",
+          "vip4.alidns.com"
+        ],
+        "mx_records": [
+          "10 hengli-com.corpsmtp.cn",
+          "5 hengli-com.corpsmtp.net",
+          "15 mdn.corpemail.net",
+          "20 mdn.corp-email.cn"
+        ]
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing (Beijing) Co., Ltd.",
+        "registration_date": "2002-05-23T18:07:39Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/hengli.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=hengli.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "comcast.com",
+    "website_host": "corporate.comcast.com",
+    "city": "Philadelphia",
+    "sector": "Telecommunications",
+    "employee_count_exact": 179000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 123707,
+    "ranking_year": 2026,
+    "description": "Provides broadband and other connectivity services and operates media businesses.",
+    "website_title": "Comcast Corporation",
+    "website_final_url": "https://corporate.comcast.com/",
+    "website_description": "Comcast connects hundreds of millions of people worldwide through the connectivity and platforms we provide and the content and experiences we create.",
+    "website_canonical_url": "https://corporate.comcast.com/",
+    "favicon_source_url": "https://corporate.comcast.com/resources/corporate/assets/img/favicon.png",
+    "state": "Pennsylvania",
+    "rank": 79,
+    "name": "Comcast",
+    "website": "https://corporate.comcast.com",
+    "country": "U.S.",
+    "industry": "Telecommunications",
+    "source_url": "https://fortune.com/company/comcast/",
+    "domain": "comcast.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "comcast.com",
+      "checked_at": "2026-11-29T00:00:24.153471+00:00",
+      "dns": {
+        "ns_records": [
+          "dns105.comcast.net",
+          "dns104.comcast.net",
+          "dns101.comcast.net",
+          "dns102.comcast.net",
+          "dns103.comcast.net"
+        ],
+        "mx_records": [
+          "5 mxb-00143702.gslb.pphosted.com",
+          "5 mxa-00143702.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1995-08-29T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/comcast.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=comcast.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "wellsfargo.com",
+    "website_host": "www.wellsfargo.com",
+    "city": "San Francisco",
+    "sector": "Financials",
+    "employee_count_exact": 205198,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 123529,
+    "ranking_year": 2026,
+    "description": "Provides consumer and commercial banking, lending and wealth services.",
+    "website_title": "Wells Fargo Bank | Financial Services & Online Banking",
+    "website_final_url": "https://www.wellsfargo.com/",
+    "website_description": "Committed to the financial health of our customers and communities. Explore bank accounts, loans, mortgages, investing, credit cards & banking services»",
+    "website_canonical_url": "https://www.wellsfargo.com/",
+    "favicon_source_url": "https://www17.wellsfargomedia.com/assets/images/icons/ico/favicon.ico",
+    "state": "California",
+    "rank": 80,
+    "name": "Wells Fargo",
+    "website": "https://www.wellsfargo.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/wells-fargo/",
+    "domain": "wellsfargo.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "wellsfargo.com",
+      "checked_at": "2026-11-29T00:00:24.154508+00:00",
+      "dns": {
+        "ns_records": [
+          "edns1.ultradns.org",
+          "edns1.ultradns.net",
+          "a2-64.akam.net",
+          "edns1.ultradns.biz",
+          "edns1.ultradns.com",
+          "a1-189.akam.net",
+          "a24-66.akam.net"
+        ],
+        "mx_records": [
+          "20 mx0b-00004003.pphosted.com",
+          "10 mxb-00004003.gslb.pphosted.com",
+          "10 mxa-00004003.gslb.pphosted.com",
+          "20 mx0a-00004003.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1993-04-28T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/wellsfargo.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=wellsfargo.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "huawei.com",
+    "website_host": "www.huawei.com",
+    "city": "Shenzhen",
+    "sector": "Technology",
+    "employee_count_exact": 213000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 122562,
+    "ranking_year": 2026,
+    "description": "Manufactures telecommunications equipment and supplies computing and consumer devices.",
+    "website_title": "Huawei - Building a Fully Connected, Intelligent World",
+    "website_final_url": "https://www.huawei.com/en/",
+    "website_description": "Huawei is a leading global provider of information and communications technology (ICT) infrastructure and smart devices.",
+    "website_canonical_url": "https://www.huawei.com/en",
+    "favicon_source_url": "https://www.huawei.com/-/media/htemplate-home/1.0.1.20251205144752/components/assets/img/apple-touch-icon-180.png",
+    "rank": 81,
+    "name": "Huawei Investment & Holding",
+    "website": "https://www.huawei.com",
+    "country": "Mainland China",
+    "industry": "Network and Other Communications Equipment",
+    "source_url": "https://fortune.com/company/huawei-investment-holding/",
+    "domain": "huawei.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "huawei.com",
+      "checked_at": "2026-11-29T00:00:24.172712+00:00",
+      "dns": {
+        "ns_records": [
+          "nsall.huawei.com",
+          "nsall4th.huawei.cn",
+          "nsall3rd.huawei.cn",
+          "nsallsec.huawei.com"
+        ],
+        "mx_records": [
+          "30 mx7.huawei.com",
+          "30 mx9.his.huawei.com",
+          "20 mx8.his.huawei.com",
+          "10 mx5.huawei.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Information Technology (Shanghai) Co., Ltd.",
+        "registration_date": "2000-01-11T13:37:24Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/huawei.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=huawei.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "tsmc.com",
+    "website_host": "www.tsmc.com",
+    "city": "Hsinchu",
+    "sector": "Technology",
+    "employee_count_exact": 90557,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 122258,
+    "ranking_year": 2026,
+    "description": "Manufactures semiconductors on behalf of chip designers.",
+    "website_title": "Taiwan Semiconductor Manufacturing Company Limited",
+    "website_final_url": "https://www.tsmc.com/english",
+    "website_description": "TSMC has been the world's dedicated semiconductor foundry since 1987, and we support a thriving ecosystem of global customers and partners with the industry's leading process technology and portfolio of design enablement solutions to unleash innovation for the global semiconductor industry. Contact us today!",
+    "website_canonical_url": "https://www.tsmc.com/english",
+    "favicon_source_url": "https://www.tsmc.com/themes/custom/bootstrap_sass/images/favicon.ico",
+    "rank": 82,
+    "name": "Taiwan Semiconductor Manufacturing",
+    "website": "https://www.tsmc.com",
+    "country": "Taiwan",
+    "industry": "Semiconductors and Other Electronic Components",
+    "source_url": "https://fortune.com/company/taiwan-semiconductor-manufacturing/",
+    "domain": "tsmc.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "tsmc.com",
+      "checked_at": "2026-11-29T00:00:24.301437+00:00",
+      "dns": {
+        "ns_records": [
+          "greg.ns.cloudflare.com",
+          "luciane.ns.cloudflare.com"
+        ],
+        "mx_records": [
+          "10 mxb-00233401.gslb.pphosted.com",
+          "10 mxa-00233401.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Gandi SAS",
+        "registration_date": "1993-04-08T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/tsmc.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=tsmc.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "cnooc.com.cn",
+    "website_host": "www.cnooc.com.cn",
+    "city": "Beijing",
+    "sector": "Energy",
+    "employee_count_exact": 86077,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 120914,
+    "ranking_year": 2026,
+    "description": "Explores for and produces offshore oil and natural gas.",
+    "favicon_source_url": "https://www.cnooc.com.cn/favicon.ico",
+    "rank": 83,
+    "name": "China National Offshore Oil",
+    "website": "https://www.cnooc.com.cn",
+    "country": "Mainland China",
+    "industry": "Mining, Crude-Oil Production",
+    "source_url": "https://fortune.com/company/china-national-offshore-oil/",
+    "domain": "cnooc.com.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "cnooc.com.cn",
+      "checked_at": "2026-11-29T00:00:24.400169+00:00",
+      "dns": {
+        "ns_records": [
+          "dns1.zdnscloud.info",
+          "vns1.zdnscloud.biz",
+          "cns1.zdnscloud.net",
+          "ins1.zdnscloud.com"
+        ],
+        "mx_records": [
+          "10 mailout.cnooc.com.cn",
+          "1 mail.cnooc.com.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=cnooc.com.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "morganstanley.com",
+    "website_host": "www.morganstanley.com",
+    "city": "New York",
+    "sector": "Financials",
+    "employee_count_exact": 82992,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 119662,
+    "ranking_year": 2026,
+    "description": "Provides investment banking, securities trading, wealth and investment management.",
+    "website_title": "Global Leader in Financial Services",
+    "website_final_url": "https://www.morganstanley.com/",
+    "website_description": "Explore how our integrated firm partners with individuals, families, institutions and governments to raise, manage and deploy capital in pursuit of their goals.",
+    "website_canonical_url": "https://www.morganstanley.com/",
+    "favicon_source_url": "https://www.morganstanley.com/etc.clientlibs/msdotcomr5/clientlibs/components/site/resources/img/favicon-196x196.png",
+    "state": "New York",
+    "rank": 84,
+    "name": "Morgan Stanley",
+    "website": "https://www.morganstanley.com",
+    "country": "U.S.",
+    "industry": "Banks: Commercial and Savings",
+    "source_url": "https://fortune.com/company/morgan-stanley/",
+    "domain": "morganstanley.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "morganstanley.com",
+      "checked_at": "2026-11-29T00:00:24.538246+00:00",
+      "dns": {
+        "ns_records": [
+          "ext-ns8.morganstanley.net",
+          "ext-ns12.morganstanley.net",
+          "ext-ns3.morganstanley.net",
+          "ext-ns1.morganstanley.net",
+          "ext-ns10.morganstanley.net",
+          "ext-ns5.morganstanley.net"
+        ],
+        "mx_records": [
+          "0 mx4.morganstanley.com",
+          "0 mx2.morganstanley.com",
+          "0 mx1.morganstanley.com",
+          "0 mx3.morganstanley.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "1996-05-24T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/morganstanley.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=morganstanley.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "ril.com",
+    "website_host": "www.ril.com",
+    "city": "Mumbai",
+    "sector": "Energy",
+    "employee_count_exact": 419911,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 119652,
+    "ranking_year": 2026,
+    "description": "Operates businesses in refining, petrochemicals, retail and digital connectivity.",
+    "website_title": "Reliance Industries Limited – Petroleum Refining & Marketing | Retail Markets | Telecom | Petrochemicals | Hydrocarbon Exploration & Production | New Energy | Jio True 5G | Reliance Shares",
+    "website_final_url": "https://www.ril.com/",
+    "website_description": "Reliance Industries Limited is a Fortune 500 company and the largest private sector corporation in India. Our activities span hydrocarbon exploration and production, petroleum refining and marketing, petrochemicals, retail markets, new energy, and telecom (Jio True 5G). Our vision has pushed us to achieve global leadership in many of our businesses – including our position as the largest polyester",
+    "website_canonical_url": "https://www.ril.com/",
+    "favicon_source_url": "https://www.ril.com/sites/default/files/favicon_0.ico",
+    "rank": 85,
+    "name": "Reliance Industries",
+    "website": "https://www.ril.com",
+    "country": "India",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/reliance-industries/",
+    "domain": "ril.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "ril.com",
+      "checked_at": "2026-11-29T00:00:24.547689+00:00",
+      "dns": {
+        "ns_records": [
+          "ns6.reliance.in",
+          "ns5.reliance.in",
+          "dns.ril.com",
+          "ns2.reliance.in",
+          "ns1.reliance.in"
+        ],
+        "mx_records": [
+          "1 gwsmtp30.ril.com",
+          "1 gwsmtp050.ril.com",
+          "1 gwhydsmtp20.ril.com",
+          "1 gwjgsmtp10.ril.com",
+          "1 gwsmtp040.ril.com",
+          "1 gwsmtp70.ril.com",
+          "1 GWJGSMTP30.ril.com",
+          "1 GWJGSMTP60.ril.com",
+          "1 gwjgsmtp020.ril.com",
+          "1 gwsmtp20.ril.com",
+          "1 gwjgsmtp90.ril.com",
+          "1 gwsmtp80.ril.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Terranet (India) Private Limited",
+        "registration_date": "1996-01-04T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/ril.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=ril.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "csg.cn",
+    "website_host": "www.csg.cn",
+    "city": "Guangzhou",
+    "sector": "Energy",
+    "employee_count_exact": 251674,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 118796,
+    "ranking_year": 2026,
+    "description": "Operates electricity transmission and distribution networks in southern China.",
+    "website_title": "中国南方电网",
+    "website_final_url": "https://www.csg.cn/",
+    "website_description": "中国南方电网",
+    "favicon_source_url": "https://www.csg.cn/favicon.ico",
+    "rank": 86,
+    "name": "China Southern Power Grid",
+    "website": "https://www.csg.cn",
+    "country": "Mainland China",
+    "industry": "Utilities",
+    "source_url": "https://fortune.com/company/china-southern-power-grid/",
+    "domain": "csg.cn",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "csg.cn",
+      "checked_at": "2026-11-29T00:00:24.560379+00:00",
+      "dns": {
+        "ns_records": [
+          "vip1.alidns.com",
+          "vip2.alidns.com"
+        ],
+        "mx_records": [
+          "30 mx1.mail.csg.cn",
+          "10 mx.mail.csg.cn"
+        ]
+      },
+      "dns_lookup_url": "https://dns.google/resolve?name=csg.cn&type=NS"
+    }
+  },
+  {
+    "registered_domain": "shandong-energy.com",
+    "website_host": "www.shandong-energy.com",
+    "city": "Jinan",
+    "sector": "Energy",
+    "employee_count_exact": 202060,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 116559,
+    "ranking_year": 2026,
+    "description": "Mines coal and operates energy and industrial businesses.",
+    "website_title": "山东能源集团有限公司",
+    "website_final_url": "https://www.shandong-energy.com/",
+    "website_description": "建设综合清洁能源服务商和世界一流企业",
+    "favicon_source_url": "https://www.shandong-energy.com/assets/images/favicon.ico",
+    "rank": 87,
+    "name": "Shandong Energy Group",
+    "website": "https://www.shandong-energy.com",
+    "country": "Mainland China",
+    "industry": "Mining, Crude-Oil Production",
+    "source_url": "https://fortune.com/company/yankuang-group/",
+    "domain": "shandong-energy.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "shandong-energy.com",
+      "checked_at": "2026-11-29T00:00:24.628127+00:00",
+      "dns": {
+        "ns_records": [
+          "vip3.alidns.com",
+          "vip4.alidns.com"
+        ],
+        "mx_records": [
+          "10 mx2.qiye.aliyun.com",
+          "5 mx1.qiye.aliyun.com",
+          "15 mx3.qiye.aliyun.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing (Beijing) Co., Ltd.",
+        "registration_date": "2021-03-31T00:00:30Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/shandong-energy.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=shandong-energy.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "valero.com",
+    "website_host": "www.valero.com",
+    "city": "San Antonio",
+    "sector": "Energy",
+    "employee_count_exact": 9798,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 115939,
+    "ranking_year": 2026,
+    "description": "Refines petroleum and produces renewable fuels.",
+    "website_title": "Valero | Advancing the Future of Energy",
+    "website_final_url": "https://www.valero.com/",
+    "website_description": "Valero is the best-in-class producer of fuels and products that are essential to modern life. We are the largest global independent refiner and America’s largest producer of renewable fuels, advancing the future of sustainable energy. Learn more.",
+    "website_canonical_url": "https://www.valero.com/",
+    "favicon_source_url": "https://www.valero.com/themes/custom/valero/favicon.ico",
+    "state": "Texas",
+    "rank": 88,
+    "name": "Valero Energy",
+    "website": "https://www.valero.com",
+    "country": "U.S.",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/valero-energy/",
+    "domain": "valero.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "valero.com",
+      "checked_at": "2026-11-29T00:00:24.640244+00:00",
+      "dns": {
+        "ns_records": [
+          "ns4.valero.com",
+          "ns4.level3.net",
+          "ns3.level3.net",
+          "ns3.valero.com"
+        ],
+        "mx_records": [
+          "10 mxb-005ffb01.gslb.pphosted.com",
+          "10 mxa-005ffb01.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Network Solutions, LLC",
+        "registration_date": "1996-02-21T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/valero.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=valero.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "gazprom.com",
+    "website_host": "www.gazprom.com",
+    "city": "St. Petersburg",
+    "sector": "Energy",
+    "employee_count_exact": 501000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 114868,
+    "ranking_year": 2026,
+    "description": "Produces, transports and sells natural gas.",
+    "favicon_source_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/1/11/Gazprom-Logo.svg/250px-Gazprom-Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "rank": 89,
+    "name": "Gazprom",
+    "website": "https://www.gazprom.com",
+    "country": "Russia",
+    "industry": "Energy",
+    "source_url": "https://fortune.com/company/gazprom/",
+    "domain": "gazprom.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "gazprom.com",
+      "checked_at": "2026-11-29T00:00:24.728227+00:00",
+      "dns": {
+        "ns_records": [
+          "ns8-cloud.nic.ru",
+          "ns1.gazsvyaz.ru",
+          "ns.gazprom.ru",
+          "ns2.gazsvyaz.ru",
+          "ns4-l2.nic.ru",
+          "ns8-l2.nic.ru",
+          "ns4-cloud.nic.ru"
+        ],
+        "mx_records": [
+          "10 mailrelay.gazprom.ru"
+        ]
+      },
+      "rdap": {
+        "registrar": "Regional Network Information Center, JSC dba RU-CENTER",
+        "registration_date": "1998-09-21T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/gazprom.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=gazprom.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "dell.com",
+    "website_host": "dell.com",
+    "city": "Round Rock",
+    "sector": "Technology",
+    "employee_count_exact": 97000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 113538,
+    "ranking_year": 2026,
+    "description": "Sells personal computers, servers, storage and other IT infrastructure.",
+    "favicon_source_url": "https://dell.com/favicon.ico",
+    "state": "Texas",
+    "rank": 90,
+    "name": "Dell Technologies",
+    "website": "https://dell.com/",
+    "country": "U.S.",
+    "industry": "Computers, Office Equipment",
+    "source_url": "https://fortune.com/company/dell-technologies/",
+    "domain": "dell.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "dell.com",
+      "checked_at": "2026-11-29T00:00:24.809612+00:00",
+      "dns": {
+        "ns_records": [
+          "ns1ak.dell.com",
+          "ns1ns.dell.com",
+          "ns3ak.dell.com",
+          "ns3ns.dell.com",
+          "ns2ns.dell.com",
+          "ns4ak.dell.com",
+          "ns2ak.dell.com",
+          "ns4ns.dell.com"
+        ],
+        "mx_records": [
+          "10 mxb-00154901.gslb.pphosted.com",
+          "10 mxa-00154901.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "SafeNames Ltd.",
+        "registration_date": "1988-11-22T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/dell.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=dell.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "bydglobal.com",
+    "website_host": "www.bydglobal.com",
+    "city": "Shenzhen",
+    "sector": "Motor Vehicles & Parts",
+    "employee_count_exact": 869622,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 111853,
+    "ranking_year": 2026,
+    "description": "Manufactures electric and plug-in hybrid vehicles and rechargeable batteries.",
+    "website_title": "比亚迪(BYD)集团官网",
+    "website_final_url": "https://www.bydglobal.com/cn",
+    "website_description": "比亚迪成立于1994年，是在香港和深圳两地上市的世界500强企业，业务横跨汽车、电子、新能源、轨道交通四大产业，从能源的获取、存储，再到应用，全方位构建零排放的新能源整体解决方案，致力于用技术创新，满足人们对美好生活的向往，助力为地球降温1°C。",
+    "website_canonical_url": "https://www.bydglobal.com/cn",
+    "favicon_source_url": "https://www.bydglobal.com/static_material/groupofficial/cn/icon/favicon.ico",
+    "rank": 91,
+    "name": "BYD",
+    "website": "https://www.bydglobal.com",
+    "country": "Mainland China",
+    "industry": "Motor Vehicles & Parts",
+    "source_url": "https://fortune.com/company/byd/",
+    "domain": "bydglobal.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "bydglobal.com",
+      "checked_at": "2026-11-29T00:00:24.850991+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.byd.com.cn",
+          "ns2.byd.com.cn",
+          "ns1.byd.com.cn"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "Internet Domain Name System Beijing Engineering Research Center LLC (ZDNS)",
+        "registration_date": "2016-09-07T09:39:51Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/bydglobal.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=bydglobal.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "licindia.in",
+    "website_host": "www.licindia.in",
+    "city": "Mumbai",
+    "sector": "Financials",
+    "employee_count_exact": 91606,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 110324,
+    "ranking_year": 2026,
+    "description": "Sells life insurance, annuity and pension products in India.",
+    "website_title": "Home | Life Insurance Corporation of India | Official website of Life Insurance Corporation \r\n   of India.",
+    "website_final_url": "https://www.licindia.in/",
+    "website_description": "Life insurance corporation, popularly known as lic is indian state-owned insurance group and investment company. Buy life insurance plans and policies from LIC of india avail tax benefits with multiple cover options.",
+    "website_canonical_url": "https://www.licindia.in",
+    "favicon_source_url": "https://www.licindia.in/o/lic-theme/images/lic_logo.png",
+    "rank": 92,
+    "name": "Life Insurance Corp. of India",
+    "website": "https://www.licindia.in",
+    "country": "India",
+    "industry": "Insurance: Life, Health (stock)",
+    "source_url": "https://fortune.com/company/life-insurance-corp-of-india/",
+    "domain": "licindia.in",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "licindia.in",
+      "checked_at": "2026-11-29T00:00:24.875938+00:00",
+      "dns": {
+        "ns_records": [
+          "ns10.domaincontrol.com",
+          "ns09.domaincontrol.com"
+        ],
+        "mx_records": []
+      },
+      "rdap": {
+        "registrar": "GoDaddy",
+        "registration_date": "2005-02-16T06:59:21.011Z"
+      },
+      "rdap_source_url": "https://rdap.nixiregistry.in/rdap/domain/licindia.in",
+      "dns_lookup_url": "https://dns.google/resolve?name=licindia.in&type=NS"
+    }
+  },
+  {
+    "registered_domain": "nestle.com",
+    "website_host": "www.nestle.com",
+    "city": "Vevey",
+    "sector": "Food, Beverages & Tobacco",
+    "employee_count_exact": 271000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 107737,
+    "ranking_year": 2026,
+    "description": "Produces food and beverages, including coffee, nutrition and pet care products.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=nestle.com&sz=64",
+    "rank": 93,
+    "name": "Nestlé",
+    "website": "https://www.nestle.com",
+    "country": "Switzerland",
+    "industry": "Food Consumer Products",
+    "source_url": "https://fortune.com/company/nestle/",
+    "domain": "nestle.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "nestle.com",
+      "checked_at": "2026-11-29T00:00:24.884809+00:00",
+      "dns": {
+        "ns_records": [
+          "amsdns1.nestle.com",
+          "aoadns1.nestle.com",
+          "eurdns1.nestle.com",
+          "ctrdns1.nestle.com"
+        ],
+        "mx_records": [
+          "10 nestle-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Nom-iq Ltd. dba COM LAUDE",
+        "registration_date": "1994-10-25T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/nestle.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=nestle.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "axa.com",
+    "website_host": "www.axa.com",
+    "city": "Paris",
+    "sector": "Financials",
+    "employee_count_exact": 103423,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 107710,
+    "ranking_year": 2026,
+    "description": "Provides property, casualty, life and health insurance.",
+    "website_title": "AXA's Corporate Website | AXA",
+    "website_final_url": "https://www.axa.com/",
+    "website_description": "Present in 52 countries, AXA's 156,000 employees and distributors are committed to serving our +92 million clients across the major business lines of Property-Casualty insurance and Life & Health.",
+    "website_canonical_url": "https://www.axa.com/en",
+    "favicon_source_url": "https://www.axa.com/favicon.ico?version=4.21.19",
+    "rank": 94,
+    "name": "AXA",
+    "website": "https://www.axa.com",
+    "country": "France",
+    "industry": "Insurance: Life, Health (stock)",
+    "source_url": "https://fortune.com/company/axa/",
+    "domain": "axa.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "axa.com",
+      "checked_at": "2026-11-29T00:00:25.211621+00:00",
+      "dns": {
+        "ns_records": [
+          "a10-65.akam.net",
+          "a20-65.akam.net",
+          "a1-179.akam.net",
+          "a7-67.akam.net",
+          "a2-64.akam.net",
+          "a5-67.akam.net"
+        ],
+        "mx_records": [
+          "10 mxb-00181c02.gslb.pphosted.com",
+          "10 mxa-00181c02.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Inc.",
+        "registration_date": "1995-10-24T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/axa.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=axa.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "equinor.com",
+    "website_host": "www.equinor.com",
+    "city": "Stavanger",
+    "sector": "Energy",
+    "employee_count_exact": 23843,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 106462,
+    "ranking_year": 2026,
+    "description": "Produces oil and gas and develops renewable energy projects.",
+    "favicon_source_url": "https://www.equinor.com/favicon.ico",
+    "rank": 95,
+    "name": "Equinor",
+    "website": "https://www.equinor.com",
+    "country": "Norway",
+    "industry": "Petroleum Refining",
+    "source_url": "https://fortune.com/company/equinor/",
+    "domain": "equinor.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "equinor.com",
+      "checked_at": "2026-11-29T00:00:25.311827+00:00",
+      "dns": {
+        "ns_records": [
+          "spdns3.cscdns.net",
+          "mailwall2.statoil.com",
+          "mailwall1.statoil.com"
+        ],
+        "mx_records": [
+          "10 equinor-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "CSC Corporate Domains, Inc.",
+        "registration_date": "2011-06-15T18:37:28Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/equinor.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=equinor.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "target.com",
+    "website_host": "corporate.target.com",
+    "city": "Minneapolis",
+    "sector": "Retailing",
+    "employee_count_exact": 415000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 104780,
+    "ranking_year": 2026,
+    "description": "Operates US stores and a digital retail business selling general merchandise.",
+    "website_title": "News, Careers, Investors, Sustainability & Governance | Target Corporation",
+    "website_final_url": "https://corporate.target.com/",
+    "website_description": "From sustainability to jobs, you can expect more from Target. Learn about our history, values and mission.",
+    "website_canonical_url": "https://corporate.target.com/",
+    "favicon_source_url": "https://corporate.target.com/assets/images/favicon.ico",
+    "state": "Minnesota",
+    "rank": 96,
+    "name": "Target",
+    "website": "https://corporate.target.com/",
+    "country": "U.S.",
+    "industry": "General Merchandisers",
+    "source_url": "https://fortune.com/company/target/",
+    "domain": "target.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "target.com",
+      "checked_at": "2026-11-29T00:00:25.336705+00:00",
+      "dns": {
+        "ns_records": [
+          "ns5-65.akam.net",
+          "ns7-64.akam.net",
+          "ns1-168.akam.net",
+          "ns4-65.akam.net"
+        ],
+        "mx_records": [
+          "5 mxa-0020ab02.gslb.pphosted.com",
+          "5 mxb-0020ab02.gslb.pphosted.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "GoDaddy Corporate Domains, LLC",
+        "registration_date": "1997-01-02T05:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/target.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=target.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "tencent.com",
+    "website_host": "www.tencent.com",
+    "city": "Shenzhen",
+    "sector": "Technology",
+    "employee_count_exact": 115849,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Unavailable",
+    "revenue_usd_millions": 104591,
+    "ranking_year": 2026,
+    "description": "Operates messaging, gaming, digital advertising and financial technology businesses.",
+    "favicon_source_url": "https://www.google.com/s2/favicons?domain=tencent.com&sz=64",
+    "rank": 97,
+    "name": "Tencent Holdings",
+    "website": "https://www.tencent.com",
+    "country": "Mainland China",
+    "industry": "Internet Services and Retailing",
+    "source_url": "https://fortune.com/company/tencent-holdings/",
+    "domain": "tencent.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "tencent.com",
+      "checked_at": "2026-11-29T00:00:25.383603+00:00",
+      "dns": {
+        "ns_records": [
+          "ns3.qq.com",
+          "ns4.qq.com",
+          "ns2.qq.com",
+          "ns1.qq.com"
+        ],
+        "mx_records": [
+          "5 cloudmx.qq.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "MarkMonitor Information Technology (Shanghai) Co., Ltd.",
+        "registration_date": "1998-09-14T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/tencent.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=tencent.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "aholddelhaize.com",
+    "website_host": "www.aholddelhaize.com",
+    "city": "Zaandam",
+    "sector": "Food & Drug Stores",
+    "employee_count_exact": 222000,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 104165,
+    "ranking_year": 2026,
+    "description": "Operates grocery supermarkets and online food retail businesses.",
+    "website_title": "we are Ahold Delhaize",
+    "website_final_url": "https://aholddelhaize.com/",
+    "website_description": "Ahold Delhaize is a global leader in supermarkets and e-commerce, at the forefront of sustainable retailing.",
+    "website_canonical_url": "https://aholddelhaize.com/",
+    "favicon_source_url": "https://aholddelhaize.com/favicon-96x96.png",
+    "rank": 98,
+    "name": "Royal Ahold Delhaize",
+    "website": "https://www.aholddelhaize.com",
+    "country": "Netherlands",
+    "industry": "Food & Drug Stores",
+    "source_url": "https://fortune.com/company/royal-ahold-delhaize/",
+    "domain": "aholddelhaize.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "aholddelhaize.com",
+      "checked_at": "2026-11-29T00:00:25.494044+00:00",
+      "dns": {
+        "ns_records": [
+          "a14-64.akam.net",
+          "a8-65.akam.net",
+          "a7-64.akam.net",
+          "a9-67.akam.net",
+          "a6-65.akam.net",
+          "a1-249.akam.net"
+        ],
+        "mx_records": [
+          "10 aholddelhaize-com.mail.protection.outlook.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Tucows Domains Inc.",
+        "registration_date": "2015-05-11T06:15:17Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/aholddelhaize.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=aholddelhaize.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "minmetals.com",
+    "website_host": "www.minmetals.com",
+    "city": "Beijing",
+    "sector": "Materials",
+    "employee_count_exact": 183619,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 104139,
+    "ranking_year": 2026,
+    "description": "Mines, processes and trades metals and mineral products.",
+    "website_title": "中国五矿",
+    "website_final_url": "https://www.minmetals.com/",
+    "favicon_source_url": "https://www.minmetals.com/favorite.ico",
+    "rank": 99,
+    "name": "China Minmetals",
+    "website": "https://www.minmetals.com",
+    "country": "Mainland China",
+    "industry": "Metals",
+    "source_url": "https://fortune.com/company/china-minmetals/",
+    "domain": "minmetals.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "minmetals.com",
+      "checked_at": "2026-11-29T00:00:25.524087+00:00",
+      "dns": {
+        "ns_records": [
+          "vns1.zdnscloud.biz",
+          "ins1.zdnscloud.com",
+          "cns1.zdnscloud.net",
+          "dns1.zdnscloud.info"
+        ],
+        "mx_records": [
+          "5 kill.minmetals.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Internet Domain Name System Beijing Engineering Research Center LLC (ZDNS)",
+        "registration_date": "1997-05-23T04:00:00Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/minmetals.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=minmetals.com&type=NS"
+    }
+  },
+  {
+    "registered_domain": "baowugroup.com",
+    "website_host": "www.baowugroup.com",
+    "city": "Shanghai",
+    "sector": "Materials",
+    "employee_count_exact": 232672,
+    "website_checked_at": "2026-11-28",
+    "website_check": "Page retrieved",
+    "revenue_usd_millions": 102980,
+    "ranking_year": 2026,
+    "description": "Produces steel and operates related materials and industrial businesses.",
+    "website_title": "中国宝武钢铁集团有限公司",
+    "website_final_url": "https://www.baowugroup.com/",
+    "website_description": "中国宝武钢铁集团有限公司",
+    "favicon_source_url": "https://www.baowugroup.com/favicon.ico",
+    "rank": 100,
+    "name": "China Baowu Steel Group",
+    "website": "https://www.baowugroup.com",
+    "country": "Mainland China",
+    "industry": "Metals",
+    "source_url": "https://fortune.com/company/china-baowu-steel-group/",
+    "domain": "baowugroup.com",
+    "next_action": "Find a relevant contact",
+    "domain_check": {
+      "domain": "baowugroup.com",
+      "checked_at": "2026-11-29T00:00:25.552514+00:00",
+      "dns": {
+        "ns_records": [
+          "sdns.baosteel.com"
+        ],
+        "mx_records": [
+          "10 mx.baowugroup.com"
+        ]
+      },
+      "rdap": {
+        "registrar": "Alibaba Cloud Computing (Beijing) Co., Ltd.",
+        "registration_date": "2016-06-27T04:06:31Z"
+      },
+      "rdap_source_url": "https://rdap.verisign.com/com/v1/domain/baowugroup.com",
+      "dns_lookup_url": "https://dns.google/resolve?name=baowugroup.com&type=NS"
+    }
+  }
+]

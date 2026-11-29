@@ -1,0 +1,101 @@
+rank,name,website,country,industry,source_url
+1,Amazon,https://www.amazon.com,U.S.,Internet Services and Retailing,https://fortune.com/company/amazon-com/
+2,Walmart,https://corporate.walmart.com/,U.S.,General Merchandisers,https://fortune.com/company/walmart/
+3,State Grid,https://www.sgcc.com.cn,Mainland China,Utilities,https://fortune.com/company/state-grid/
+4,UnitedHealth Group,https://www.unitedhealthgroup.com,U.S.,Health Care: Insurance and Managed Care,https://fortune.com/company/unitedhealth-group/
+5,Saudi Aramco,https://www.aramco.com,Saudi Arabia,"Mining, Crude-Oil Production",https://fortune.com/company/saudi-aramco/
+6,Apple,https://www.apple.com,U.S.,"Computers, Office Equipment",https://fortune.com/company/apple/
+7,McKesson,https://www.mckesson.com,U.S.,Wholesalers: Health Care,https://fortune.com/company/mckesson/
+8,Alphabet,https://abc.xyz,U.S.,Internet Services and Retailing,https://fortune.com/company/alphabet/
+9,CVS Health,https://www.cvshealth.com,U.S.,Health Care: Pharmacy and Other Services,https://fortune.com/company/cvs-health/
+10,China National Petroleum,https://www.cnpc.com.cn,Mainland China,Petroleum Refining,https://fortune.com/company/china-national-petroleum/
+11,Berkshire Hathaway,https://www.berkshirehathaway.com,U.S.,Insurance: Property and Casualty (Stock),https://fortune.com/company/berkshire-hathaway/
+12,Sinopec Group,https://www.sinopec.com,Mainland China,Petroleum Refining,https://fortune.com/company/sinopec-group/
+13,Volkswagen,https://volkswagen-group.com,Germany,Motor Vehicles & Parts,https://fortune.com/company/volkswagen/
+14,Toyota Motor,https://global.toyota/en/,Japan,Motor Vehicles & Parts,https://fortune.com/company/toyota-motor/
+15,Exxon Mobil Holdings,https://corporate.exxonmobil.com,U.S.,Petroleum Refining,https://fortune.com/company/exxon-mobil/
+16,Cencora,https://www.cencora.com,U.S.,Wholesalers: Health Care,https://fortune.com/company/amerisourcebergen/
+17,China State Construction Engineering,https://www.cscec.com,Mainland China,Engineering & Construction,https://fortune.com/company/china-state-construction-engineering/
+18,Microsoft,https://www.microsoft.com,U.S.,Computer Software,https://fortune.com/company/microsoft/
+19,JPMorgan Chase,https://www.jpmorganchase.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/jpmorgan-chase/
+20,Costco Wholesale,https://www.costco.com,U.S.,General Merchandisers,https://fortune.com/company/costco/
+21,Cigna Group,https://www.thecignagroup.com,U.S.,Health Care: Pharmacy and Other Services,https://fortune.com/company/cigna/
+22,Shell,https://www.shell.com,U.K.,Petroleum Refining,https://fortune.com/company/royal-dutch-shell/
+23,Hon Hai Precision Industry,https://www.honhai.com,Taiwan,"Electronics, Electrical Equip.",https://fortune.com/company/hon-hai-precision-industry/
+24,Glencore,https://www.glencore.com,Switzerland,"Mining, Crude-Oil Production",https://fortune.com/company/glencore/
+25,Trafigura Group,https://www.trafigura.com,Singapore,Trading,https://fortune.com/company/trafigura-group/
+26,Samsung Electronics,https://www.samsung.com,South Korea,"Electronics, Electrical Equip.",https://fortune.com/company/samsung-electronics/
+27,Cardinal Health,https://www.cardinalhealth.com,U.S.,Wholesalers: Health Care,https://fortune.com/company/cardinal-health/
+28,Nvidia,https://www.nvidia.com,U.S.,Semiconductors and Other Electronic Components,https://fortune.com/company/nvidia/
+29,Industrial & Commercial Bank of China,https://www.icbc-ltd.com,Mainland China,Banks: Commercial and Savings,https://fortune.com/company/industrial-commercial-bank-of-china/
+30,Meta Platforms,https://www.meta.com,U.S.,Internet Services and Retailing,https://fortune.com/company/facebook/
+31,Elevance Health,https://www.elevancehealth.com,U.S.,Health Care: Insurance and Managed Care,https://fortune.com/company/elevance-health/
+32,Centene,https://www.centene.com,U.S.,Health Care: Insurance and Managed Care,https://fortune.com/company/centene/
+33,BP,https://www.bp.com,U.K.,Petroleum Refining,https://fortune.com/company/bp/
+34,Bank of America,https://www.bankofamerica.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/bank-of-america-corp/
+35,Agricultural Bank of China,https://www.abchina.com,Mainland China,Banks: Commercial and Savings,https://fortune.com/company/agricultural-bank-of-china/
+36,Chevron,https://www.chevron.com,U.S.,Petroleum Refining,https://fortune.com/company/chevron/
+37,China Construction Bank,https://www.ccb.com,Mainland China,Banks: Commercial and Savings,https://fortune.com/company/china-construction-bank/
+38,Ford Motor,https://www.ford.com,U.S.,Motor Vehicles & Parts,https://fortune.com/company/ford-motor/
+39,General Motors,https://www.gm.com,U.S.,Motor Vehicles & Parts,https://fortune.com/company/general-motors/
+40,TotalEnergies,https://www.totalenergies.com,France,Petroleum Refining,https://fortune.com/company/total/
+41,JD.com,https://www.jd.com,Mainland China,Internet Services and Retailing,https://fortune.com/company/jd-com/
+42,China Life Insurance,https://www.chinalife.com.cn,Mainland China,"Insurance: Life, Health (stock)",https://fortune.com/company/china-life-insurance/
+43,Stellantis,https://www.stellantis.com,Netherlands,Motor Vehicles & Parts,https://fortune.com/company/stellantis/
+44,Bank of China,https://www.boc.cn,Mainland China,Banks: Commercial and Savings,https://fortune.com/company/bank-of-china/
+45,Citigroup,https://www.citigroup.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/citigroup/
+46,Home Depot,https://www.homedepot.com,U.S.,Specialty Retailers,https://fortune.com/company/home-depot/
+47,Fannie Mae,https://www.fanniemae.com,U.S.,Diversified Financials,https://fortune.com/company/fannie-mae/
+48,Ping An Insurance,https://group.pingan.com/,Mainland China,"Insurance: Life, Health (stock)",https://fortune.com/company/ping-an-insurance/
+49,China Railway Engineering Group,https://www.crecg.com,Mainland China,Engineering & Construction,https://fortune.com/company/china-railway-engineering/
+50,BMW Group,https://www.bmwgroup.com,Germany,Motor Vehicles & Parts,https://fortune.com/company/bmw-group/
+51,Mercedes-Benz Group,https://group.mercedes-benz.com,Germany,Motor Vehicles & Parts,https://fortune.com/company/daimler/
+52,Kroger,https://www.thekrogerco.com,U.S.,Food & Drug Stores,https://fortune.com/company/kroger/
+53,China Mobile Communications,https://www.10086.cn,Mainland China,Telecommunications,https://fortune.com/company/china-mobile-communications/
+54,Banco Santander,https://www.santander.com,Spain,Banks: Commercial and Savings,https://fortune.com/company/banco-santander/
+55,Honda Motor,https://global.honda/,Japan,Motor Vehicles & Parts,https://fortune.com/company/honda-motor/
+56,Alibaba Group,https://www.alibabagroup.com,Mainland China,Internet Services and Retailing,https://fortune.com/company/alibaba-group-holding/
+57,China Railway Construction,https://www.crcc.cn,Mainland China,Engineering & Construction,https://fortune.com/company/china-railway-construction/
+58,BNP Paribas,https://group.bnpparibas,France,Banks: Commercial and Savings,https://fortune.com/company/bnp-paribas/
+59,CITIC Group,https://www.group.citic,Mainland China,Diversified Financials,https://fortune.com/company/citic-group/
+60,Verizon Communications,https://www.verizon.com,U.S.,Telecommunications,https://fortune.com/company/verizon/
+61,Phillips 66,https://www.phillips66.com,U.S.,Petroleum Refining,https://fortune.com/company/phillips/
+62,HSBC Holdings,https://www.hsbc.com,U.K.,Banks: Commercial and Savings,https://fortune.com/company/hsbc-holdings/
+63,Marathon Petroleum,https://www.marathonpetroleum.com,U.S.,Petroleum Refining,https://fortune.com/company/marathon-petroleum/
+64,Sberbank,https://www.sberbank.ru,Russia,Banks: Commercial and Savings,https://fortune.com/company/sberbank/
+65,Deutsche Telekom,https://www.telekom.com,Germany,Telecommunications,https://fortune.com/company/deutsche-telekom/
+66,China Communications Construction,https://www.ccccltd.cn,Mainland China,Engineering & Construction,https://fortune.com/company/china-communications-construction/
+67,Allianz,https://www.allianz.com,Germany,"Insurance: Life, Health (stock)",https://fortune.com/company/allianz/
+68,China Resources,https://www.crc.com.hk,Mainland China,Diversified Financials,https://fortune.com/company/china-resources-national/
+69,StoneX Group,https://www.stonex.com,U.S.,Diversified Financials,https://fortune.com/company/stonex-group/
+70,State Farm Insurance,https://www.statefarm.com,U.S.,Insurance: Property and Casualty (Mutual),https://fortune.com/company/state-farm-insurance-cos/
+71,Freddie Mac,https://www.freddiemac.com,U.S.,Diversified Financials,https://fortune.com/company/freddie-mac/
+72,Hyundai Motor,https://www.hyundai.com/worldwide/en,South Korea,Motor Vehicles & Parts,https://fortune.com/company/hyundai-motor/
+73,Humana,https://www.humana.com,U.S.,Health Care: Insurance and Managed Care,https://fortune.com/company/humana/
+74,Electricité de France,https://www.edf.fr,France,Utilities,https://fortune.com/company/electricite-de-france/
+75,AT&T,https://www.att.com,U.S.,Telecommunications,https://fortune.com/company/att/
+76,Mitsubishi Corporation,https://www.mitsubishicorp.com,Japan,Trading,https://fortune.com/company/mitsubishi/
+77,Goldman Sachs Group,https://www.goldmansachs.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/goldman-sachs-group/
+78,Hengli Group,https://www.hengli.com,Mainland China,Textiles,https://fortune.com/company/hengli-group/
+79,Comcast,https://corporate.comcast.com,U.S.,Telecommunications,https://fortune.com/company/comcast/
+80,Wells Fargo,https://www.wellsfargo.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/wells-fargo/
+81,Huawei Investment & Holding,https://www.huawei.com,Mainland China,Network and Other Communications Equipment,https://fortune.com/company/huawei-investment-holding/
+82,Taiwan Semiconductor Manufacturing,https://www.tsmc.com,Taiwan,Semiconductors and Other Electronic Components,https://fortune.com/company/taiwan-semiconductor-manufacturing/
+83,China National Offshore Oil,https://www.cnooc.com.cn,Mainland China,"Mining, Crude-Oil Production",https://fortune.com/company/china-national-offshore-oil/
+84,Morgan Stanley,https://www.morganstanley.com,U.S.,Banks: Commercial and Savings,https://fortune.com/company/morgan-stanley/
+85,Reliance Industries,https://www.ril.com,India,Petroleum Refining,https://fortune.com/company/reliance-industries/
+86,China Southern Power Grid,https://www.csg.cn,Mainland China,Utilities,https://fortune.com/company/china-southern-power-grid/
+87,Shandong Energy Group,https://www.shandong-energy.com,Mainland China,"Mining, Crude-Oil Production",https://fortune.com/company/yankuang-group/
+88,Valero Energy,https://www.valero.com,U.S.,Petroleum Refining,https://fortune.com/company/valero-energy/
+89,Gazprom,https://www.gazprom.com,Russia,Energy,https://fortune.com/company/gazprom/
+90,Dell Technologies,https://dell.com/,U.S.,"Computers, Office Equipment",https://fortune.com/company/dell-technologies/
+91,BYD,https://www.bydglobal.com,Mainland China,Motor Vehicles & Parts,https://fortune.com/company/byd/
+92,Life Insurance Corp. of India,https://www.licindia.in,India,"Insurance: Life, Health (stock)",https://fortune.com/company/life-insurance-corp-of-india/
+93,Nestlé,https://www.nestle.com,Switzerland,Food Consumer Products,https://fortune.com/company/nestle/
+94,AXA,https://www.axa.com,France,"Insurance: Life, Health (stock)",https://fortune.com/company/axa/
+95,Equinor,https://www.equinor.com,Norway,Petroleum Refining,https://fortune.com/company/equinor/
+96,Target,https://corporate.target.com/,U.S.,General Merchandisers,https://fortune.com/company/target/
+97,Tencent Holdings,https://www.tencent.com,Mainland China,Internet Services and Retailing,https://fortune.com/company/tencent-holdings/
+98,Royal Ahold Delhaize,https://www.aholddelhaize.com,Netherlands,Food & Drug Stores,https://fortune.com/company/royal-ahold-delhaize/
+99,China Minmetals,https://www.minmetals.com,Mainland China,Metals,https://fortune.com/company/china-minmetals/
+100,China Baowu Steel Group,https://www.baowugroup.com,Mainland China,Metals,https://fortune.com/company/china-baowu-steel-group/

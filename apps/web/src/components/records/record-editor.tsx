@@ -46,6 +46,10 @@ import {
 import { RecordConflictReview } from "@/features/records/conflict-review"
 import { CustomFieldCreator } from "@/features/records/custom-field-creator"
 import { CompanyPicker } from "@/features/records/company-picker"
+import { factText, safeExternalURL } from "@/features/records/collection/facts"
+import { CompanyMark } from "@/features/records/company-mark"
+import { EnrollPeopleDialog } from "./enroll-dialog"
+import { CompanyProfile } from "@/features/records/company-profile"
 import { CompanyPeople } from "@/features/records/company-people"
 import { StatusBadge, ErrorState } from "@/design-system/patterns/workbench"
 import { getActiveWorkspace } from "@/lib/auth"
@@ -97,6 +101,23 @@ const sourceLabel = (value: string) =>
       ? "Connected record"
       : value.replace(/^(import|provider|connector):/, "").replaceAll("_", " ")
 
+function SourceEvidence({ observation, record }: { observation: Observation; record?: SharedRecord }) {
+  const facts = record?.fields ?? {}
+  const field = observation.field
+  const value = observation.value as Record<string, unknown> | null
+  let source: unknown
+  if (field === "website_observation" && value && typeof value === "object") source = value.source_url
+  if (observation.source === "import:global-100-2026") {
+    if (field.startsWith("why_now")) source = facts.why_now_source_url
+    else if (field === "favicon_source_url") source = observation.value
+    else if (field.startsWith("website_")) source = facts.website
+    else if (["description","target_roles","outreach_draft","fit_hypothesis","business_units"].includes(field)) source = facts.research_source_url || facts.source_url
+    else source = facts.source_url
+  }
+  const href = safeExternalURL(factText(source))
+  return href ? <a className="record-external-link" href={href} target="_blank" rel="noopener noreferrer">Source <ArrowUpRight /></a> : null
+}
+
 export function RecordEditor({
   kind,
   record,
@@ -119,6 +140,24 @@ export function RecordEditor({
   const [baseline, setBaseline] = useState(record)
   const [draft, setDraft] = useState(() => createRecordDraft(kind, record))
   const [tab, setTab] = useState("overview")
+  const [enrolling, setEnrolling] = useState(false)
+  const [verifyStatus, setVerifyStatus] = useState("")
+  const [verifying, setVerifying] = useState(false)
+  async function verifyContact() {
+    if (!record || verifying) return
+    setVerifying(true)
+    setVerifyStatus("")
+    try {
+      const email = factText(record.fields.email)
+      const result = await recordAPI<{ email: string; status: string; source: string }>("leads/verify-email",{email})
+      if (result.email !== email || !result.status) throw new Error("Could not verify this email")
+      await recordAPI(`records/person/${encodeURIComponent(record.id)}`, { version: record.version, person: { email_verify_status: { ...result, checked_at: new Date().toISOString() } } }, "PATCH")
+      setVerifyStatus(result.status.replaceAll("_"," "))
+      onRetry?.()
+      onSaved()
+    } catch (e) { setVerifyStatus(e instanceof Error ? e.message : "Verification failed") }
+    finally { setVerifying(false) }
+  }
   const [editing, setEditing] = useState(!record)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -316,6 +355,7 @@ export function RecordEditor({
         }}
       >
         <SheetContent className="record-inspector">
+          {enrolling && record && <EnrollPeopleDialog ids={[record.id]} onClose={() => setEnrolling(false)} onEnrolled={onSaved} />}
           <SheetHeader className="record-inspector-header">
             <div className="record-inspector-kind">
               <Icon aria-hidden="true" />
@@ -323,7 +363,7 @@ export function RecordEditor({
                 {kind === "company" ? "Company record" : "Person record"}
               </span>
             </div>
-            <SheetTitle>{name}</SheetTitle>
+            <SheetTitle className="flex items-center gap-2">{record && kind === "company" && <CompanyMark fields={record.fields} />}{name}</SheetTitle>
             <SheetDescription>
               {kind === "company"
                 ? displayField(record?.fields.domain) ||
@@ -339,6 +379,9 @@ export function RecordEditor({
             )}
             {record && (
               <div className="record-inspector-meta">
+                {kind === "person" && !editing && !readOnly && !!factText(record.fields.email) && <Button size="sm" variant="outline" disabled={verifying} onClick={() => void verifyContact()}>{verifying ? "Verifying…" : "Verify email"}</Button>}
+                {verifyStatus && <span role="status">{verifyStatus}</span>}
+                {kind === "person" && !editing && !readOnly && <Button size="sm" variant="outline" onClick={() => setEnrolling(true)}>Review enrollment</Button>}
                 <StatusBadge tone="positive">
                   <ShieldCheck aria-hidden="true" className="size-3" />
                   Shared record
@@ -432,7 +475,7 @@ export function RecordEditor({
                 ) : !editing && record ? (
                   <>
                     <div className="record-inspector-section-heading">
-                      <h2>Accepted facts</h2>
+                      <h2>{kind === "company" ? "Account" : "Accepted facts"}</h2>
                       <Button
                         size="sm"
                         variant="outline"
@@ -443,8 +486,10 @@ export function RecordEditor({
                         Edit record
                       </Button>
                     </div>
+                    {kind === "company" && <CompanyProfile record={record} readOnly={readOnly} onChanged={() => { onRetry?.(); onSaved() }} onPeople={() => setTab("people")} />}
+                    <details open={kind === "person" || undefined}><summary>Record fields</summary>
                     <dl className="record-facts">
-                      {Object.entries(record.fields).map(([key, value]) => (
+                      {Object.entries(record.fields).filter(([key]) => key !== "website_observation").map(([key, value]) => (
                         <div className="record-fact" key={key}>
                           <dt>{fieldLabel(key)}</dt>
                           <dd>
@@ -470,7 +515,7 @@ export function RecordEditor({
                           </dd>
                         </div>
                       ))}
-                    </dl>
+                    </dl></details>
                     {kind === "person" && (
                       <div className="record-current-employment">
                         <h3>Current employment</h3>
@@ -756,14 +801,15 @@ export function RecordEditor({
                             </StatusBadge>
                           </div>
                           <p className="record-observation-value">
-                            {displayField(observation.value)}
+                            {observation.field === "website_observation" ? factText((observation.value as Record<string, unknown>)?.website_title) || "Website check" : displayField(observation.value)}
                           </p>
                           <div className="record-observation-source">
                             <span>
                               {sourceLabel(observation.source)} ·{" "}
                               {relativeTime(observation.observed_at)}
                             </span>
-                            {observation.record_type === kind &&
+                            <SourceEvidence observation={observation} record={record} />
+                            {observation.field !== "website_observation" && observation.record_type === kind &&
                               observation.field !== "current_employment" && (
                                 <Button
                                   size="sm"

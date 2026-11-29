@@ -1,66 +1,75 @@
-/* Sign-in page: a framed "window" over a CSS sky (no image assets), with
- * concentric arcs behind a glassy card. Light: daytime sky and clouds;
- * light only (the page forces light while shown). */
-
-.gtm-login-sky {
-  --login-sky-top: #86c5ec;
-  --login-sky-mid: #b8def4;
-  --login-sky-low: #e7f3fa;
-  --login-cloud: rgb(255 255 255 / 0.92);
-  --login-cloud-soft: rgb(255 255 255 / 0.55);
-  --login-arc: rgb(255 255 255 / 0.55);
-  background:
-    linear-gradient(to bottom, var(--login-sky-top) 0%, var(--login-sky-mid) 42%, var(--login-sky-low) 72%, #ffffff 100%);
+.gtm-login-page { color-scheme: dark; color: #edf2fc; }
+.gtm-login-sky { min-height: 100dvh; }
+body:has(.desktop-caption) .gtm-login-page { padding-top: 36px; }
+body:has(.desktop-caption) .gtm-login-sky { min-height: calc(100dvh - 36px); }
+.gtm-login-header { padding: .85rem clamp(1rem, 3vw, 3rem) 0; }
+.gtm-login-header .launcher-brand { width: auto; max-width: 100%; }
+.gtm-login-server { margin-inline-start: auto; }
+.gtm-login-server:empty { display: none; }
+.gtm-login-server :is(button, a), .gtm-login-scene button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  border: 1px solid var(--glass-line);
+  border-radius: .65rem;
+  padding-inline: .75rem;
+  background: #1c2a40;
+  color: #eef3ff;
+  font-size: .8125rem;
+  font-weight: 550;
 }
-
-/* Cloud banks: layered, blurred radial gradients along the bottom. */
-.gtm-login-clouds {
-  position: absolute;
-  inset: auto -12% -10% -12%;
-  height: 66%;
-  filter: blur(14px);
-  background:
-    radial-gradient(22% 30% at 8% 58%, var(--login-cloud) 0%, transparent 70%),
-    radial-gradient(26% 36% at 20% 72%, var(--login-cloud) 0%, transparent 70%),
-    radial-gradient(30% 40% at 36% 86%, var(--login-cloud) 0%, transparent 72%),
-    radial-gradient(34% 44% at 56% 90%, var(--login-cloud) 0%, transparent 70%),
-    radial-gradient(28% 38% at 74% 76%, var(--login-cloud) 0%, transparent 70%),
-    radial-gradient(22% 32% at 90% 62%, var(--login-cloud) 0%, transparent 70%),
-    radial-gradient(70% 34% at 50% 104%, var(--login-cloud) 0%, transparent 78%),
-    radial-gradient(16% 18% at 14% 40%, var(--login-cloud-soft) 0%, transparent 70%),
-    radial-gradient(18% 20% at 84% 36%, var(--login-cloud-soft) 0%, transparent 70%),
-    radial-gradient(14% 16% at 62% 52%, var(--login-cloud-soft) 0%, transparent 70%);
-  pointer-events: none;
+.gtm-login-server :is(button, a):hover, .gtm-login-scene button:hover { background: #344761; }
+.gtm-login-page :is(button, a, input, summary):focus-visible {
+  outline: 2px solid #aabfff;
+  outline-offset: 2px;
 }
-
-.gtm-login-arcs circle {
-  fill: none;
-  stroke: var(--login-arc);
-  stroke-width: 1;
-}
-
-/* Glass card: cool tint at the top fading to white. */
 .gtm-login-card {
-  background: linear-gradient(to bottom, rgb(210 243 255 / 0.95) 0%, rgb(255 255 255 / 0.97) 42%);
+  position: relative;
+  border: 1px solid var(--glass-line);
+  border-radius: 1.35rem;
 }
-/* Faint dot texture that fades out below the card header. */
-.gtm-login-texture {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: radial-gradient(rgb(0 0 0 / 0.045) 1px, transparent 1px);
-  background-size: 10px 10px;
-  -webkit-mask-image: linear-gradient(to bottom, black, transparent 36%);
-  mask-image: linear-gradient(to bottom, black, transparent 36%);
-  pointer-events: none;
+.gtm-login-card .glass-surface__content { padding: clamp(1.15rem, 3vw, 2rem); }
+.gtm-login-glyph {
+  border: 1px solid #9aabeb;
+  border-radius: .8rem;
+  background: linear-gradient(140deg, #767add, #4e528f);
+  color: white;
+  box-shadow: inset 0 1px rgb(255 255 255 / .35), 0 3px 12px rgb(14 19 50 / .4);
 }
-
-.gtm-login-divider {
-  background-image: radial-gradient(circle, var(--t-font-color-light) 1px, transparent 1.2px);
-  background-size: 8px 2px;
-  background-repeat: repeat-x;
-  background-position: center;
-  height: 2px;
+.gtm-login-submit {
+  background: linear-gradient(165deg, #e3eaff, #b4c6fa);
+  color: #15223e;
+  box-shadow: inset 0 1px rgb(255 255 255 / .72), 0 3px 12px rgb(10 17 44 / .25);
+}
+.gtm-login-submit:hover { filter: brightness(1.06); }
+.gtm-login-field {
+  border-color: #657794;
+  background: #142138;
+  color: #f4f7ff;
+  caret-color: #f4f7ff;
+}
+.gtm-login-field::placeholder { color: #bac8dc; }
+.gtm-login-field:focus-visible { background: #1a2a44; }
+.gtm-login-field:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: #f4f7ff;
+  box-shadow: inset 0 0 0 100px #142138;
+}
+.gtm-login-divider { flex: 1; border-top: 1px solid var(--glass-line); }
+.gtm-login-page .gtm-login-scene {
+  --scene-ink: #9fbad2;
+  --scene-paper: #1a293e;
+  --scene-tint: #304459;
+  --scene-muted: #b1bfd0;
+  --scene-accent: #79caca;
+}
+.gtm-login-scene .scene-on-accent { stroke: #122235; }
+@media (max-height: 760px) {
+  .gtm-login-sky > section { padding-block: 1rem; }
+  .gtm-login-card .glass-surface__content { padding-block: 1.2rem; }
+  .gtm-login-card form { margin-top: .85rem; }
+  .gtm-login-card h1 + form { row-gap: .6rem; }
+  .gtm-login-credits { padding-bottom: .65rem; }
 }
 
 /* Transform around each part's own box (anime.js sets CSS transforms). */
@@ -73,18 +82,3 @@
 .gtm-login-scene [data-part="wave"] { transform-origin: 0% 100%; }
 .gtm-login-scene [data-part="face"] { transition: transform 160ms var(--gtm-ease-out, ease-out); }
 .gtm-login-scene [data-interactive] { pointer-events: auto; cursor: pointer; }
-
-/* Autofill: keep the field design (Firefox tints autofill with a UA filter,
- * Chromium paints a yellow background). */
-.gtm-login-field:autofill,
-.gtm-login-field:-webkit-autofill {
-  filter: none !important;
-  -webkit-text-fill-color: #1d1d1f;
-  caret-color: #1d1d1f;
-  box-shadow: inset 0 0 0 100px #eef2f6;
-  transition: background-color 600000s 0s;
-}
-.gtm-login-field:autofill:focus-visible,
-.gtm-login-field:-webkit-autofill:focus-visible {
-  box-shadow: inset 0 0 0 100px #ffffff, 0 0 0 3px var(--gtm-focus-ring);
-}

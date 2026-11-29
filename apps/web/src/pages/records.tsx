@@ -314,16 +314,12 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       target?.focus()
     })
   }
+  const emptyCollection = query.isSuccess && query.data.total === 0 && !searchInput.value && !search && !deferred && filter === "all" && offset === 0
   const checkedOnPage = rows.filter((row) => selected.has(row.id)).length
   return (
     <div className="workbench-page records-page">
       <PageHeader
         title={plural}
-        description={
-          kind === "company"
-            ? "Build and qualify your account universe."
-            : "The right people. A connected history."
-        }
         actions={
           <>
             <Button disabled={!canWrite} onClick={() => setImportOpen(true)}>
@@ -394,7 +390,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
           </>
         }
       />
-      <div className="workbench-toolbar records-toolbar">
+      {!emptyCollection && <div className="workbench-toolbar records-toolbar">
         <div className="workbench-search">
           <Search aria-hidden="true" />
           <Input
@@ -471,7 +467,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </div>}
       {columns.temporary && <p role="status" className="record-column-preference-notice">Column changes apply to this view. This browser could not save the preference for your next visit.</p>}
       {selected.size > 0 && (
         <div
@@ -556,7 +552,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               <button onClick={() => void access.refetch()}>Try again</button>
             </>
           ) : (
-            "You have view access. Ask a workspace admin for permission to import or edit records."
+            "View only. Ask an admin for editing access."
           )}
         </div>
       )}
@@ -573,12 +569,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
             title={
               search || filter !== "all"
                 ? "No matching records"
-                : `Your ${plural.toLowerCase()} start here`
-            }
-            description={
-              search || filter !== "all"
-                ? "Try another search or clear the current filter."
-                : "Bring your table from Clay or a CSV. Your accepted facts stay connected across every workbook."
+                : `No ${plural.toLowerCase()} yet`
             }
             action={
               search || filter !== "all" ? (
@@ -589,17 +580,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                     setSelected(new Set())
                   }}
                 >
-                  Clear search and filters
+                  Clear filters
                 </Button>
-              ) : (
-                <Button
-                  disabled={!canWrite}
-                  onClick={() => setImportOpen(true)}
-                >
-                  <Upload />
-                  Import a table
-                </Button>
-              )
+              ) : undefined
             }
           />
         ) : (
@@ -623,7 +606,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
           />
         )}
       </div>
-      <footer className="records-footer">
+      {(offset > 0 || (query.data?.total ?? 0) > 100) && <footer className="records-footer">
         <span>
           {query.data?.total
             ? `${offset + 1}–${Math.min(offset + 100, query.data.total)} of ${query.data.total.toLocaleString()}`
@@ -652,7 +635,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
             <ArrowRight />
           </Button>
         </div>
-      </footer>
+      </footer>}
       {discoveryOpen && (
         <FindPeopleDialog
           ids={[...selected]}

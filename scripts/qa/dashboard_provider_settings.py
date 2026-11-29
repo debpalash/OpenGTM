@@ -179,6 +179,7 @@ with sync_playwright() as p:
 
     try:
         page.goto(base + "/settings")
+        page.locator("button[aria-controls=provider-alpha-editor]").click()
         # Exact IDs work on the old implementation too, making this a red-capable
         # probe for the former claim that a 503 meant nothing was saved.
         model = page.locator("#provider-alpha-model")
@@ -228,7 +229,10 @@ with sync_playwright() as p:
             assert mode["writes"] == 1
             audit("read-only-reconciliation-retains-unverifiable-key")
             log("partial-or-unknown-write-recovery-keeps-draft-without-reposting")
-            page.get_by_role("link", name="Companies", exact=True).click()
+            companies = page.get_by_role("link", name="Companies", exact=True)
+            if not companies.is_visible():
+                page.get_by_role("button", name="Records", exact=True).click()
+            companies.click()
             dialog = page.get_by_role(
                 "dialog", name="Discard your changes?", exact=True
             )
@@ -255,7 +259,7 @@ with sync_playwright() as p:
             expect(card.get_by_role("button", name="Save", exact=True)).to_be_disabled()
             expect(
                 page.get_by_text(
-                    "The latest provider settings could not be loaded.", exact=False
+                    "Showing saved settings.", exact=False
                 )
             ).to_be_visible()
             expect(model).to_have_value("retained-model")
@@ -265,6 +269,7 @@ with sync_playwright() as p:
             page.get_by_role("link", name="Companies", exact=True).click()
             page.wait_for_url("**/companies")
             page.goto(base + "/settings")
+            page.locator("button[aria-controls=provider-alpha-editor]").click()
             expect(model).to_have_value("retained-model")
             mode["write"] = "committed-lost"
             model.fill("committed-model")
@@ -371,6 +376,7 @@ with sync_playwright() as p:
                     "pageerror", lambda error: report["page_errors"].append(str(error))
                 )
                 page.goto(base + "/settings")
+                page.locator("button[aria-controls=provider-alpha-editor]").click()
                 expect(page.locator("#provider-alpha-model")).to_be_visible()
                 assert page.evaluate(
                     "document.documentElement.classList.contains('dark') && !document.documentElement.classList.contains('light')"
@@ -422,6 +428,7 @@ with sync_playwright() as p:
                 "pageerror", lambda error: report["page_errors"].append(str(error))
             )
             readonly.goto(base + "/settings")
+            readonly.locator("button[aria-controls=provider-alpha-editor]").click()
             expect(readonly.locator("#provider-alpha-model")).to_be_disabled()
             expect(
                 readonly.get_by_role(

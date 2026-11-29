@@ -146,9 +146,6 @@ function PageHeader({ title, area }: { title: string; area: string }) {
             connected ? "text-green-500" : "text-muted-foreground"
           }`}
         />
-        <span className="hidden text-xs text-muted-foreground sm:inline">
-          {connected ? "Updates connected" : "Updates paused"}
-        </span>
       </div>
 
       <NotificationBell />

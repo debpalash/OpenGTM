@@ -1,11 +1,13 @@
+import { SectionDisclosure } from "@/components/section-disclosure"
 import { copyText } from "@/lib/insecure-context"
+import { AgentAccess } from "@/features/settings/agent-access"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useConfirm } from "@/components/dialog-provider"
-import { ProviderIcon } from "@/features/settings/provider-icon"
+import { ProviderSummary } from "@/features/settings/provider-summary"
 import { useState, useEffect } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "@/lib/notify"
-import { ExternalLink, Check, X, Loader2, Eye, EyeOff, Globe, Mail, ShieldCheck, Download, RefreshCw, Database, Trash2, UserPlus, LockKeyhole, Copy } from "lucide-react"
+import { ExternalLink, Loader2, Eye, EyeOff, Globe, Mail, ShieldCheck, Download, RefreshCw, Database, Trash2, UserPlus, LockKeyhole, Copy } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
@@ -46,7 +48,7 @@ export default function SettingsPage() {
 
   return (
     <div className="settings-page space-y-3">
-      <PageHeader title="Settings" description="Manage providers, integrations, and workspace controls." />
+      <PageHeader title="Settings" />
       <Tabs className="px-3 pb-3" value={section} onValueChange={value => void changeSection(value)}>
         <TabsList className="settings-sections" aria-label="Settings sections">
           <TabsTrigger value="providers">AI Providers</TabsTrigger>
@@ -67,16 +69,15 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="agents" className="mt-4 space-y-3">
+          <AgentAccess />
           <h2 className="text-sm font-medium">Agent workflows</h2>
-          <p className="text-xs text-muted-foreground">Choose the workflow to configure. Agent behavior is controlled by workbook columns, automation definitions, and signal watches.</p>
           <div className="grid gap-3 md:grid-cols-3">
             {[
-              { to: "/workbooks", title: "Workbook enrichment", description: "Choose providers, enrichment columns, and reviewed runs." },
-              { to: "/automations", title: "Automations", description: "Review triggers, steps, and saved automation configuration." },
-              { to: "/watches", title: "Signal watches", description: "Configure the signals and accounts you monitor." }
+              { to: "/workbooks", title: "Workbook enrichment" },
+              { to: "/automations", title: "Automations" },
+              { to: "/watches", title: "Signal watches" }
             ].map(workflow => <Link key={workflow.to} to={workflow.to} className="rounded-md border border-border p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
               <span className="block text-sm font-medium">{workflow.title}</span>
-              <span className="mt-1 block text-xs text-muted-foreground">{workflow.description}</span>
             </Link>)}
           </div>
         </TabsContent>
@@ -85,8 +86,7 @@ export default function SettingsPage() {
           <div>
             <h2 className="text-sm font-medium">Enrichment Performance</h2>
             <p className="text-xs text-muted-foreground mt-1">
-              Tune parallelism and retries. Higher concurrency/workers = faster
-              (more CPU/RAM); more retry passes = higher fill rate.
+              Higher concurrency uses more memory.
             </p>
           </div>
           <Separator />
@@ -170,18 +170,14 @@ function GovernanceAuditTab() {
   }
   return <>
     <RetentionPolicyCard />
-    <Separator />
-    <Card><CardHeader><CardTitle className="text-sm">Enterprise support maturity</CardTitle><CardDescription>Support claims require current, build-bound controlled-live evidence.</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2"><Badge variant={maturity.oidc_sso === "supported" ? "default" : "secondary"}>OIDC SSO · {maturity.oidc_sso ?? "beta"}</Badge><Badge variant={maturity.scim_directory === "supported" ? "default" : "secondary"}>SCIM directory · {maturity.scim_directory ?? "beta"}</Badge></CardContent></Card>
-    <Separator />
-    <SsoPolicyCard />
-    <Separator />
-    <ScimProvisioningCard />
-    <Separator />
-    <WorkspaceAccessCard />
-    <Separator />
-    <div className="flex items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4" /> Workspace audit log</h2><p className="mt-1 text-xs text-muted-foreground">Append-only records for authenticated API mutations. Request bodies and credentials are never retained.</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => load()} disabled={loading}><RefreshCw className={loading ? "size-3 animate-spin" : "size-3"} /> Refresh</Button><Button size="sm" variant="outline" onClick={download}><Download className="size-3" /> Export CSV</Button></div></div>
-    <Separator />
+    <SectionDisclosure label="Enterprise features"><div className="flex flex-wrap gap-2"><Badge variant={maturity.oidc_sso === "supported" ? "default" : "secondary"}>OIDC SSO · {maturity.oidc_sso ?? "beta"}</Badge><Badge variant={maturity.scim_directory === "supported" ? "default" : "secondary"}>SCIM directory · {maturity.scim_directory ?? "beta"}</Badge></div></SectionDisclosure>
+    <SectionDisclosure label="Single sign-on"><SsoPolicyCard /></SectionDisclosure>
+    <SectionDisclosure label="Directory provisioning"><ScimProvisioningCard /></SectionDisclosure>
+    <SectionDisclosure label="Member permissions"><WorkspaceAccessCard /></SectionDisclosure>
+    <SectionDisclosure label="Workspace audit log">
+    <div className="mb-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => load()} disabled={loading}><RefreshCw className={loading ? "size-3 animate-spin" : "size-3"} /> Refresh</Button><Button size="sm" variant="outline" onClick={download}><Download className="size-3" /> Export CSV</Button></div>
     <Card><CardContent className="p-0"><div className="max-h-[520px] overflow-auto"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-card text-muted-foreground"><tr><th className="p-3">Time</th><th className="p-3">Actor</th><th className="p-3">Action</th><th className="p-3">Resource</th><th className="p-3">Outcome</th><th className="p-3">Request ID</th></tr></thead><tbody>{events.map(event => <tr key={event.id} className="border-t"><td className="whitespace-nowrap p-3">{new Date(event.created_at).toLocaleString()}</td><td className="p-3">{event.actor_user_id ?? "system"} <span className="text-muted-foreground">({event.actor_role || "—"})</span></td><td className="p-3 font-mono">{event.method} {event.route}</td><td className="max-w-64 truncate p-3 font-mono text-muted-foreground">{event.resource_path}</td><td className="p-3"><Badge variant={event.outcome === "success" ? "outline" : "destructive"}>{event.response_status} {event.outcome}</Badge></td><td className="max-w-36 truncate p-3 font-mono text-muted-foreground" title={event.request_id}>{event.request_id}</td></tr>)}</tbody></table>{nextCursor && <div className="border-t p-3 text-center"><Button size="sm" variant="outline" disabled={loading} onClick={() => load(nextCursor)}>{loading && <RefreshCw className="mr-1 size-3 animate-spin" />}Load older events</Button></div>}{!loading && !events.length && <p className="p-10 text-center text-xs text-muted-foreground">No workspace mutations recorded yet.</p>}{loading && !events.length && <div className="p-3"><Skeleton className="h-28 w-full" /></div>}</div></CardContent></Card>
+    </SectionDisclosure>
   </>
 }
 
@@ -335,9 +331,9 @@ function RetentionPolicyCard() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not load retention history") }
     finally { setLoadingRunsMore(false) }
   }
-  if (!policy) return <Skeleton className="h-64 w-full" />
+  if (!policy) return <SectionDisclosure label="Data retention"><Skeleton className="h-24 w-full" /></SectionDisclosure>
   const expiredTotal = Object.values(preview || {}).reduce((sum, count) => sum + count, 0)
-  return <Card>
+  return <SectionDisclosure label={<span className="flex items-center gap-2">Data retention {policy.legal_hold && <Badge variant="destructive">Legal hold</Badge>}</span>}><Card>
     <CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle className="flex items-center gap-2 text-sm"><Database className="size-4" /> Data retention</CardTitle><CardDescription className="mt-1">Automatically remove expired operational history by workspace. Legal hold suspends every scheduled and manual purge.</CardDescription></div><Badge variant={policy.legal_hold ? "destructive" : policy.enabled ? "default" : "secondary"}>{policy.legal_hold ? "Legal hold" : policy.enabled ? "Scheduled" : "Manual only"}</Badge></div></CardHeader>
     <CardContent className="space-y-5">
       <div className="flex flex-wrap gap-4 rounded-md border p-3 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={policy.enabled} onChange={event => setPolicy({ ...policy, enabled: event.target.checked })} className="size-4" /> Run daily</label><label className="flex items-center gap-2 font-medium text-destructive"><input type="checkbox" checked={policy.legal_hold} onChange={event => setPolicy({ ...policy, legal_hold: event.target.checked })} className="size-4" /> Legal hold</label>{policy.next_run_at && <span className="text-muted-foreground">Next run {new Date(policy.next_run_at).toLocaleString()}</span>}</div>
@@ -346,7 +342,7 @@ function RetentionPolicyCard() {
       {preview && <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 space-y-3"><p className="text-xs"><strong>{expiredTotal.toLocaleString()} records</strong> currently match the saved policy. Preview does not delete data.</p><div className="flex flex-wrap gap-2">{RETENTION_FIELDS.map(field => <Badge key={field.key} variant="outline">{field.label}: {(preview[field.key] || 0).toLocaleString()}</Badge>)}</div><div className="flex flex-col gap-2 sm:flex-row"><Input aria-label="Purge confirmation" placeholder="Type PURGE EXPIRED DATA" value={confirmation} onChange={event => setConfirmation(event.target.value)} className="font-mono" /><Button variant="destructive" onClick={enforce} disabled={confirmation !== "PURGE EXPIRED DATA" || policy.legal_hold || !!busy || expiredTotal === 0}>{busy === "enforce" ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />} Purge expired data</Button></div></div>}
       {!!runs.length && <div className="space-y-2"><Label className="text-xs">Enforcement runs</Label><div className="max-h-72 space-y-2 overflow-y-auto">{runs.map(run => <div key={run.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-xs"><span>{new Date(run.created_at).toLocaleString()} · {Object.values(run.deleted_counts || {}).reduce((sum, count) => sum + count, 0).toLocaleString()} deleted</span><Badge variant={run.status === "failed" ? "destructive" : "outline"}>{run.status}</Badge></div>)}{runsNextCursor && <Button size="sm" variant="outline" className="w-full" disabled={loadingRunsMore} onClick={loadOlderRuns}>{loadingRunsMore && <Loader2 className="mr-1 size-3 animate-spin" />}Load older runs</Button>}</div></div>}
     </CardContent>
-  </Card>
+  </Card></SectionDisclosure>
 }
 
 // ── Enrichment Performance Tab ───────────────────────────────────
@@ -453,18 +449,15 @@ function EnrichmentProvidersTab() {
   return (
     <>
       <div>
-        <h2 className="text-sm font-medium">Enrichment API Keys (BYOK)</h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          Configure third-party enrichment providers. These are used in workbook waterfall columns to find emails, phone numbers, and company data.
-        </p>
+        <h2 className="text-sm font-medium">Enrichment keys</h2>
       </div>
       <Separator />
       {loading ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="provider-list">
           {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36" />)}
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="provider-list">
           {providers.map(p => (
             <EnrichmentProviderCard key={p.id} provider={p} onSaved={fetchProviders} />
           ))}
@@ -475,6 +468,7 @@ function EnrichmentProvidersTab() {
 }
 
 function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentProvider; onSaved: () => void }) {
+  const [expanded, setExpanded] = useState(false)
   const [apiKey, setApiKey] = useState("")
   const [showKey, setShowKey] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -483,11 +477,12 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
     if (!apiKey) return
     setSaving(true)
     try {
-      await fetch(`/api/settings/enrichment-providers/${provider.id}`, {
+      const res = await fetch(`/api/settings/enrichment-providers/${provider.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ api_key: apiKey }),
       })
+      if (!res.ok) throw new Error("Key update failed")
       toast.success(`${provider.name} key saved`)
       setApiKey("")
       onSaved()
@@ -498,33 +493,17 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <ProviderIcon icon={provider.icon} />
-            {provider.name}
-          </CardTitle>
-          <div className="flex items-center gap-1">
-            {provider.configured ? (
-              <Badge variant="outline" className="text-xs text-green-600 border-green-600/20">
-                <Check className="size-3 mr-1" /> Configured
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="text-xs text-muted-foreground">
-                <X className="size-3 mr-1" /> Not set
-              </Badge>
-            )}
-          </div>
-        </div>
-        <CardDescription className="text-xs">
-          {provider.capability} · {provider.free_tier}
-          <a href={provider.docs_url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-0.5 hover:underline">
-            Docs <ExternalLink className="size-3" />
+    <Card className="provider-settings-card">
+      <ProviderSummary name={provider.name} icon={provider.icon} configured={provider.configured}
+        dirty={Boolean(apiKey)} expanded={expanded} editor={`enrichment-${provider.id}-editor`}
+        onToggle={() => setExpanded(!expanded)} />
+      <CardContent id={`enrichment-${provider.id}-editor`} hidden={!expanded} className="provider-editor space-y-3">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>{provider.capability} · {provider.free_tier}</span>
+          <a href={provider.docs_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">
+            Docs <ExternalLink className="size-3" aria-hidden="true" />
           </a>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor={`provider-${provider.id}-key`} className="text-xs">API Key</Label>
           <div className="flex items-center gap-1">
@@ -673,6 +652,7 @@ function SMTPConfigTab() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [fromName, setFromName] = useState("OpenGTM")
+  const [footer, setFooter] = useState("")
   const [maxPerHour, setMaxPerHour] = useState("50")
   const [testEmail, setTestEmail] = useState("")
   // Seed inputs from the loaded status exactly once per loaded payload.
@@ -686,6 +666,8 @@ function SMTPConfigTab() {
     if (d.host) setHost(d.host)
     if (d.email) setEmail(d.email)
     if (d.from_name) setFromName(d.from_name)
+    if (d.footer) setFooter(d.footer)
+    if (d.port) setPort(String(d.port))
     if (d.max_per_hour) setMaxPerHour(String(d.max_per_hour))
     setSeeded(true)
   }, [status.data, seeded])
@@ -697,6 +679,7 @@ function SMTPConfigTab() {
       smtp_email: email,
       ...(password && { smtp_password: password }),
       smtp_from_name: fromName,
+      ...(footer.trim() && { outreach_footer: footer.trim() }),
       smtp_max_per_hour: parseInt(maxPerHour),
     })
   }
@@ -712,10 +695,7 @@ function SMTPConfigTab() {
   return (
     <>
       <div>
-        <h2 className="text-sm font-medium">SMTP Configuration</h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          Configure your email server for outreach sequences. Works with Gmail, SendGrid, Mailgun, or any SMTP provider.
-        </p>
+        <h2 className="text-sm font-medium">SMTP</h2>
       </div>
       <Separator />
       <Card>
@@ -776,6 +756,12 @@ function SMTPConfigTab() {
                 onChange={(e) => setMaxPerHour(e.target.value)}
                 className="text-xs"
               />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="smtp-footer" className="text-xs">Sender mailing address</Label>
+              <Input id="smtp-footer" value={footer} maxLength={500}
+                placeholder="Business address for outreach emails"
+                onChange={(e) => setFooter(e.target.value)} className="text-xs" />
             </div>
           </div>
 

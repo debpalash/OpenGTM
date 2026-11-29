@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -27,6 +28,8 @@ func RegisterRecords(r *httpx.Router, d Deps) {
 	r.Handle("PUT /api/records/{kind}/workflow", http.HandlerFunc(h.saveWorkflow), write...)
 	r.Handle("POST /api/records/company/find-people", http.HandlerFunc(h.findPeople), write...)
 	r.Handle("POST /api/records/person/enroll", http.HandlerFunc(h.enrollPeople), write...)
+	r.Handle("POST /api/records/company/{id}/check-website", http.HandlerFunc(h.checkWebsite), write...)
+	r.Handle("GET /api/records/company/{id}/outreach", http.HandlerFunc(h.companyOutreach), read...)
 	r.Handle("POST /api/records/{kind}/audience", http.HandlerFunc(h.audience), write...)
 	r.Handle("POST /api/records/{kind}/workbook", http.HandlerFunc(h.workbook), write...)
 	r.Handle("GET /api/records/{kind}/{id}/history", http.HandlerFunc(h.history), read...)
@@ -330,11 +333,13 @@ func (h recordRoutes) enrollPeople(w http.ResponseWriter, r *http.Request) {
 		IDs           []string `json:"ids"`
 		SequenceID    string   `json:"sequence_id"`
 		ConsentSource string   `json:"consent_source"`
+		Preview       bool     `json:"preview"`
+		VerifiedOnly  bool     `json:"verified_only"`
 	}
 	if !recordBody(w, r, &b) {
 		return
 	}
-	if len(b.IDs) == 0 || len(b.IDs) > 5000 || b.SequenceID == "" || b.ConsentSource == "" || len(b.ConsentSource) > 120 {
+	if len(b.IDs) == 0 || len(b.IDs) > 5000 || b.SequenceID == "" || (!b.Preview && strings.TrimSpace(b.ConsentSource) == "") || len(b.ConsentSource) > 120 {
 		httpx.Detail(w, 422, "select 1 to 5000 people, a sequence and a consent source")
 		return
 	}
@@ -347,9 +352,21 @@ func (h recordRoutes) enrollPeople(w http.ResponseWriter, r *http.Request) {
 		} else if !ok {
 			return records.ErrNotFound
 		}
+		seen := map[string]bool{}
 		for _, pid := range b.IDs {
-			_, created, e := outreachstore.EnrollPerson(r.Context(), tx, wc.WorkspaceID, b.SequenceID, pid, b.ConsentSource, time.Now().UTC())
-			if errors.Is(e, outreachstore.ErrNoEmail) || errors.Is(e, outreachstore.ErrPersonSuppressed) {
+			var created bool
+			var e error
+			if b.Preview {
+				var planned outreachstore.PersonEnrollment
+				planned, e = outreachstore.CheckPersonEnrollment(r.Context(), tx, wc.WorkspaceID, b.SequenceID, pid, b.VerifiedOnly, false)
+				created = e == nil && planned.Existing == 0 && !seen[planned.Email]
+				if created {
+					seen[planned.Email] = true
+				}
+			} else {
+				_, created, e = outreachstore.EnrollCheckedPerson(r.Context(), tx, wc.WorkspaceID, b.SequenceID, pid, strings.TrimSpace(b.ConsentSource), time.Now().UTC(), b.VerifiedOnly)
+			}
+			if errors.Is(e, outreachstore.ErrNoEmail) || errors.Is(e, outreachstore.ErrPersonSuppressed) || errors.Is(e, outreachstore.ErrInvalidEmail) || errors.Is(e, outreachstore.ErrUnverifiedEmail) {
 				skipped = append(skipped, map[string]string{"person_id": pid, "reason": e.Error()})
 				continue
 			}
@@ -366,6 +383,10 @@ func (h recordRoutes) enrollPeople(w http.ResponseWriter, r *http.Request) {
 	})
 	if e != nil {
 		h.fail(w, e)
+		return
+	}
+	if b.Preview {
+		httpx.WriteJSON(w, 200, map[string]any{"eligible": enrolled, "skipped": skipped})
 		return
 	}
 	httpx.WriteJSON(w, 200, map[string]any{"enrolled": enrolled, "skipped": skipped})

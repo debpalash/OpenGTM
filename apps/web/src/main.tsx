@@ -7,6 +7,9 @@ import App from "./App"
 import { ThemeProvider } from "./design-system/theme/theme-provider"
 import "./index.css"
 import { reloadForNewBuild } from "@/lib/stale-build"
+import { connection, nativeClient } from "./lib/native-connection"
+import { ConnectionPicker } from "./features/connections/connection-picker"
+import { DesktopChrome } from "./features/connections/desktop-chrome"
 
 // Vite fires this when a page file from an older build is gone.
 window.addEventListener("vite:preloadError", () => { reloadForNewBuild() })
@@ -18,7 +21,8 @@ installFetchInterceptor()
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider><App /></ThemeProvider>
+      <ThemeProvider>{nativeClient && <DesktopChrome />}{nativeClient && (!connection || location.pathname === "/connections")
+        ? <ConnectionPicker /> : <App />}</ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

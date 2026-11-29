@@ -188,10 +188,8 @@ export default function WatchesPage() {
 // ════════════════════════════════ List ═════════════════════════════════════
 
 function PageHeader({
-  subtitle,
   action,
 }: {
-  subtitle: string
   action?: React.ReactNode
 }) {
   return (
@@ -201,7 +199,6 @@ function PageHeader({
           <Radar className="size-4" />
           {FEATURE}
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
       </div>
       {action}
     </div>
@@ -231,7 +228,6 @@ function WatchListView({
   return (
     <div className="flex flex-col gap-3 p-3">
       <PageHeader
-        subtitle="Monitor exact accounts for funding, hiring, leadership, pricing, and company signals."
         action={newButton}
       />
       {!canEdit && (
@@ -250,7 +246,6 @@ function WatchListView({
         <Empty
           icon={Radar}
           title="No watches yet"
-          description="Create a watch to start polling for buying signals on a company or feed."
           action={newButton}
         />
       ) : (

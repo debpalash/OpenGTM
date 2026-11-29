@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Building2,
   Check,
-  CheckCircle2,
   CircleHelp,
   Clock3,
   FileSpreadsheet,
@@ -28,6 +27,7 @@ import {
   StatusBadge
 } from "@/design-system/patterns/workbench"
 import { GetStartedCard } from "@/features/onboarding/get-started-card"
+import { GlobalDemoAction } from "@/features/onboarding/global-demo-action"
 import "./overview.css"
 
 const number = new Intl.NumberFormat()
@@ -64,6 +64,7 @@ export default function OverviewPage() {
         title="Workspace overview"
         actions={
           <>
+            <GlobalDemoAction />
             <Link
               to="/companies?import=1"
               className={buttonVariants({ variant: "outline" })}
@@ -84,7 +85,7 @@ export default function OverviewPage() {
           </>
         }
       />
-      <GetStartedCard />
+      <GetStartedCard key={activeWorkspaceId} />
       {!data && query.isError ? (
         <ErrorState
           title="Your overview is temporarily unavailable"
@@ -140,7 +141,7 @@ export default function OverviewPage() {
                 icon: MailCheck,
                 sub:
                   coverage === null
-                    ? "No people yet"
+                    ? undefined
                     : `${coverage}% of ${number.format(data.people)} people`,
                 to: "/people"
               },
@@ -214,9 +215,8 @@ export default function OverviewPage() {
                   <div className="overview-workbook-empty">
                     <Table2 aria-hidden="true" />
                     <h3>No workbooks yet</h3>
-                    <p>Select records to start enrichment.</p>
                     <Link to="/companies" className="workbench-text-action">
-                      Start with companies
+                      Select companies
                       <ArrowRight />
                     </Link>
                   </div>
@@ -255,7 +255,8 @@ export default function OverviewPage() {
               )}
             </div>
             <aside className="overview-sidebar">
-              <section className="workbench-panel overview-attention">
+              {(data.failed_workbooks > 0 || gaps > 0 || data.companies_needing_domain > 0) && (
+                <section className="workbench-panel overview-attention">
                 <SectionHeading title="Needs attention" />
                 {data.failed_workbooks > 0 && (
                   <Link
@@ -306,17 +307,8 @@ export default function OverviewPage() {
                     <ArrowUpRight aria-hidden="true" />
                   </Link>
                 )}
-                {!data.failed_workbooks &&
-                  !gaps &&
-                  !data.companies_needing_domain && (
-                    <div className="overview-all-clear">
-                      <CheckCircle2 aria-hidden="true" />
-                      <strong>
-                        No missing domains/emails or failed workbooks.
-                      </strong>
-                    </div>
-                  )}
-              </section>
+                </section>
+              )}
               <section className="workbench-panel overview-shortcuts">
                 <SectionHeading title="Workspace tools" />
                 <Link to="/sources">

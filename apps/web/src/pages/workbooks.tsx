@@ -79,10 +79,11 @@ export default function WorkbooksPage() {
 
   return <div className="gtm-workbook-list">
     <div className="gtm-workbook-heading">
-      <div><h1 ref={heading} tabIndex={-1}>Workbooks</h1><p>Research, enrich, and act on your data.</p></div>
+      <h1 ref={heading} tabIndex={-1}>Workbooks</h1>
       <CreateWorkbookDialog />
     </div>
     <div className="gtm-workbook-toolbar">
+      {(all.length > 0 || searchDraft || status !== "all") && <>
       <label className="gtm-workbook-search"><span className="sr-only">Search workbooks</span><Input value={searchDraft} onChange={event => {
         const value = event.target.value
         setSearchDraft(value)
@@ -93,17 +94,17 @@ export default function WorkbooksPage() {
         <option value="all">All statuses</option>{["draft", "running", "paused", "failed", "completed_with_errors", "complete"].map(value => <option key={value} value={value}>{value}</option>)}
       </NativeSelect></label>
       <label>Sort<NativeSelect aria-label="Sort" value={sort} onChange={event => setFilter("sort", event.target.value)}><option value="updated">Recently updated</option><option value="name">Name</option></NativeSelect></label>
+      </>}
       <Button aria-expanded={showTemplates} aria-controls="workbook-templates" onClick={() => setShowTemplates(!showTemplates)}>{showTemplates ? "Hide templates" : "Browse templates"}</Button>
     </div>
     {showTemplates && <div id="workbook-templates"><TemplateGallery /></div>}
     {query.isPending && <div role="status" className="gtm-data-state">Loading workbooks…</div>}
     {query.isError && <div role="alert" className="gtm-data-state"><p>{query.error.message}</p><Button onClick={() => void query.refetch()} loading={query.isFetching}>Retry workbooks</Button></div>}
     {!query.isPending && !query.isError && <>
-      <p className="gtm-workbook-count" role="status">{filtered.length} {filtered.length === 1 ? "workbook" : "workbooks"}{filtered.length !== all.length ? ` of ${all.length}` : ""}</p>
+      {all.length > 0 && <p className="gtm-workbook-count" role="status">{filtered.length} {filtered.length === 1 ? "workbook" : "workbooks"}{filtered.length !== all.length ? ` of ${all.length}` : ""}</p>}
       {!filtered.length ? <div className="gtm-data-state">
         <Table2 aria-hidden="true" className="size-6" />
-        <h2>{all.length ? "No matching workbooks" : "Your first workbook starts here"}</h2>
-        <p>{all.length ? "Change your search or status filter." : "Create a workbook or choose a template above."}</p>
+        <h2>{all.length ? "No matching workbooks" : "No workbooks yet"}</h2>
         {all.length > 0 && <Button onClick={() => setParams({})}>Clear filters</Button>}
       </div> : <div className="gtm-workbook-table-scroll" role="region" aria-label="Workbooks table" tabIndex={0}>
         <table className="gtm-workbook-table">

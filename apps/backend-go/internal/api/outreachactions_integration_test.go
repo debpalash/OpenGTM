@@ -149,7 +149,7 @@ func newOactEnv(t *testing.T, getenv map[string]string, outreach config.Outreach
 		outreach.TickMaxEnqueue = 200
 	}
 	d := Deps{Pool: e.pool, Signer: testSigner, Identity: e.st, Envelope: env, Getenv: get,
-		Flags: config.Flags{PGLeadStore: true, Outreach: outreach}}
+		Flags: config.Flags{PGLeadStore: true, AutomationsEnabled: true, Outreach: outreach}}
 	r := httpx.NewRouter()
 	r.Use(httpx.RequestID(), audit.Middleware(e.pool, nil))
 	registerOutreachSequences(r, d)

@@ -12,7 +12,7 @@
 .getstarted-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -23,11 +23,6 @@
   font-weight: 600;
   letter-spacing: -0.015em;
 }
-.getstarted-head p {
-  margin: 2px 0 0;
-  font-size: 0.8125rem;
-  color: var(--muted-foreground);
-}
 .getstarted-head-side {
   display: flex;
   align-items: center;
@@ -35,8 +30,8 @@
 }
 .getstarted-head-side .getstarted-progress {
   margin: 0;
-  font-weight: 600;
-  color: var(--foreground);
+  font-weight: 500;
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
 .getstarted-bar {
@@ -60,9 +55,8 @@
 .getstarted-step {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  min-height: 44px;
+  gap: 8px;
+  padding: 6px 0;
   border-top: 1px solid var(--border);
 }
 .getstarted-step:first-child {
@@ -72,14 +66,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--muted);
   color: var(--muted-foreground);
 }
 .getstarted-step[data-done] .getstarted-mark {
-  background: var(--gtm-success-surface);
   color: var(--gtm-success);
 }
 .getstarted-mark svg {
@@ -90,22 +79,16 @@
   flex: 1;
   min-width: 0;
 }
-.getstarted-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.getstarted-title strong {
+.getstarted-body strong {
   font-size: 0.8125rem;
   font-weight: 500;
 }
-.getstarted-body p {
-  margin: 2px 0 0;
-  font-size: 0.75rem;
+.getstarted-step[data-done] .getstarted-body strong {
   color: var(--muted-foreground);
 }
-.getstarted-body .getstarted-error {
+.getstarted-error {
+  margin: 0;
+  font-size: 0.8125rem;
   color: var(--gtm-danger);
 }
 .getstarted-actions {
@@ -116,7 +99,7 @@
 }
 .getstarted .getstarted-actions > *,
 .getstarted .getstarted-head-side > button {
-  min-height: 32px;
+  min-height: max(32px, var(--gtm-target-min));
   min-width: var(--gtm-target-min);
 }
 @media (max-width: 720px) {
@@ -126,7 +109,6 @@
   .getstarted-actions {
     flex-basis: 100%;
     justify-content: flex-start;
-    padding-left: 40px;
   }
 }
 .overview-page > .getstarted {

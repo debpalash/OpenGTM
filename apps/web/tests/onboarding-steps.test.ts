@@ -27,12 +27,11 @@ test("progress is text, not colour", () => {
   expect(progressLabel(make([]))).toBe("0 of 4 done")
 })
 
-test("steps keep checklist order and each has a reason", () => {
+test("steps keep checklist order and each has a title", () => {
   const steps = buildSteps(make([]))
   expect(steps.map((s) => s.id)).toEqual(["llm_provider", "data_source", "data", "enrichment"])
   for (const step of steps) {
     expect(step.title.length).toBeGreaterThan(0)
-    expect(step.why.endsWith(".")).toBe(true)
   }
 })
 
@@ -60,7 +59,7 @@ test("the data step offers an import and the sample, then the sample workbook on
 test("changes are described for the live region, and unchanged state is silent", () => {
   const a = make(["llm_provider"])
   expect(describeChange(a, a)).toBe("")
-  expect(describeChange(a, make(["llm_provider", "data_source"]))).toBe("Turn on a data source: done. 2 of 4 done.")
+  expect(describeChange(a, make(["llm_provider", "data_source"]))).toBe("Enable a data source: done. 2 of 4 done.")
   expect(describeChange(make(["llm_provider", "data_source", "data"]), make(["llm_provider", "data_source", "data", "enrichment"]))).toBe(
     "Setup complete. All steps are done."
   )
@@ -120,10 +119,10 @@ test("a storage that throws never breaks the page and the dismissal still holds 
   expect(readDismissed(broken)).toBe(false)
 })
 
-test("the sample-loaded announcement names step 4, the only step that links to the workbook after loading", () => {
+test("the sample-loaded announcement names the step that links to the workbook", () => {
   const after = make(["data"], "sample-1")
   const stepNumber = buildSteps(after).findIndex((s) => s.actions.some((a) => a.kind === "link" && a.to === "/workbooks/sample-1")) + 1
   expect(stepNumber).toBe(4)
-  expect(sampleLoadedMessage(true)).toBe("Sample workbook loaded. Run it from step 4.")
-  expect(sampleLoadedMessage(false)).toBe("Sample workbook already loaded. Run it from step 4.")
+  expect(sampleLoadedMessage(true)).toBe("Sample workbook loaded. Open it from Run enrichment.")
+  expect(sampleLoadedMessage(false)).toBe("Sample workbook already loaded. Open it from Run enrichment.")
 })

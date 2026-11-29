@@ -97,6 +97,10 @@ func (h actionRoutes) start(w http.ResponseWriter, r *http.Request) {
 		httpx.Detail(w, http.StatusBadRequest, startNeedsFooter)
 		return
 	}
+	if !h.d.Flags.AutomationsEnabled {
+		httpx.Detail(w, http.StatusConflict, "Delivery is disabled on this server. Enable automations and configure a reachable unsubscribe URL before starting outreach.")
+		return
+	}
 	var set *outreachstore.Seq
 	err = tenancy.InWorkspace(ctx, h.d.Pool, ws, func(tx pgx.Tx) (e error) {
 		set, e = outreachstore.SetSequenceStatus(ctx, tx, ws, id, "active")
@@ -307,6 +311,10 @@ func enrollChunkIn(ctx context.Context, tx pgx.Tx, ws, seqID string, ids []int64
 func (h actionRoutes) execute(w http.ResponseWriter, r *http.Request) {
 	ws, ok := h.ws(w, r)
 	if !ok {
+		return
+	}
+	if !h.d.Flags.AutomationsEnabled {
+		httpx.Detail(w, http.StatusConflict, "Delivery is disabled on this server.")
 		return
 	}
 	ctx, id := r.Context(), r.PathValue("seq_id")

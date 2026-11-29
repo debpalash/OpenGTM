@@ -28,7 +28,7 @@ test("toasts are imported from lib/notify so they carry their next step", () => 
     for (const name of readdirSync(dir)) {
       const path = join(dir, name)
       if (statSync(path).isDirectory()) walk(path)
-      else if (/\.tsx?$/.test(name) && !path.endsWith("lib/notify.ts") && !path.endsWith("ui/sonner.tsx")
+      else if (/\.tsx?$/.test(name) && !path.endsWith(join("lib", "notify.ts")) && !path.endsWith(join("ui", "sonner.tsx"))
         && /from "sonner"/.test(readFileSync(path, "utf8"))) offenders.push(path)
     }
   }

@@ -1,28 +1,21 @@
-import { ProviderIcon } from "./provider-icon"
+import { ProviderSummary } from "./provider-summary"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { toast } from "@/lib/notify"
 import {
   ExternalLink,
-  Check,
-  X,
   Loader2,
   TestTube2,
   Eye,
   EyeOff,
-  Star,
   CircleCheck,
   CircleX
 } from "lucide-react"
 import {
   Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
+  CardContent
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -47,6 +40,7 @@ import {
 } from "./provider-client"
 
 export function ProviderCard({ provider }: { provider: Provider }) {
+  const [expanded, setExpanded] = useState(false)
   const { user } = useAuth()
   const canManage = user?.is_admin === true
   const [apiKey, setApiKey] = useState("")
@@ -303,53 +297,17 @@ export function ProviderCard({ provider }: { provider: Provider }) {
         className="provider-settings-card"
         aria-label={`${provider.name} provider settings`}
       >
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="min-w-0 text-sm font-medium flex flex-wrap items-center gap-2">
-              <ProviderIcon icon={provider.icon} />
-              {provider.name}
-              {provider.is_default && (
-                <Badge variant="default" className="text-xs gap-1">
-                  <Star className="size-3" /> Default
-                </Badge>
-              )}
-            </CardTitle>
-            <div className="flex items-center gap-1">
-              {provider.configured ? (
-                <Badge
-                  variant="outline"
-                  className="text-xs text-[var(--t-color-green11)] border-[var(--t-color-green7)]"
-                >
-                  <Check className="size-3 mr-1" /> Configured
-                </Badge>
-              ) : (
-                <Badge
-                  variant="outline"
-                  className="text-xs text-muted-foreground"
-                >
-                  <X className="size-3 mr-1" /> Not set
-                </Badge>
-              )}
-            </div>
-          </div>
-          <CardDescription className="text-xs">
-            {provider.free_tier}
-            <a
-              href={provider.docs_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-2 inline-flex items-center gap-0.5 hover:underline"
-            >
-              Docs
-              <span className="sr-only">
-                {" "}
-                for {provider.name} (opens in a new tab)
-              </span>{" "}
-              <ExternalLink aria-hidden="true" className="size-3" />
+        <ProviderSummary name={provider.name} icon={provider.icon} configured={provider.configured}
+          isDefault={provider.is_default} dirty={dirty} expanded={expanded} editor={`provider-${provider.id}-editor`}
+          onToggle={() => setExpanded(!expanded)} />
+        <CardContent id={`provider-${provider.id}-editor`} hidden={!expanded} className="provider-editor space-y-3">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>{provider.free_tier}</span>
+            <a href={provider.docs_url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 hover:underline" aria-label={`Docs for ${provider.name}`}>
+              Docs <ExternalLink aria-hidden="true" className="size-3" />
             </a>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor={`provider-${provider.id}-key`} className="text-xs">
               API Key
@@ -393,13 +351,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               id={`provider-${provider.id}-key-help`}
               className="text-xs text-muted-foreground"
             >
-              {provider.id === "custom_openai"
-                ? provider.configured
-                  ? "Leave blank to keep the saved key. A key is optional for servers that serve without authentication."
-                  : "Optional: only needed when the server was started with an API key."
-                : provider.configured
-                  ? "Leave blank to keep the saved key."
-                  : "Add a key to configure this provider."}
+              {provider.configured ? "Leave blank to keep your key." : baseURLEditable ? "Optional for local servers." : null}
             </p>
           </div>
 
@@ -431,9 +383,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 id={`provider-${provider.id}-base-url-help`}
                 className="text-xs text-muted-foreground break-words"
               >
-                OpenAI-compatible server root, usually ending in /v1. Saved:{" "}
-                {baseUrlDraft.baseline || "not set"} — required together with a
-                model ID.
+                Enter the OpenAI-compatible endpoint, including /v1.
               </p>
             </div>
           )}
@@ -465,8 +415,8 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               id={`provider-${provider.id}-model-help`}
               className="text-xs text-muted-foreground break-words"
             >
-              Saved model: {modelDraft.baseline || provider.default_model}.
-              Leave blank to use {provider.default_model}.
+              {(model !== modelDraft.baseline || unknown) && `Saved model: ${modelDraft.baseline || provider.default_model}.`}
+              {!model && ` Default: ${provider.default_model}`}
             </p>
           </div>
 
@@ -534,8 +484,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {dirty || unknown ? "Save changes before testing. " : ""}Tests use
-            saved settings and may incur provider usage.
+            {dirty || unknown ? "Save changes before testing. " : ""}Provider tests may incur charges.
           </p>
           {unknown && (
             <div className="space-y-2 rounded-md border bg-muted/30 p-2">

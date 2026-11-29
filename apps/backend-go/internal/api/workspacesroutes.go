@@ -30,6 +30,7 @@ func RegisterWorkspaces(r *httpx.Router, d Deps) {
 	mw := identity.Authenticate(d.Signer, d.Identity)
 	r.Handle("GET /api/workspaces", http.HandlerFunc(w.list), mw)
 	r.Handle("POST /api/workspaces", http.HandlerFunc(w.create), mw)
+	r.Handle("POST /api/workspaces/demo/global-100", http.HandlerFunc(w.installGlobalDemo), mw)
 	// Literal segments win over {ws_id} by ServeMux specificity.
 	r.Handle("POST /api/workspaces/switch", http.HandlerFunc(w.switchTo), mw)
 	r.Handle("GET /api/workspaces/dashboard", http.HandlerFunc(w.dashboard), mw)
@@ -394,6 +395,10 @@ func (w wsRoutes) get(rw http.ResponseWriter, r *http.Request) {
 
 func (w wsRoutes) remove(rw http.ResponseWriter, r *http.Request) {
 	ctx, uid, id := r.Context(), userID(r), r.PathValue("ws_id")
+	if scope := ssoScope(r); scope != "" && scope != id {
+		httpx.Detail(rw, http.StatusForbidden, "Workspace access denied")
+		return
+	}
 	q := w.q()
 	ws, err := q.WorkspaceByID(ctx, id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -423,6 +428,11 @@ func (w wsRoutes) remove(rw http.ResponseWriter, r *http.Request) {
 	// One transaction scoped to the workspace: RLS children need the GUC, the
 	// identity tables simply ignore it. Order is manager.delete_workspace's.
 	err = tenancy.InWorkspace(ctx, w.d.Pool, id, func(tx pgx.Tx) error {
+		if strings.HasPrefix(id, globalDemoPrefix) {
+			if err := clearGlobalDemo(ctx, tx, id, uid); err != nil {
+				return err
+			}
+		}
 		g := gen.New(tx)
 		for _, del := range []func(context.Context, string) error{
 			g.DeleteWorkspaceSettings, g.DeleteWorkspaceOIDCIdentities, g.DeleteWorkspaceSCIMTokens,
@@ -437,6 +447,10 @@ func (w wsRoutes) remove(rw http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, errDemoBusy) {
+			httpx.Detail(rw, http.StatusConflict, "A demo job is running. Retry after it finishes.")
+			return
+		}
 		w.fail(rw, "delete")
 		return
 	}

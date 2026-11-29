@@ -132,7 +132,6 @@ export default function AudiencesPage() {
     <div className="workbench-page audiences-page">
       <PageHeader
         title="Audiences"
-        description="Review record segments and their activation history."
         actions={
           <Button
             variant="outline"
@@ -143,8 +142,8 @@ export default function AudiencesPage() {
           </Button>
         }
       />
-      <div className="audiences-layout">
-        <aside className="audiences-list" aria-label="Saved audiences">
+      <div className={audiences.data?.length ? "audiences-layout" : undefined}>
+        {!!audiences.data?.length && <aside className="audiences-list" aria-label="Saved audiences">
           <label className="gtm-field-label" htmlFor="audience-picker">
             Saved audiences
           </label>
@@ -169,7 +168,6 @@ export default function AudiencesPage() {
               retry={() => void audiences.refetch()}
             />
           )}
-          {audiences.isLoading && <Skeleton className="h-24 w-full" />}
           {audiences.data?.map((audience) => (
             <button
               key={audience.id}
@@ -193,44 +191,27 @@ export default function AudiencesPage() {
               </p>
             </button>
           ))}
-          {!audiences.isLoading &&
-            !audiences.isError &&
-            !audiences.data?.length && (
-              <Card>
-                <CardContent className="p-3 text-xs text-muted-foreground">
-                  Select companies or people to create your first audience.
-                </CardContent>
-              </Card>
-            )}
-        </aside>
+        </aside>}
 
         <section aria-label="Audience details" className="audiences-detail">
-          {!selected ? (
+          {audiences.isError && !audiences.data?.length ? (
+            <ErrorState error={audiences.error} retry={() => void audiences.refetch()} />
+          ) : !selected ? (
             <ViewState
               title={
                 audiences.isPending
                   ? "Loading audiences…"
-                  : selectedId
-                    ? "Audience unavailable"
-                    : "Choose an audience"
+                  : selectedId ? "Audience unavailable" : "No audiences yet"
               }
-              kind={
-                audiences.isPending ? "loading" : selectedId ? "error" : "empty"
-              }
-              description={
-                selectedId
-                  ? "Choose another saved audience or retry the list."
-                  : "Create a segment from Companies or People, then review its members here."
-              }
-              action={
-                <Button
-                  variant="outline"
-                  render={<Link to="/companies" />}
-                  nativeButton={false}
-                >
-                  Browse companies
+              kind={audiences.isPending ? "loading" : selectedId ? "error" : "empty"}
+              description={selectedId && !audiences.isPending ? "Choose another audience or retry." : undefined}
+              action={audiences.isPending ? undefined : selectedId ? (
+                <Button variant="outline" onClick={() => void audiences.refetch()}>Retry</Button>
+              ) : (
+                <Button variant="outline" render={<Link to="/companies" />} nativeButton={false}>
+                  Create from companies
                 </Button>
-              }
+              )}
             />
           ) : (
             <div className="space-y-3">

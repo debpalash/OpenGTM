@@ -51,11 +51,8 @@ test("company and people default columns match their workbench contracts", () =>
   ).toEqual([
     "identity",
     "domain",
-    "industry",
-    "fit",
-    "location",
-    "completeness",
-    "updated"
+    "description",
+    "next_action"
   ])
   expect(
     visibleColumns("person", defaultColumnLayout("person")).map(
@@ -81,10 +78,8 @@ test("stored layouts cannot hide or displace identity or introduce foreign colum
   expect(visibleColumns("company", layout).map((column) => column.id)).toEqual([
     "identity",
     "updated",
-    "industry",
-    "fit",
-    "location",
-    "completeness"
+    "description",
+    "next_action"
   ])
 })
 
@@ -106,12 +101,12 @@ test("malformed, oversized, future-version and wrong-entity preferences recover 
 test("ordering preserves hidden choices, clamps moves and never mutates a saved layout", () => {
   const original = defaultColumnLayout("company")
   const encoded = encodeColumnLayout("company", original)
-  const moved = moveColumn(original, "industry", -1)
+  const moved = moveColumn(original, "description", -1)
   expect(
     visibleColumns("company", moved)
       .map((column) => column.id)
       .slice(0, 3)
-  ).toEqual(["identity", "industry", "domain"])
+  ).toEqual(["identity", "description", "domain"])
   expect(moved.hidden).toEqual(original.hidden)
   expect(encodeColumnLayout("company", original)).toBe(encoded)
   expect(moveColumn(original, "identity", 1)).toBe(original)

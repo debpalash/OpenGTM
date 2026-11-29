@@ -13,6 +13,7 @@ import {
   recordName,
   safeExternalURL
 } from "./facts"
+import { CompanyMark } from "../company-mark"
 import { RecordCompleteness } from "./completeness"
 import "./collection.css"
 
@@ -134,7 +135,7 @@ function RecordCell({
           className="records-name"
           onClick={(event) => onInspect(record, event.currentTarget)}
         >
-          <span
+          {record.record_type === "company" ? <CompanyMark fields={fields} /> : <span
             aria-hidden="true"
             className="records-avatar"
             data-person={record.record_type === "person"}
@@ -145,12 +146,20 @@ function RecordCell({
               .map((part) => Array.from(part)[0])
               .join("")
               .toUpperCase() || "?"}
-          </span>
+          </span>}
           <span title={recordName(record)}>{recordName(record)}</span>
           <ArrowUpRight aria-hidden="true" />
         </button>
       )
-    case "domain":
+    case "domain": {
+      const website = safeExternalURL(factText(fields.website))
+      if (website) return (
+        <a className="record-external-link" href={website} target="_blank" rel="noopener noreferrer"
+          aria-label={`Website for ${recordName(record)} (opens in a new tab)`}>
+          {displayField(fields.domain) || new URL(website).hostname}
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+      )
       return (
         <span className="records-domain">
           {displayField(fields.domain) || (
@@ -158,6 +167,7 @@ function RecordCell({
           )}
         </span>
       )
+    }
     case "industry":
       return (
         <span>
@@ -260,6 +270,8 @@ function RecordCell({
           {factText(fields.description) || "—"}
         </span>
       )
+    case "next_action":
+      return <span className="records-secondary">{factText(fields.next_action) || "—"}</span>
     case "employees":
       return (
         <span className="records-secondary">

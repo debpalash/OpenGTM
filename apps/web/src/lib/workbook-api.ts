@@ -6,6 +6,7 @@
  */
 
 import { authQuery } from "./auth"
+import { backendUrl } from "./native-connection"
 
 const API = ""
 
@@ -734,9 +735,9 @@ export async function fetchRunEstimate(workbookId: string, viewId?: string | nul
 // ── WebSocket ────────────────────────────────────────────────────────────
 
 export function createWorkbookSocket(workbookId: string): WebSocket {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-  const host = window.location.host
-  return new WebSocket(`${protocol}//${host}/api/workbooks/${workbookId}/ws${authQuery()}`)
+  const url = new URL(backendUrl(`/api/workbooks/${encodeURIComponent(workbookId)}/ws${authQuery()}`), window.location.href)
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
+  return new WebSocket(url)
 }
 
 // ── Pillar 0: Source columns (live sourcing) ─────────────────────────────

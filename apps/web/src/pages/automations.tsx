@@ -246,7 +246,6 @@ export default function AutomationsPage() {
         <Empty
           icon={Zap}
           title="No rules yet"
-          description="Create a rule to automatically enrich rows, push to your CRM, or call a webhook."
           action={
             <Gate need="admin">
               <Button

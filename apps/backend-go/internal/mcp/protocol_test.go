@@ -175,8 +175,8 @@ func TestListHidesWriteToolsWhenFlagOff(t *testing.T) {
 			}
 		}
 	}
-	if len(on) != 15 {
-		t.Fatalf("flag on lists %d tools, want 15", len(on))
+	if len(on) != len(publicSpecs) {
+		t.Fatalf("flag on lists %d tools, want %d", len(on), len(publicSpecs))
 	}
 	if got := NewServer(Deps{Cfg: Config{WriteEnabled: true}}, Registry{}).List(Ctx{}); len(got) != 0 {
 		t.Fatalf("no capabilities lists %d tools", len(got))

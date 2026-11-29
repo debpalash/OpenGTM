@@ -71,6 +71,8 @@ func (h smtpRoutes) resolver(w http.ResponseWriter) (*secrets.Resolver, bool) {
 
 // smtpStatus is the response of GET /smtp/status in Python's key order. The password is not a field.
 type smtpStatus struct {
+	Footer     string  `json:"footer,omitempty"`
+	Port       int     `json:"port,omitempty"`
 	Configured bool    `json:"configured"`
 	Host       *string `json:"host"`
 	Email      *string `json:"email"`
@@ -102,6 +104,14 @@ func (h smtpRoutes) status(w http.ResponseWriter, r *http.Request) {
 	}
 	st := smtpStatus{Configured: cfg.Configured(), Host: nilIfEmpty(cfg.Host), Email: nilIfEmpty(cfg.Email),
 		FromName: cfg.FromName, MaxPerHour: cfg.MaxPerHour}
+	if r.URL.Query().Get("include_sender") == "true" {
+		if cfg.Host != "" && !cfg.HostPlatform {
+			st.Port = cfg.Port
+		}
+		if v, scope, err := res.Get(r.Context(), ws, "OUTREACH_FOOTER"); err == nil && scope == secrets.SourceWorkspace {
+			st.Footer = v
+		}
+	}
 	if cfg.HostPlatform { // the operator's relay host and mailbox are not shown to workspace members
 		st.Host, st.Source = nil, "platform"
 	}
@@ -167,6 +177,11 @@ func parseSMTPConfig(raw []byte) (outreachcfg.SMTPUpdate, []httpx.FieldError) {
 	if v, ok := get("smtp_host"); ok {
 		if s, e := smtpHost(v, seqLoc("smtp_host")); add(e) {
 			u.Host = &s
+		}
+	}
+	if v, ok := get("outreach_footer"); ok {
+		if s, e := seqString(v, seqLoc("outreach_footer"), 500); add(e) {
+			u.Footer = &s
 		}
 	}
 	if v, ok := get("smtp_port"); ok {

@@ -44,7 +44,7 @@ test("src calls secure-context-only APIs only through lib/insecure-context", () 
   const banned = /crypto\s*\.\s*(randomUUID|subtle)|navigator\s*\.\s*clipboard/
   const offenders: string[] = []
   for (const file of files(join(import.meta.dir, "../src"))) {
-    if (file.endsWith("lib/insecure-context.ts")) continue
+    if (file.endsWith(join("lib", "insecure-context.ts"))) continue
     readFileSync(file, "utf8").split("\n").forEach((line, i) => {
       if (banned.test(line)) offenders.push(`${file}:${i + 1}: ${line.trim().slice(0, 120)}`)
     })

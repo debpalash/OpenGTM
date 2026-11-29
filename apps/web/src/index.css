@@ -351,3 +351,26 @@
  [data-sidebar=menu-button] { min-height:44px; height:auto; }
  .gtm-notification-trigger { width:44px; height:44px; }
 }
+.section-disclosure {
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+.section-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 44px;
+  padding: .625rem .75rem;
+  border-radius: .375rem;
+  font-size: .875rem;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.section-disclosure > summary::-webkit-details-marker { display: none; }
+.section-disclosure > summary:hover { background: var(--accent); }
+.section-disclosure > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.section-disclosure-chevron { width: 1rem; height: 1rem; margin-left: auto; flex-shrink: 0; color: var(--muted-foreground); }
+.section-disclosure[open] > summary .section-disclosure-chevron { transform: rotate(180deg); }
+.section-disclosure-content { padding: .5rem .75rem 1rem; }
+.section-disclosure:not([open]) > .section-disclosure-content { display: none; }

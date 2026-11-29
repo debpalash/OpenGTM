@@ -13,7 +13,8 @@ import { copyText } from "@/lib/insecure-context"
 
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { getActiveWorkspace } from "@/lib/auth"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "@/lib/notify"
 import {
   Send, Plus, Play, Pause, Trash2, MoreHorizontal, Clock,
@@ -64,8 +65,12 @@ function fmtConsent(v: string) {
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
+type AccountBrief = { workspace: string; name: string; draft: string; source: string }
+
 export default function OutreachPage() {
-  const [view, setView] = useState<"list" | "create" | "detail">("list")
+  const candidate = useLocation().state?.brief as AccountBrief | undefined
+  const [brief,setBrief] = useState(() => candidate?.workspace === getActiveWorkspace() && typeof candidate?.draft === "string" && typeof candidate.name === "string" ? candidate : undefined)
+  const [view, setView] = useState<"list" | "create" | "detail">(brief ? "create" : "list")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const draftId = searchParams.get("draft")
@@ -93,11 +98,6 @@ export default function OutreachPage() {
     <div className="flex flex-col">
       <PageHeader
         title="Outreach"
-        description={
-          draftId
-            ? "Inspect the saved message and evidence behind each personalized claim."
-            : "Grounded drafts, email sequences, and delivery tracking."
-        }
         actions={
           <>
           {!draftId && smtpStatus && (
@@ -120,7 +120,7 @@ export default function OutreachPage() {
             <Gate need="admin">
               <Button
                 variant="outline"
-                onClick={() => setView("create")}
+                onClick={() => { setBrief(undefined); setView("create") }}
               >
                 <Plus /> New Sequence
               </Button>
@@ -177,6 +177,7 @@ export default function OutreachPage() {
 
       {!draftId && view === "create" && (
         <SequenceCreator
+          brief={brief}
           onCreated={(id) => openDetail(id)}
           onCancel={() => setView("list")}
         />
@@ -404,7 +405,6 @@ function SequenceList({
       <Empty
         icon={Mail}
         title="No sequences yet"
-        description="Create your first email sequence to start automated outreach to your leads."
         action={
           <Gate need="admin">
             <Button size="sm" onClick={onCreate} className="gap-1">
@@ -492,20 +492,21 @@ function SequenceList({
 // ── Creator ───────────────────────────────────────────────────────────────
 
 function SequenceCreator({
-  onCreated, onCancel,
+  onCreated, onCancel, brief,
 }: {
+  brief?: AccountBrief
   onCreated: (id: string) => void
   onCancel: () => void
 }) {
-  const [name, setName] = useState("")
-  const [description, setDescription] = useState("")
-  const [consentBasis, setConsentBasis] = useState("existing_customer")
-  const [dailyLimit, setDailyLimit] = useState("50")
+  const [name, setName] = useState(brief ? brief.name + " introduction" : "")
+  const [description, setDescription] = useState(brief?.source || "")
+  const [consentBasis, setConsentBasis] = useState(brief ? "opt_in" : "existing_customer")
+  const [dailyLimit, setDailyLimit] = useState(brief ? "5" : "50")
   const [windowStart, setWindowStart] = useState("9")
   const [windowEnd, setWindowEnd] = useState("17")
   const [tz, setTz] = useState("UTC")
   const [steps, setSteps] = useState<SeqStep[]>([
-    { step_number: 0, subject: "", body_html: "", delay_hours: 0 },
+    { step_number: 0, subject: brief ? "Account research at " + brief.name : "", body_html: brief ? "<p>" + brief.draft.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") + "</p>" : "", delay_hours: 0 },
   ])
 
   const create = useCreateSequence({
@@ -1009,7 +1010,7 @@ function SmtpStartHint({ force }: { force?: boolean }) {
 
 function StepsView({ steps }: { steps: SeqStep[] }) {
   if (steps.length === 0) {
-    return <Empty icon={Clock} title="No steps" description="This sequence has no steps." />
+    return <Empty icon={Clock} title="No steps" />
   }
   return (
     <div className="space-y-2">
@@ -1051,7 +1052,7 @@ function SendsLog({ id }: { id: string }) {
 
   const all = sends.data?.sends ?? []
   if (all.length === 0) {
-    return <Empty icon={Send} title="No sends yet" description="Sends appear here once the sequence runs." />
+    return <Empty icon={Send} title="No sends yet" />
   }
 
   const pages = Math.ceil(all.length / PAGE_SIZE)

@@ -82,7 +82,7 @@ function ResearchPlaybooksPanel() {
   const audiences = useAudiences()
   const create = useCreateResearchPlaybook()
   const patchPlaybook = usePatchResearchPlaybook()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [audienceId, setAudienceId] = useState("")
   const [name, setName] = useState("")
@@ -159,7 +159,7 @@ function ResearchPlaybooksPanel() {
     }
 
   return <div className="border-b bg-muted/10">
-    <button className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpen(!open)}><BookOpen className="size-4 text-primary" /><span className="text-sm font-semibold">Audience research playbooks</span><Badge variant="secondary" className="text-xs">{playbooks.data?.length ?? 0}</Badge><ChevronDown className={cn("ml-auto size-4 transition-transform", open && "rotate-180")} /></button>
+    <button className="flex w-full items-center gap-2 px-3 py-2 text-left" aria-expanded={open} onClick={() => setOpen(!open)}><BookOpen className="size-4 text-primary" /><span className="text-sm font-semibold">Audience research playbooks</span><Badge variant="secondary" className="text-xs">{playbooks.data?.length ?? 0}</Badge><ChevronDown className={cn("ml-auto size-4 transition-transform", open && "rotate-180")} /></button>
     {open && <div className="grid gap-3 px-3 pb-4 xl:grid-cols-[1fr_1fr]">
       {!!capabilities.length && <div className="flex flex-wrap gap-2 xl:col-span-2">{capabilities.map(capability => <Badge key={capability.id} variant={capability.maturity === "supported" ? "default" : "secondary"} title={capability.features.join(", ")}>{capability.id.replaceAll("_", " ")} · {capability.maturity}</Badge>)}</div>}
       <Card><CardContent className="space-y-3 p-3">

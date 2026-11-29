@@ -1,0 +1,8 @@
+node_modules/
+release/
+web/
+engine/dist/
+!build/
+!build/icon.png
+
+!package-lock.json

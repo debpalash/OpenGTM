@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
-import { ArrowRight, Check, Circle, Loader2, X } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, Circle, Loader2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { StatusBadge } from "@/design-system/patterns/workbench"
 import { useAuth } from "@/lib/auth-context"
 import { fetchOnboarding, loadSampleWorkbook, type OnboardingState } from "./onboarding-client"
 import {
@@ -45,6 +44,7 @@ export function GetStartedCard() {
   })
   const [announcement, setAnnouncement] = useState("")
   const [sampleError, setSampleError] = useState("")
+  const [expanded, setExpanded] = useState(false)
   const previous = useRef<OnboardingState | undefined>(undefined)
 
   useEffect(() => {
@@ -83,7 +83,9 @@ export function GetStartedCard() {
   const visible = showChecklist(state, dismissed)
   const steps = state ? buildSteps(state) : []
   // One filled button per view: only the first unfinished step gets it.
-  const nextId = steps.find((step) => !step.done)?.id
+  const remaining = steps.filter((step) => !step.done)
+  const nextId = remaining[0]?.id
+  const visibleSteps = expanded ? steps : remaining.slice(0, 1)
   return (
     <>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -92,41 +94,32 @@ export function GetStartedCard() {
       {visible && state && (
         <section className="workbench-panel getstarted" aria-labelledby="getstarted-title">
           <div className="getstarted-head">
-            <div>
-              <h2 id="getstarted-title">Get started</h2>
-              <p>Four steps to your first enriched list. Each one links to the place to do it.</p>
-            </div>
+            <h2 id="getstarted-title">Get started</h2>
             <div className="getstarted-head-side">
-              <p className="getstarted-progress">{progressLabel(state)}</p>
-              <Button variant="ghost" onClick={dismiss}>
+              <Button variant="ghost" size="sm" className="getstarted-progress"
+                onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+                aria-controls="getstarted-steps"
+                aria-label={`${expanded ? "Show next setup step" : "Show all setup steps"}, ${progressLabel(state)}`}>
+                {progressLabel(state)}
+                <ChevronDown aria-hidden="true" className={expanded ? "rotate-180" : undefined} />
+              </Button>
+              <Button variant="ghost" size="icon-sm" onClick={dismiss} aria-label="Dismiss setup guide" title="Dismiss setup guide">
                 <X aria-hidden="true" />
-                Dismiss
               </Button>
             </div>
           </div>
           <div className="getstarted-bar" aria-hidden="true">
             <span style={{ width: `${state.total ? (state.done_count / state.total) * 100 : 0}%` }} />
           </div>
-          <ol className="getstarted-steps">
-            {steps.map((step, index) => (
+          <ol id="getstarted-steps" className="getstarted-steps">
+            {visibleSteps.map((step) => (
               <li key={step.id} className="getstarted-step" data-done={step.done || undefined}>
-                <span className="getstarted-mark" aria-hidden="true">
+                {expanded && <span className="getstarted-mark" aria-hidden="true">
                   {step.done ? <Check /> : <Circle />}
-                </span>
+                </span>}
                 <div className="getstarted-body">
-                  <div className="getstarted-title">
-                    <strong>
-                      <span aria-hidden="true">{index + 1}. </span>
-                      {step.title}
-                    </strong>
-                    <StatusBadge tone={step.done ? "positive" : "neutral"}>{step.done ? "Done" : "To do"}</StatusBadge>
-                  </div>
-                  <p>{step.why}</p>
-                  {step.id === "data" && sampleError && (
-                    <p className="getstarted-error" role="alert">
-                      {sampleError}
-                    </p>
-                  )}
+                  <strong>{step.title}</strong>
+                  <span className="sr-only">{step.done ? " — Done" : " — To do"}</span>
                 </div>
                 {step.actions.length > 0 && (
                   <div className="getstarted-actions">
@@ -154,6 +147,7 @@ export function GetStartedCard() {
               </li>
             ))}
           </ol>
+          {sampleError && <p className="getstarted-error" role="alert">{sampleError}</p>}
         </section>
       )}
     </>
