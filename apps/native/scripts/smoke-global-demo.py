@@ -83,6 +83,17 @@ def exercise():
     assert all(row["fields"]["domain_check"]["dns"]["ns_records"] for row in records["records"])
     amazon = next(r for r in records["records"] if r["fields"]["rank"] == 1)
     assert amazon["fields"]["name"] == "Amazon"
+    grant = request("/api/mcp/tokens", "POST", {"name": "Demo research QA", "capabilities": ["records:read"]})
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "get_company", "arguments": {"company_id": amazon["id"]}}}
+    reply = subprocess.run(["/opt/opengtm/engine.py", "mcp"], text=True,
+                           input=grant["token"] + "\n" + json.dumps(call) + "\n",
+                           capture_output=True, timeout=30, check=True)
+    agent_record = json.loads(json.loads(reply.stdout)["result"]["content"][0]["text"])
+    assert agent_record["id"] == amazon["id"] and agent_record["version"] == amazon["version"]
+    for field in ("name", "domain", "research_source_url", "outreach_draft"):
+        assert agent_record["fields"][field] == amazon["fields"][field]
+    request("/api/mcp/tokens/" + grant["id"], "DELETE")
     walmart = next(r for r in records["records"] if r["fields"]["rank"] == 2)
     assert walmart["fields"]["domain"] == "walmart.com" and walmart["fields"]["website_host"] == "corporate.walmart.com"
     assert sum(bool(r["fields"].get("outreach_draft")) for r in records["records"]) == 5
@@ -154,7 +165,7 @@ def exercise():
     assert demo not in {w["id"] for w in api("/api/workspaces", headers=auth)["workspaces"]}
     assert api("/api/records/company",headers=dict(auth, **{"X-Workspace-Id":main}))["total"] == 0
     assert install() != demo
-    print("PASS: concurrent installation, 100 sourced records, enrollment, authenticated TLS SMTP delivery, "
+    print("PASS: concurrent installation, 100 sourced records, scoped MCP company research, enrollment, authenticated TLS SMTP delivery, "
           "personalization, sent receipt, unsubscribe, suppressed 72-hour follow-up, removal, workspace isolation and reinstall.")
 
 
@@ -173,8 +184,8 @@ if __name__ == "__main__":
         threading.Thread(target=smtp.serve_forever,daemon=True).start()
         test_config = {"APP_ENV":"test","SSL_CERT_FILE":str(cert),"OUTREACH_PUBLIC_BASE_URL":origin,"EGRESS_ALLOW_HOSTS":"localhost:465",
                        "AUTOMATIONS_ENABLED":"true"}
-        entry = "import sys;sys.path.insert(0,'/opt/opengtm');import engine;base=engine.environment;engine.environment=lambda k:dict(base(k),**"+repr(test_config)+");sys.argv=['engine.py','serve'];engine.main()"
-        child = subprocess.Popen([sys.executable,"-c",entry], stdout=subprocess.DEVNULL)
+        entry = "import sys;sys.path.insert(0,'/opt/opengtm');import engine;base=engine.environment;engine.environment=lambda k:dict(base(k),**"+repr(test_config)+");sys.argv=sys.argv[1:];engine.main()"
+        child = subprocess.Popen([sys.executable,"-c",entry,engine.__file__,"serve"], stdout=subprocess.DEVNULL)
         try:
             for _ in range(300):
                 if (engine.ROOT/"ready").exists(): break

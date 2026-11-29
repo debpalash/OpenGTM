@@ -29,9 +29,8 @@ async function run() {
       'opengtm-desktop-runtime:local', '-c', entry, '/opt/opengtm/engine.py', 'serve')
     const origin = 'http://' + docker('port', container, '43123/tcp')
     const deadline = Date.now() + 90000
-    while (true) {
-      try { if ((await fetch(origin + '/healthz')).ok) break } catch { /* booting */ }
-      if (Date.now() > deadline) throw new Error('Disposable API did not start.')
+    while (docker('exec', container, '/opt/opengtm/engine.py', 'status') !== 'ready') {
+      if (Date.now() > deadline) throw new Error('Disposable engine did not become ready.')
       await delay(400)
     }
     const token = docker('exec', container, '/opt/opengtm/engine.py', 'setup-token')
@@ -91,6 +90,18 @@ async function run() {
     await page.getByRole('button', { name: 'Create read credential' }).click()
     await page.getByRole('button', { name: 'Copy credential' }).waitFor()
     await page.getByText('Company reader QA', { exact: true }).waitFor()
+    await page.getByText('Connect a client', { exact: true }).click()
+    assert.equal(await page.getByLabel('MCP endpoint').inputValue(), origin + '/mcp')
+    const snippet = page.getByLabel('Client setup', { exact: true })
+    const claude = JSON.parse(await snippet.textContent()).mcpServers.opengtm
+    const bundledCli = await page.evaluate(() => window.openGTMDesktop.agentCliPath)
+    assert.equal(claude.command, bundledCli || 'opengtm')
+    assert.deepEqual(claude.args, ['--endpoint', origin + '/mcp', 'mcp'])
+    assert.equal(claude.env.OPENGTM_MCP_TOKEN, '${OPENGTM_MCP_TOKEN}')
+    await page.getByLabel('Client', { exact: true }).selectOption('codex')
+    assert.ok((await snippet.textContent()).includes('env_vars = ["OPENGTM_MCP_TOKEN"]'))
+    await page.getByLabel('MCP endpoint').fill('https://example.invalid/mcp?token=test')
+    assert.equal(await page.getByRole('button', { name: 'Copy configuration' }).count(), 0)
     await page.getByRole('button', { name: 'Revoke', exact: true }).click()
     const confirmation = page.getByRole('button', { name: 'Revoke', exact: true }).last()
     await confirmation.click()

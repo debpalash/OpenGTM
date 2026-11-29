@@ -30,14 +30,14 @@
   /* Scale: body 14px, secondary 13px, nothing under 12px. Controls 32px
      (28px small), table rows 36px, targets never under 24px. */
   --gtm-toolbar-height: 44px;
-  --gtm-content-inset: 16px;
+  --gtm-content-inset: clamp(1rem, 1.8vw, 2rem);
   --gtm-target-min: 24px;
   --gtm-sidebar-row: 32px;
   --gtm-page-header-height: 52px;
-  --gtm-page-title-size: 1.25rem;
+  --gtm-page-title-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.625rem);
   --gtm-sidebar-width: 15rem;
   --gtm-sidebar-width-icon: 3.5rem;
-  --gtm-inspector-width: 400px;
+  --gtm-inspector-width: clamp(26rem, 36vw, 35rem);
   --gtm-row-height: 36px;
   --gtm-control-sm: 28px;
   --gtm-control-md: 32px;
@@ -70,9 +70,9 @@
    and status; the primary action is high-contrast neutral. */
 :root,
 .light {
-  --gtm-canvas: #f3f3f4;
+  --gtm-canvas: #f4f5f8;
   --gtm-surface: #ffffff;
-  --gtm-well: #ebebed;
+  --gtm-well: #edeef3;
   --gtm-raised: #ffffff;
   --gtm-text-primary: #17171a;
   --gtm-text-secondary: #5c5c66;
@@ -108,10 +108,10 @@
 }
 
 .dark {
-  --gtm-canvas: #0c0c0e;
-  --gtm-surface: #151518;
-  --gtm-well: #1c1c21;
-  --gtm-raised: #232329;
+  --gtm-canvas: #101115;
+  --gtm-surface: #191a20;
+  --gtm-well: #22242c;
+  --gtm-raised: #2b2d36;
   --gtm-text-primary: #ededf0;
   --gtm-text-secondary: #a1a1ab;
   --gtm-border-subtle: transparent;

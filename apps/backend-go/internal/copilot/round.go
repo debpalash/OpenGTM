@@ -51,6 +51,7 @@ func (t *Turn) round(ctx context.Context, w *ssestream.Writer, rq RoundRequest) 
 		return roundResult{}, t.streamErr(ctx, err)
 	}
 	defer st.Close()
+	attributeCompanyBrief := t.CompanyResearch
 	for {
 		f, err := st.Next()
 		if err != nil {
@@ -61,6 +62,13 @@ func (t *Turn) round(ctx context.Context, w *ssestream.Writer, rq RoundRequest) 
 			d := []byte(f.D)
 			if len(d) == 0 {
 				d = []byte("null")
+			}
+			if f.T == "content" && attributeCompanyBrief {
+				var content string
+				if json.Unmarshal(d, &content) == nil && content != "" {
+					d = []byte(jstr("Based on the company brief you shared:\n\n" + content))
+					attributeCompanyBrief = false
+				}
 			}
 			if err := t.emitKey(w, f.T, d); err != nil {
 				return roundResult{}, t.relayErr(ctx, err)

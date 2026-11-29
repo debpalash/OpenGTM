@@ -1,14 +1,18 @@
 import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
+import { copyText } from "@/lib/insecure-context"
+import { toast } from "@/lib/notify"
+import { companyResearchDraft } from "@/features/records/company-research-draft"
+import { OPEN_QUICK_CHAT, type QuickChatRequest } from "@/components/quick-chat/events"
 import { useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import {
   Building2,
+  Copy,
   Users,
   Pencil,
   Check,
   ArrowUpRight,
-  Link2,
   ShieldCheck,
   RefreshCw
 } from "lucide-react"
@@ -130,13 +134,14 @@ export function RecordEditor({
 }: {
   kind: RecordKind
   record?: SharedRecord
-  onClose: () => void
+  onClose: (afterClose?: () => void) => void
   onSaved: () => void
   readOnly?: boolean
   refreshing?: boolean
   refreshError?: Error
   onRetry?: () => void
 }) {
+  const handingOffFocus = useRef(false)
   const [baseline, setBaseline] = useState(record)
   const [draft, setDraft] = useState(() => createRecordDraft(kind, record))
   const [tab, setTab] = useState("overview")
@@ -354,7 +359,7 @@ export function RecordEditor({
           if (!open) requestClose()
         }}
       >
-        <SheetContent className="record-inspector">
+        <SheetContent className="record-inspector" finalFocus={() => !handingOffFocus.current}>
           {enrolling && record && <EnrollPeopleDialog ids={[record.id]} onClose={() => setEnrolling(false)} onEnrolled={onSaved} />}
           <SheetHeader className="record-inspector-header">
             <div className="record-inspector-kind">
@@ -379,16 +384,31 @@ export function RecordEditor({
             )}
             {record && (
               <div className="record-inspector-meta">
+                {kind === "company" && !editing && (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    const detail: QuickChatRequest = {
+                      draft: companyResearchDraft(record.fields),
+                      record: workspace ? { kind: "company", recordId: record.id, workspaceId: workspace, name: name.slice(0, 100) } : undefined,
+                    }
+                    handingOffFocus.current = true
+                    onClose(() => window.dispatchEvent(new CustomEvent(OPEN_QUICK_CHAT, { detail })))
+                  }}>Ask Assistant</Button>
+                )}
                 {kind === "person" && !editing && !readOnly && !!factText(record.fields.email) && <Button size="sm" variant="outline" disabled={verifying} onClick={() => void verifyContact()}>{verifying ? "Verifying…" : "Verify email"}</Button>}
                 {verifyStatus && <span role="status">{verifyStatus}</span>}
                 {kind === "person" && !editing && !readOnly && <Button size="sm" variant="outline" onClick={() => setEnrolling(true)}>Review enrollment</Button>}
-                <StatusBadge tone="positive">
-                  <ShieldCheck aria-hidden="true" className="size-3" />
-                  Shared record
-                </StatusBadge>
                 <span>
                   {editing ? "Editing version" : "Version"} {shown?.version}
                 </span>
+                {kind === "company" && (
+                  <IconButton label="Copy company ID" title="Copy company ID" size="icon-sm" variant="ghost"
+                    onClick={async () => {
+                      if (await copyText(record.id)) toast.success("Company ID copied")
+                      else toast.error("Could not copy company ID")
+                    }}>
+                    <Copy aria-hidden="true" className="size-3.5" />
+                  </IconButton>
+                )}
                 {onRetry && (
                   <IconButton
                     className="record-refresh"
@@ -534,13 +554,6 @@ export function RecordEditor({
                         )}
                       </div>
                     )}
-                    <div className="record-shared-explainer">
-                      <Link2 aria-hidden="true" />
-                      <p>
-                        Accepted changes appear in every linked workbook and
-                        audience. Source observations remain in your history.
-                      </p>
-                    </div>
                   </>
                 ) : (
                   <form
@@ -930,12 +943,9 @@ export function RecordEditor({
                 </div>
               </>
             ) : (
-              <>
-                <span>One record. Every workbook.</span>
-                <Button variant="outline" onClick={onClose}>
-                  Close record
-                </Button>
-              </>
+              <Button className="ml-auto" variant="outline" onClick={() => onClose()}>
+                Close record
+              </Button>
             )}
           </div>
         </SheetContent>

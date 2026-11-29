@@ -18,6 +18,7 @@ const SEQUENCE_MS = 1200
 export const SHORTCUT_GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = [
   { title: "General", items: [
     { keys: ["⌘", "K"], label: "Command palette" },
+    { keys: ["Ctrl / ⌘", "Shift", "Space"], label: "Open quick chat" },
     { keys: ["?"], label: "Keyboard shortcuts" },
     { keys: ["/"], label: "Search this page" },
     { keys: ["["], label: "Toggle sidebar" },
@@ -161,14 +162,14 @@ export function KeyboardLayer() {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Shortcuts are paused while you type in a field.</DialogDescription>
+          <DialogDescription>Single-key shortcuts pause while you type.</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[65vh] gap-x-8 gap-y-5 overflow-y-auto sm:grid-cols-2">
           {SHORTCUT_GROUPS.map(group => (
             <section key={group.title} aria-labelledby={`shortcuts-${group.title}`}>
               <h3 id={`shortcuts-${group.title}`} className="mb-1.5 text-xs font-semibold text-muted-foreground">{group.title}</h3>
               <dl className="grid gap-1">
-                {group.items.map(item => (
+                {group.items.filter(item => item.label !== "Open quick chat" || !window.openGTMDesktop).map(item => (
                   <div key={item.label} className="flex items-center justify-between gap-3 text-sm">
                     <dt>{item.label}</dt>
                     <dd className="flex shrink-0 items-center gap-1">

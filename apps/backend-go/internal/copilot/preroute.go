@@ -24,7 +24,7 @@ func (t *Turn) PreRoute(ctx context.Context, w *ssestream.Writer, lastUserMsg st
 	if _, err := t.Auth.ToolUserID(); err != nil { // approvals are created in this (workspace, user); fail closed like tools
 		return true, t.preFail(w, &turnErr{errTextTools, err})
 	}
-	if t.Engine == nil {
+	if t.Engine == nil || t.CompanyResearch {
 		return false, nil
 	}
 	handled, delegate, err := t.nativePreRoute(ctx, w, lastUserMsg, hasApproved)

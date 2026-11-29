@@ -32,18 +32,19 @@ const COPY: Record<AuthMode, { icon: typeof LogIn; title: string; subtitle?: str
   },
 }
 
-/** Inset field with a leading icon; the label stays available to assistive tech. */
 function Field({ id, label, icon, children, trailing }: {
   id: string; label: string; icon: ReactNode; children: ReactNode; trailing?: ReactNode
 }) {
   return (
-    <div className="relative">
-      <label htmlFor={id} className="sr-only">{label}</label>
-      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">
-        {icon}
-      </span>
-      {children}
-      {trailing && <span className="absolute top-1/2 right-2 -translate-y-1/2">{trailing}</span>}
+    <div className="grid min-w-0 gap-1">
+      <label htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
+      <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">
+          {icon}
+        </span>
+        {children}
+        {trailing && <span className="absolute top-1/2 right-0 -translate-y-1/2">{trailing}</span>}
+      </div>
     </div>
   )
 }
@@ -60,7 +61,7 @@ function XMark({ className }: { className?: string }) {
   )
 }
 
-const fieldClass = "gtm-login-field h-11 w-full rounded-xl border pr-3 pl-10 text-[15px]"
+const fieldClass = "gtm-login-field h-11 w-full rounded-xl border pr-3 pl-10 text-base"
 
 /** `setup` renders the first-run admin form (the /setup route); otherwise the sign-in page. */
 export default function LoginPage({ setup = false }: { setup?: boolean }) {
@@ -136,7 +137,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
   const passwordToggle = (
     <button type="button" onClick={() => setShowPassword(value => !value)}
       aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}
-      className="flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-black/5 hover:text-foreground focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)] [&_svg]:size-4">
+      className="flex size-11 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-black/5 hover:text-foreground focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)] [&_svg]:size-4">
       {showPassword ? <EyeOff /> : <Eye />}
     </button>
   )
@@ -166,12 +167,15 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                 <ModeIcon className="size-5" aria-hidden="true" />
               </div>
               <h1 className="text-center text-[22px] font-semibold tracking-[-0.02em] text-foreground">{copy.title}</h1>
+              {connection && <p className="mt-2 text-center text-sm text-muted-foreground">
+                {managedLocal ? "This computer" : <>Server <bdi className="wrap-anywhere font-medium text-foreground">{connection}</bdi></>}
+              </p>}
               {copy.subtitle && <p className="mx-auto mt-2 max-w-[20rem] text-center text-sm leading-5 text-muted-foreground">{copy.subtitle}</p>}
 
               <form onSubmit={handleSubmit} className="mt-6 grid gap-3">
                 <Field id="username" label="Username" icon={<User />}>
                   <input id="username" autoFocus autoComplete="username" required value={username}
-                    onChange={event => setUsername(event.target.value)} placeholder="Username" className={fieldClass} />
+                    onChange={event => setUsername(event.target.value)} autoCapitalize="none" spellCheck={false} className={fieldClass} />
                 </Field>
 
                 {mode !== "reset" && (
@@ -179,7 +183,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                     <input id="password" type={showPassword ? "text" : "password"} required
                       autoComplete={mode === "login" ? "current-password" : "new-password"}
                       minLength={mode === "setup" ? 12 : undefined} maxLength={mode === "setup" ? 72 : undefined} value={password}
-                      onChange={event => setPassword(event.target.value)} placeholder={mode === "setup" ? "Password (12+ characters)" : "Password"}
+                      onChange={event => setPassword(event.target.value)} placeholder={mode === "setup" ? "At least 12 characters" : undefined}
                       className={cn(fieldClass, "pr-11")} />
                   </Field>
                 )}
@@ -189,12 +193,12 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                     <Field id="confirm-password" label="Confirm password" icon={<LockKeyhole />}>
                       <input id="confirm-password" type={showPassword ? "text" : "password"} required minLength={12} maxLength={72}
                         autoComplete="new-password" value={confirmPassword}
-                        onChange={event => setConfirmPassword(event.target.value)} placeholder="Confirm password (12+ characters)"
+                        onChange={event => setConfirmPassword(event.target.value)}
                         className={fieldClass} />
                     </Field>
                     <Field id="workspace-name" label="Workspace name (optional)" icon={<Building2 />}>
                       <input id="workspace-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)}
-                        placeholder="Workspace name (optional)" autoComplete="organization" className={fieldClass} />
+                        autoComplete="organization" className={fieldClass} />
                     </Field>
                     {setupTokenRequired && !managedLocal && (
                       <Field id="setup-token" label="Setup token" icon={<KeyRound />}>

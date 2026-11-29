@@ -179,7 +179,7 @@ export function AppSidebar() {
           iconOnly={iconOnly} disclosure={disclosure} activeTasks={activeJobs} onNavigate={() => { setNewChatOpen(false); closeMobile() }} />
       </nav>
 
-      <SidebarGroup role="region" aria-label="Recent chats navigation" className="group-data-[collapsible=icon]:hidden">
+      {!!conversations?.length && <SidebarGroup role="region" aria-label="Recent chats navigation" className="group-data-[collapsible=icon]:hidden">
         <SidebarGroupLabel render={<button type="button" aria-expanded={historyOpen} aria-controls="recent-chat-list" onClick={() => setHistoryOpen(!historyOpen)} />}
           className="cursor-pointer hover:text-sidebar-foreground">
           Recent chats
@@ -207,9 +207,9 @@ export function AppSidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>)}</SidebarMenu>
-          {!recent.length && <p className="px-2 py-2 text-xs text-muted-foreground">{chatSearch ? "No matching chats" : "No recent chats"}</p>}
+          {!recent.length && <p className="px-2 py-2 text-xs text-muted-foreground">No matching chats</p>}
         </SidebarGroupContent>}
-      </SidebarGroup>
+      </SidebarGroup>}
     </SidebarContent>
 
     {/* Account menu (shadcn "nav user") */}

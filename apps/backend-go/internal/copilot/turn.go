@@ -74,9 +74,11 @@ type Deps struct {
 // Turn is one chat turn (_stream_chat). It is not safe for concurrent use.
 type Turn struct {
 	Deps
-	WS, Slug string
-	UID      *int32
-	ConvID   string
+	// CompanyResearch is an explicitly read-only turn grounded in the current record draft.
+	CompanyResearch bool
+	WS, Slug        string
+	UID             *int32
+	ConvID          string
 	// Auth is the resolved tenant; its ToolUserID owns the turn's approvals and a Resolved that
 	// cannot name a tool user fails the turn closed.
 	Auth copilotauth.Resolved
@@ -203,7 +205,7 @@ func (t *Turn) Run(ctx context.Context, w *ssestream.Writer, messages []map[stri
 
 func (t *Turn) loop(ctx context.Context, w *ssestream.Writer, msgs []map[string]any) error {
 	maxRounds := t.maxRounds(ctx)
-	req := RoundRequest{Messages: msgs, ToolsEnabled: true}
+	req := RoundRequest{Messages: msgs, ToolsEnabled: !t.CompanyResearch}
 	for roundIdx := 0; ; {
 		res, err := t.round(ctx, w, req)
 		if err != nil {
@@ -211,6 +213,9 @@ func (t *Turn) loop(ctx context.Context, w *ssestream.Writer, msgs []map[string]
 		}
 		if !res.hasCalls {
 			return nil
+		}
+		if t.CompanyResearch {
+			return &turnErr{errTextInterrupted, errors.New("provider emitted a tool call during company research")}
 		}
 		req.Cursor = res.cursor
 		calls, err := parseToolCalls(res.calls)

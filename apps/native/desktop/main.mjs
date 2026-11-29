@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, session, shell, Tray } from 'electron'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -15,12 +15,15 @@ let tray
 let keepInTray = false
 let quitting = false
 let lastWindow
+const quickChatShortcut = 'CommandOrControl+Shift+Space'
+const quickChatKeys = process.platform === 'darwin' ? '⌘⇧Space' : 'Ctrl+Shift+Space'
 const resources = app.isPackaged ? join(process.resourcesPath, 'engine') : resolve(here, '../engine/dist')
 protocol.registerSchemesAsPrivileged([{ scheme: 'opengtm-app', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true
 } }])
 
 function windowForConnection(resume = false) {
+  const agentCli = join(resources, 'opengtm.exe')
   const win = new BrowserWindow({ width: 1320, height: 880, minWidth: 480, title: 'OpenGTM',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     ...(process.platform === 'darwin' ? {} : {
@@ -28,6 +31,7 @@ function windowForConnection(resume = false) {
     }),
     autoHideMenuBar: true,
     backgroundColor: '#fafafa', webPreferences: { preload: join(here, 'preload.cjs'),
+      additionalArguments: process.platform === 'win32' && existsSync(agentCli) ? ['--opengtm-agent-cli=' + agentCli] : [],
       sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false }
   })
   if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
@@ -53,12 +57,53 @@ function windowForConnection(resume = false) {
   void win.loadURL(origin + (resume === true ? '/connections?resume=1' : '/connections'))
 }
 
-function showWorkspace() {
+function focusWorkspaceWindow() {
   const win = lastWindow && !lastWindow.isDestroyed() ? lastWindow : BrowserWindow.getAllWindows()[0]
-  if (!win) return windowForConnection(true)
+  if (!win) return
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+  return win
+}
+
+function showWorkspace() {
+  if (!focusWorkspaceWindow()) windowForConnection(true)
+}
+
+function openQuickChat() {
+  const win = focusWorkspaceWindow()
+  if (!win) return windowForConnection()
+  if (win.webContents.getURL().startsWith(origin + '/')) win.webContents.send('opengtm:quick-chat')
+}
+
+function enableQuickChatShortcut() {
+  try { return globalShortcut.register(quickChatShortcut, openQuickChat) }
+  catch { return false }
+}
+
+function shortcutSetting() {
+  const file = join(app.getPath('userData'), 'quick-chat-shortcut')
+  const enabled = existsSync(file)
+  const unavailable = enabled && !globalShortcut.isRegistered(quickChatShortcut)
+  return {
+    label: 'Global quick chat shortcut (' + quickChatKeys + ')' + (unavailable ? ' — unavailable' : ''),
+    type: 'checkbox', checked: enabled,
+    click: item => {
+      try {
+        if (item.checked) {
+          if (!enableQuickChatShortcut()) throw Error('This shortcut is unavailable. You can still open quick chat from the Workspace or tray menu.')
+          try { writeFileSync(file, '') }
+          catch (error) { globalShortcut.unregister(quickChatShortcut); throw error }
+        } else {
+          rmSync(file, { force: true })
+          globalShortcut.unregister(quickChatShortcut)
+        }
+      } catch (error) {
+        dialog.showErrorBox('Global quick chat shortcut', error.message)
+      }
+      installMenu()
+    }
+  }
 }
 
 function traySetting() {
@@ -83,6 +128,7 @@ function installMenu() {
   const menus = [
     { label: 'Workspace', submenu: [
       { label: 'New connection window', accelerator: 'CmdOrCtrl+N', click: windowForConnection },
+      { label: 'Quick chat', click: openQuickChat }, shortcutSetting(),
       ...(process.platform === 'win32' ? [
         traySetting(),
         { label: 'Copy local setup token', click: async () => {
@@ -103,15 +149,19 @@ function installMenu() {
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(menus))
   tray?.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Quick chat', click: openQuickChat },
     { label: 'Show workspace', click: showWorkspace },
     { label: 'New connection window', click: windowForConnection },
-    { type: 'separator' }, traySetting(), { role: 'quit' }
+    { type: 'separator' }, shortcutSetting(), traySetting(), { role: 'quit' }
   ]))
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('before-quit', () => { quitting = true })
+  app.on('will-quit', () => {
+    if (globalShortcut.isRegistered(quickChatShortcut)) globalShortcut.unregister(quickChatShortcut)
+  })
   app.on('second-instance', () => {
     if (!app.isReady()) return
     if (keepInTray && !BrowserWindow.getAllWindows().some(win => win.isVisible())) showWorkspace()
@@ -225,12 +275,11 @@ else {
       }
       return setupLocalAdmin(account)
     })
-    if (process.platform === 'win32') {
-      tray = new Tray(join(here, 'tray.png'))
-      tray.setToolTip('OpenGTM')
-      tray.on('click', showWorkspace)
-      keepInTray = existsSync(join(app.getPath('userData'), 'keep-in-tray'))
-    }
+    tray = new Tray(join(here, 'tray.png'))
+    tray.setToolTip('OpenGTM')
+    if (process.platform === 'win32') tray.on('click', showWorkspace)
+    keepInTray = existsSync(join(app.getPath('userData'), 'keep-in-tray'))
+    if (existsSync(join(app.getPath('userData'), 'quick-chat-shortcut'))) enableQuickChatShortcut()
     installMenu()
     windowForConnection(true)
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) windowForConnection(true) })

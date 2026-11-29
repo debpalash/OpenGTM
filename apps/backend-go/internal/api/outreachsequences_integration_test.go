@@ -17,15 +17,15 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/testpg"
 )
 
-// oseqOrder is the recorded order of the sequence CRUD fixtures (contract_cases/outreach.yaml). State mutates
-// top to bottom, so every replay runs the whole sequence.
+// oseqOrder replays the legacy CRUD recording first, then the Go draft editor
+// against the untouched, seeded draft. State mutates top to bottom.
 var oseqOrder = strings.Fields(`seq_list seq_list_beta_bob seq_list_viewer_bob_alpha seq_list_no_auth seq_get_a01_stats
 seq_get_a02 seq_get_beta_own seq_get_foreign_404 seq_get_unknown_404 seq_create_defaults seq_create_with_steps
 seq_create_missing_name_422 seq_create_bad_step_422 seq_create_bad_limit_422 seq_create_as_editor_403 seq_create_as_viewer_403
 seq_create_no_auth_401 seq_create_beta_bob seq_get_created seq_list_after_create seq_put_steps seq_put_all_fields
 seq_put_status_paused seq_put_status_active seq_put_empty_body seq_put_bad_type_422 seq_get_after_put seq_put_unknown_404
 seq_put_foreign_404 seq_put_as_editor_403 seq_delete_as_editor_403 seq_delete_ok seq_delete_again_404 seq_delete_unknown_404
-seq_delete_foreign_404 seq_get_deleted_404`)
+seq_delete_foreign_404 seq_get_deleted_404 seq_edit_draft seq_edit_draft_stale_409`)
 
 func oseqActor(name string) (who, ws string) {
 	switch name {
@@ -309,6 +309,41 @@ func TestViewerCanList(t *testing.T) {
 		if code, _, raw := e.as(who, ws, "GET", "/api/outreach/sequences/seq-out-a-01", ""); code != 200 || !strings.Contains(raw, `"stats"`) {
 			t.Errorf("%s get: %d %s", who, code, raw)
 		}
+	}
+}
+
+func TestEditSequenceDraftKeepsReviewedVersion(t *testing.T) {
+	e := newOseqEnv(t)
+	_, created, _ := e.as("alice", "", "POST", "/api/outreach/sequences", `{"name":"Research draft"}`)
+	path := "/api/outreach/sequences/" + created["id"].(string)
+	_, original, _ := e.as("alice", "", "GET", path, "")
+	payload := func(updated any) string {
+		body, err := json.Marshal(map[string]any{"updated_at": updated, "steps": []map[string]any{
+			{"step_number": 0, "subject": "Edited introduction", "body_html": "<p>Hi</p>", "delay_hours": 0},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	edit := payload(original["updated_at"])
+	if code, _, _ := e.as("erin", "", "PUT", path+"/draft", edit); code != 403 {
+		t.Fatalf("editor update: %d", code)
+	}
+	if code, _, raw := e.as("alice", "", "PUT", path+"/draft", edit); code != 200 {
+		t.Fatalf("first revision: %d %s", code, raw)
+	}
+	if code, _, _ := e.as("alice", "", "PUT", path+"/draft", edit); code != 409 {
+		t.Fatalf("stale update: %d", code)
+	}
+	_, got, _ := e.as("alice", "", "GET", path, "")
+	if got["status"] != "draft" || got["steps"].([]any)[0].(map[string]any)["subject"] != "Edited introduction" {
+		t.Fatalf("reviewed changes not saved as draft: %v", got)
+	}
+	e.as("alice", "", "PUT", path, `{"status":"paused"}`)
+	_, paused, _ := e.as("alice", "", "GET", path, "")
+	if code, _, _ := e.as("alice", "", "PUT", path+"/draft", payload(paused["updated_at"])); code != 409 {
+		t.Fatalf("non-draft update: %d", code)
 	}
 }
 

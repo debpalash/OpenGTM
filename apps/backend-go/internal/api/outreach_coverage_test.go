@@ -19,8 +19,8 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/identity"
 )
 
-// Plan 09 coverage (Task 26): the 22 /api/outreach routes are ported, POST /api/campaigns/generate (LLM) is
-// retained on Python (D1), every ported route has a recorded fixture, and the deviations are written down.
+// Every registered outreach route has a fixture. Python parity covers the original
+// outreach routes and the campaign generator now registered by the LLM router.
 
 const retainedOutreachFile = "../../testdata/contract/retained_outreach_routes.txt"
 
@@ -89,6 +89,12 @@ func pythonOutreachRoutes(t *testing.T) []string {
 func TestEveryOutreachRouteIsPortedOrRetained(t *testing.T) {
 	routes := pythonOutreachRoutes(t)
 	ported := outreachGoPatterns(t)
+	// The draft-only editor originated in Go. Keep it in fixture and scaffold
+	// coverage while comparing the remaining registrations to the Python source.
+	if !ported[editSequenceDraftPattern] {
+		t.Fatalf("missing Go draft editor: %s", editSequenceDraftPattern)
+	}
+	delete(ported, editSequenceDraftPattern)
 	retained := readRetainedOutreach(t)
 	// POST /api/campaigns/generate moved to llmroutes.go (WP-LLMROUTES, behind GO_LLM_ROUTES_ENABLED).
 	for p := range llmRoutePatterns(t) {

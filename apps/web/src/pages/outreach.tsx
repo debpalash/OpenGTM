@@ -1,3 +1,4 @@
+import "./outreach-composer.css"
 import { copyText } from "@/lib/insecure-context"
 // Sequences (Outreach) — rewired onto the scaffold React Query hooks (spec §1.1).
 //
@@ -14,7 +15,11 @@ import { copyText } from "@/lib/insecure-context"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useState } from "react"
 import { getActiveWorkspace } from "@/lib/auth"
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { fetchSharedRecord } from "@/lib/records"
+import { factText, safeExternalURL } from "@/features/records/collection/facts"
+import { useLeaveConfirmation, useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import { toast } from "@/lib/notify"
 import {
   Send, Plus, Play, Pause, Trash2, MoreHorizontal, Clock,
@@ -53,7 +58,7 @@ import {
 import type {
   DraftEvidenceSource, Sequence, SeqStep, SeqStats, Suppression,
 } from "@/lib/api"
-import { ApiError } from "@/lib/api"
+import { ApiError, saveSequenceDraft } from "@/lib/api"
 
 // Consent options (spec §4): consent_basis on the sequence, consent_source on enroll.
 const CONSENT_BASES = ["existing_customer", "opt_in", "event", "legitimate_interest", "other"]
@@ -65,7 +70,10 @@ function fmtConsent(v: string) {
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
-type AccountBrief = { workspace: string; name: string; draft: string; source: string }
+type AccountBrief = {
+  workspace: string; name: string; draft: string; source: string
+  companyId?: string; savedDraft?: boolean; checkedAt?: string
+}
 
 export default function OutreachPage() {
   const candidate = useLocation().state?.brief as AccountBrief | undefined
@@ -74,10 +82,12 @@ export default function OutreachPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const draftId = searchParams.get("draft")
+  const companyId = searchParams.get("company")
+  const workspace = getActiveWorkspace()
 
   const sequences = useSequences()
   const smtp = useSmtpStatus()
-  const { isOwner } = useRole()
+  const { isOwner, canAdmin: confirmedAdmin, isLoading: roleLoading } = useRole()
   const { allowed: canAdmin } = useCanRole("admin")
 
   const rows = sequences.data?.sequences ?? []
@@ -92,6 +102,23 @@ export default function OutreachPage() {
     setView("list")
     setSelectedId(null)
     setSearchParams({ draft: id })
+  }
+
+  if (companyId && !draftId) {
+    const back = () => setSearchParams({}, { replace: true })
+    const sameWorkspace = !!workspace && workspace === searchParams.get("workspace")
+    return <div className="flex flex-col">
+      <PageHeader title="Draft outreach" />
+      <div className="account-draft-workspace">
+        {sameWorkspace && roleLoading ? <Loading rows={2} />
+          : sameWorkspace && confirmedAdmin ? <CompanySequenceCreator key={workspace + ":" + companyId} workspace={workspace} id={companyId}
+            onCancel={back} onCreated={id => { back(); openDetail(id) }} />
+          : <div className="space-y-2"><p role="alert">{sameWorkspace
+            ? "Creating an outreach sequence requires an administrator in this workspace."
+            : "Open the company in its original workspace to draft outreach."}</p>
+            <Button variant="outline" onClick={back}>Back to outreach</Button></div>}
+      </div>
+    </div>
   }
 
   return (
@@ -169,13 +196,13 @@ export default function OutreachPage() {
               error={sequences.error}
               onRetry={() => sequences.refetch()}
               onOpen={openDetail}
-              onCreate={() => setView("create")}
+              onCreate={() => { setBrief(undefined); setView("create") }}
             />
           </section>
         </div>
       ) : null}
 
-      {!draftId && view === "create" && (
+      {!draftId && view === "create" && confirmedAdmin && (
         <SequenceCreator
           brief={brief}
           onCreated={(id) => openDetail(id)}
@@ -491,31 +518,87 @@ function SequenceList({
 
 // ── Creator ───────────────────────────────────────────────────────────────
 
+function CompanySequenceCreator({ workspace, id, onCancel, onCreated }: {
+  workspace: string; id: string; onCancel: () => void; onCreated: (id: string) => void
+}) {
+  const company = useQuery({
+    queryKey: ["record-inspect", workspace, "company", id],
+    queryFn: ({ signal }) => fetchSharedRecord("company", id, signal),
+    retry: false
+  })
+  if (company.isLoading) return <Loading rows={3} />
+  if (company.isError || !company.data) return <div className="space-y-2">
+    <ErrorState error={company.error} onRetry={() => company.refetch()} />
+    <Button variant="outline" onClick={onCancel}>Back to outreach</Button>
+  </div>
+  const fields = company.data.fields
+  const name = factText(fields.name) || factText(fields.domain)
+  const savedDraft = factText(fields.outreach_draft)
+  const source = safeExternalURL(factText(savedDraft ? fields.research_source_url : fields.source_url)) || ""
+  const brief = { workspace, companyId: id, name: name || "Company", savedDraft: !!savedDraft, source,
+    checkedAt: savedDraft ? factText(fields.research_checked_at) : "",
+    draft: savedDraft || `Hi {{name}},\n\nWho would be the right person${name ? " at " + name : " on your team"} for a short introduction?` }
+  return <SequenceCreator brief={brief} onCreated={onCreated} onCancel={onCancel} />
+}
+
+function plainDraftBody(html: string): string | null {
+  if (!html.includes("<")) return html
+  if (!/^<p>(?:[^<&]|<br>|&(?:lt|gt|amp);)*<\/p>$/.test(html)) return null
+  return html.slice(3, -4).replaceAll("<br>", "\n").replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">").replaceAll("&amp;", "&")
+}
+
+function emailParagraph(text: string) {
+  return "<p>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replace(/\r?\n/g, "<br>") + "</p>"
+}
+
 function SequenceCreator({
-  onCreated, onCancel, brief,
+  onCreated, onCancel: close, brief: initialBrief, existing,
 }: {
   brief?: AccountBrief
+  existing?: Sequence
   onCreated: (id: string) => void
   onCancel: () => void
 }) {
+  // Keep provenance paired with the text the operator started editing.
+  const [brief] = useState(initialBrief)
   const [name, setName] = useState(brief ? brief.name + " introduction" : "")
-  const [description, setDescription] = useState(brief?.source || "")
-  const [consentBasis, setConsentBasis] = useState(brief ? "opt_in" : "existing_customer")
+  const [description, setDescription] = useState(brief?.companyId
+    ? [`Company record: ${brief.name} (${brief.companyId})`, brief.source].filter(Boolean).join(" · ") : brief?.source || "")
+  const [consentBasis, setConsentBasis] = useState(brief ? "" : "existing_customer")
   const [dailyLimit, setDailyLimit] = useState(brief ? "5" : "50")
   const [windowStart, setWindowStart] = useState("9")
   const [windowEnd, setWindowEnd] = useState("17")
   const [tz, setTz] = useState("UTC")
-  const [steps, setSteps] = useState<SeqStep[]>([
-    { step_number: 0, subject: brief ? "Account research at " + brief.name : "", body_html: brief ? "<p>" + brief.draft.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") + "</p>" : "", delay_hours: 0 },
+  const [steps, setSteps] = useState<SeqStep[]>(() => existing ? existing.steps.map(step => ({
+    ...step, body_html: plainDraftBody(step.body_html) ?? step.body_html
+  })) : [
+    { step_number: 0, subject: brief ? "Introduction to " + brief.name : "", body_html: brief?.draft || "", delay_hours: 0 },
   ])
 
   const create = useCreateSequence({
     onSuccess: (data) => {
       const id = (data as { id: string }).id
+      releaseDraft()
       toast.success(`Sequence "${name}" created`)
       onCreated(id)
     },
   })
+  const saveChanges = useMutation({
+    mutationFn: (edited: SeqStep[]) => saveSequenceDraft(existing!.id, existing!.updated_at, edited),
+    onSuccess: ({ id }) => { releaseDraft(); toast.success("Draft updated"); onCreated(id) },
+  })
+  const revision = JSON.stringify([name, description, steps, consentBasis, dailyLimit, windowStart, windowEnd, tz])
+  const [initialRevision] = useState(revision)
+  const releaseDraft = useLeaveGuard({ dirty: initialRevision !== revision, busy: create.isPending || saveChanges.isPending })
+  const { request } = useLeaveConfirmation()
+  const onCancel = async () => {
+    if (await request("Discard draft changes")) {
+      releaseDraft()
+      close()
+    }
+  }
 
   const addStep = () =>
     setSteps([
@@ -542,11 +625,20 @@ function SequenceCreator({
   }
 
   const handleCreate = () => {
-    if (!name.trim()) return toast.error("Enter a sequence name")
-    if (!consentBasis) return toast.error("Choose a consent basis")
     if (steps.some((s) => !s.subject.trim() || !s.body_html.trim())) {
       return toast.error("All steps need a subject and body")
     }
+    if (existing) {
+      saveChanges.mutate(steps.map((step, index) => {
+        const original = existing.steps[index].body_html
+        const plain = plainDraftBody(original)
+        const html = plain === step.body_html ? original : plain === null ? step.body_html : emailParagraph(step.body_html)
+        return { ...step, body_html: html }
+      }))
+      return
+    }
+    if (!name.trim()) return toast.error("Enter a sequence name")
+    if (!brief && !consentBasis) return toast.error("Choose a consent basis")
     const dl = parseInt(dailyLimit) || 0
     if (dl <= 0) return toast.error("Daily limit must be greater than 0")
     const ws = parseInt(windowStart)
@@ -558,7 +650,10 @@ function SequenceCreator({
       name: name.trim(),
       description: description.trim(),
       consent_basis: consentBasis,
-      steps,
+      steps: brief ? steps.map(step => ({
+        ...step,
+        body_html: emailParagraph(step.body_html)
+      })) : steps,
       daily_limit: dl,
       send_window_start: ws,
       send_window_end: we,
@@ -566,15 +661,89 @@ function SequenceCreator({
     })
   }
 
-  return (
-    <div className="max-w-2xl space-y-3">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel} className="h-7 text-xs">
-          ← Back
-        </Button>
-        <h2 className="text-sm font-medium">New Sequence</h2>
-      </div>
+  const messageEditor = (
+    <div className="space-y-3">
+      {steps.map((step, idx) => (
+        <Card key={idx}>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-xs font-medium">
+                <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                  {idx + 1}
+                </span>
+                {idx === 0 ? "Initial Email" : `Follow-up ${idx}`}
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                {idx > 0 && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Timer className="size-3" />
+                    <Input
+                      type="number"
+                      aria-label={`Delay hours before step ${idx + 1}`}
+                      value={step.delay_hours}
+                      onChange={(e) =>
+                        updateStep(idx, "delay_hours", parseInt(e.target.value) || 0)
+                      }
+                      className="h-6 w-14 text-center text-xs"
+                    />
+                    <span>hrs after prev</span>
+                  </div>
+                )}
+                {!existing && steps.length > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove step ${idx + 1}`}
+                    onClick={() => removeStep(idx)}
+                    className="size-6 p-0"
+                  >
+                    <Trash2 className="size-3 text-muted-foreground" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="space-y-1">
+              <Label htmlFor={`step-subj-${idx}`} className="text-xs text-muted-foreground">
+                Subject
+              </Label>
+              <Input
+                id={`step-subj-${idx}`}
+                placeholder="e.g. Quick question about {{company}}"
+                value={step.subject}
+                onChange={(e) => updateStep(idx, "subject", e.target.value)}
+                className="text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`step-body-${idx}`} className="text-xs text-muted-foreground">
+                {existing && plainDraftBody(existing.steps[idx].body_html) === null ? "Body (HTML)" : "Body"}
+              </Label>
+              <Textarea
+                id={`step-body-${idx}`}
+                placeholder={"Hi {{name}},\n\nVariables: {{company}}, {{name}}, {{city}}, {{website}}"}
+                value={step.body_html}
+                onChange={(e) => updateStep(idx, "body_html", e.target.value)}
+                className={brief || existing ? "account-draft-body" : "min-h-[100px] font-mono text-xs"}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
 
+      {!existing && <Button
+        variant="outline"
+        size="sm"
+        onClick={addStep}
+        className="h-8 w-full gap-1 border-dashed text-xs"
+      >
+        <Plus className="size-3" /> Add follow-up step
+      </Button>}
+    </div>
+  )
+
+  const settings = (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="seq-name" className="text-xs">Sequence name</Label>
@@ -600,7 +769,7 @@ function SequenceCreator({
           <Label htmlFor="seq-consent" className="text-xs">Consent basis</Label>
           <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
             <SelectTrigger id="seq-consent" className="h-8 text-xs">
-              <SelectValue />
+              <SelectValue placeholder="Choose a consent basis" />
             </SelectTrigger>
             <SelectContent>
               {CONSENT_BASES.map((c) => (
@@ -657,88 +826,43 @@ function SequenceCreator({
           />
         </div>
       </div>
+  )
 
-      <Separator />
+  if (existing) return <section className="account-draft-composer" aria-label="Edit sequence draft">
+    <h2 className="text-lg font-semibold">{existing.name}</h2>
+    {messageEditor}
+    {saveChanges.isError && <p role="alert">{saveChanges.error.message}</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={handleCreate} disabled={saveChanges.isPending}>Save changes</Button>
+      <Button variant="ghost" onClick={onCancel} disabled={saveChanges.isPending}>Cancel</Button>
+    </div>
+  </section>
 
-      <div className="space-y-3">
-        {steps.map((step, idx) => (
-          <Card key={idx}>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-xs font-medium">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                    {idx + 1}
-                  </span>
-                  {idx === 0 ? "Initial Email" : `Follow-up ${idx}`}
-                </CardTitle>
-                <div className="flex items-center gap-2">
-                  {idx > 0 && (
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Timer className="size-3" />
-                      <Input
-                        type="number"
-                        aria-label={`Delay hours before step ${idx + 1}`}
-                        value={step.delay_hours}
-                        onChange={(e) =>
-                          updateStep(idx, "delay_hours", parseInt(e.target.value) || 0)
-                        }
-                        className="h-6 w-14 text-center text-xs"
-                      />
-                      <span>hrs after prev</span>
-                    </div>
-                  )}
-                  {steps.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Remove step ${idx + 1}`}
-                      onClick={() => removeStep(idx)}
-                      className="size-6 p-0"
-                    >
-                      <Trash2 className="size-3 text-muted-foreground" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="space-y-1">
-                <Label htmlFor={`step-subj-${idx}`} className="text-xs text-muted-foreground">
-                  Subject
-                </Label>
-                <Input
-                  id={`step-subj-${idx}`}
-                  placeholder="e.g. Quick question about {{company}}"
-                  value={step.subject}
-                  onChange={(e) => updateStep(idx, "subject", e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor={`step-body-${idx}`} className="text-xs text-muted-foreground">
-                  Body
-                </Label>
-                <Textarea
-                  id={`step-body-${idx}`}
-                  placeholder={"Hi {{name}},\n\nVariables: {{company}}, {{name}}, {{city}}, {{website}}"}
-                  value={step.body_html}
-                  onChange={(e) => updateStep(idx, "body_html", e.target.value)}
-                  className="min-h-[100px] font-mono text-xs"
-                />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+  return (
+    <div className={brief ? "account-draft-composer" : "max-w-2xl space-y-3"}>
+      {!brief?.companyId && <div className="flex items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancel}>← Back</Button>
+        <h2 className="text-sm font-medium">{brief ? "Draft outreach" : "New Sequence"}</h2>
+      </div>}
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={addStep}
-          className="h-8 w-full gap-1 border-dashed text-xs"
-        >
-          <Plus className="size-3" /> Add follow-up step
-        </Button>
-      </div>
+      {brief?.companyId && <section aria-label="Draft source" className="account-draft-source">
+        <Link className="account-draft-company" to={`/companies?record=${encodeURIComponent(brief.companyId)}`}>{brief.name}</Link>
+        <div>
+          <span>{brief.savedDraft ? "Saved company brief" : "Starting from a general introduction"}</span>
+          {brief.source && <a href={brief.source} target="_blank" rel="noopener noreferrer">
+            {brief.savedDraft ? "Research source" : "Company source"}<ExternalLink aria-hidden="true" /></a>}
+          {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
+        </div>
+      </section>}
+      {brief && messageEditor}
+      {brief ? <details className="account-draft-delivery">
+        <summary>Sequence settings</summary>
+        {settings}
+      </details> : settings}
+
+      {!brief && <Separator />}
+
+      {!brief && messageEditor}
 
       <div className="flex items-center gap-2 pt-2">
         <Gate need="admin">
@@ -748,11 +872,12 @@ function SequenceCreator({
             ) : (
               <Zap className="size-3.5" />
             )}
-            Create Sequence
+            {brief ? "Save draft sequence" : "Create Sequence"}
           </Button>
         </Gate>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
+      {brief && <p className="text-xs text-muted-foreground">Enroll recipients and start delivery separately after saving.</p>}
     </div>
   )
 }
@@ -775,7 +900,8 @@ const STAT_CARDS: { key: keyof SeqStats | "total"; label: string }[] = [
 
 function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) {
   const seqQuery = useSequence(id)
-  const { allowed: canAdmin } = useCanRole("admin")
+  const { canAdmin } = useRole()
+  const [editingDraft, setEditingDraft] = useState<Sequence | null>(null)
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [consentSource, setConsentSource] = useState("existing_customer")
@@ -784,6 +910,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   // SMTP-not-configured 400 we additionally surface an inline Settings CTA
   // (the SmtpStartHint banner) — no second toast, to avoid double-toasting.
   const [startSmtpError, setStartSmtpError] = useState(false)
+  const updateBasis = useUpdateSequence()
   const start = useStartSequence({
     onSuccess: () => {
       setStartSmtpError(false)
@@ -829,6 +956,9 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   const seq = seqQuery.data
   const stats = seq.stats ?? ({} as SeqStats)
   const isActive = seq.status === "active"
+  if (editingDraft && canAdmin) return <SequenceCreator existing={editingDraft}
+    onCancel={() => { setEditingDraft(null); void seqQuery.refetch() }}
+    onCreated={() => { setEditingDraft(null); void seqQuery.refetch() }} />
 
   const statValue = (k: keyof SeqStats | "total"): number => {
     if (k === "sent") return Number(stats.sent ?? stats.emails_sent ?? 0)
@@ -848,12 +978,13 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
           <StatusDot status={seq.status} />
         </div>
         <div className="flex items-center gap-2">
+          {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button size="sm" variant="outline" onClick={() => setEditingDraft(seq)}>Edit draft</Button>}
           <Gate need="admin">
             <Button
               size="sm"
               variant={isActive ? "destructive" : "default"}
               onClick={() => (isActive ? pause.mutate(seq.id) : start.mutate(seq.id))}
-              disabled={start.isPending || pause.isPending}
+              disabled={start.isPending || pause.isPending || (!isActive && !seq.consent_basis?.trim())}
               className="h-7 gap-1 text-xs"
             >
               {isActive ? (
@@ -904,6 +1035,18 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
         </div>
       )}
 
+      {!isActive && !seq.consent_basis?.trim() && canAdmin &&
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="activation-basis">Consent basis for activation</Label>
+          <Select value="" disabled={updateBasis.isPending} onValueChange={value => {
+            if (value) updateBasis.mutate({ id: seq.id, body: { consent_basis: value } })
+          }}>
+            <SelectTrigger id="activation-basis"><SelectValue placeholder="Choose a basis" /></SelectTrigger>
+            <SelectContent>{CONSENT_BASES.map(value =>
+              <SelectItem key={value} value={value}>{fmtConsent(value)}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      }
       {/* SMTP-not-configured hint for activation */}
       <SmtpStartHint force={startSmtpError} />
 
@@ -1031,8 +1174,8 @@ function StepsView({ steps }: { steps: SeqStep[] }) {
                 </span>
               )}
             </div>
-            <pre className="mt-1 line-clamp-3 whitespace-pre-wrap font-sans text-xs text-muted-foreground">
-              {step.body_html}
+            <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">
+              {plainDraftBody(step.body_html) ?? step.body_html}
             </pre>
           </div>
         </div>

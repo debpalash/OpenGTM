@@ -1,0 +1,60 @@
+.quick-chat-launch, .quick-chat-panel {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 35;
+}
+.quick-chat-launch {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 16%);
+}
+.quick-chat-launch:hover { transform: translateY(-1px); }
+.quick-chat-launch svg { width: 21px; height: 21px; }
+.quick-chat-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 32px));
+  height: min(520px, calc(100dvh - 88px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 6px 28px rgb(0 0 0 / 18%);
+}
+.quick-chat-launch[hidden], .quick-chat-panel[hidden] { display: none; }
+.quick-chat-full { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.quick-chat-heading { display: flex; gap: 8px; align-items: center; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--border); }
+.quick-chat-heading h2 { flex: 1; font-size: .875rem; font-weight: 600; }
+.quick-chat-heading svg { width: 17px; height: 17px; }
+.quick-chat-heading button { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 8px; }
+.quick-chat-heading button:hover { background: var(--muted); }
+.quick-chat-launch:focus-visible, .quick-chat-heading button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.quick-chat-body { height: 100%; min-height: 0; }
+@media (max-width: 600px) {
+  .quick-chat-panel {
+    inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom), var(--quick-chat-covered, 0px));
+    width: auto;
+    height: min(540px, 72dvh, calc(100dvh - var(--quick-chat-covered, 0px) - 16px));
+  }
+  .quick-chat-heading button { width: 44px; height: 44px; }
+}
+.quick-chat-heading .quick-chat-record {
+  display: inline-flex;
+  width: auto;
+  max-width: 45%;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  font-size: .8125rem;
+}
+.quick-chat-record svg { flex-shrink: 0; }
+.quick-chat-record span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

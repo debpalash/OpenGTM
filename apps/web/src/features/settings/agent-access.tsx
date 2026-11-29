@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/dialog-provider"
 import { useAuth } from "@/lib/auth-context"
 import { copyText } from "@/lib/insecure-context"
 import { toast } from "@/lib/notify"
+import { AgentClientSetup } from "./agent-client-setup"
 
 interface Grant { id: string; name: string; prefix: string; capabilities: string[]; revoked_at: string | null }
 const endpoint = "/api/mcp/tokens"
@@ -50,7 +51,7 @@ function WorkspaceGrants({ workspace }: { workspace: string }) {
     finally { setBusy(false) }
   }
   return <Card><CardHeader><CardTitle>Agent access</CardTitle>
-    <CardDescription>Give an MCP client read access to accepted Company fields in this workspace.</CardDescription></CardHeader>
+    <CardDescription>Create a 30-day credential to read accepted Company fields in this workspace.</CardDescription></CardHeader>
     <CardContent className="space-y-4">
       {grants.isPending ? <p role="status">Loading credentials…</p> : grants.isError ?
         <p role="alert">{grants.error.message}</p> : <>
@@ -73,6 +74,7 @@ function WorkspaceGrants({ workspace }: { workspace: string }) {
           <div><strong>{g.name || g.prefix}</strong><div className="text-xs text-muted-foreground">{g.capabilities.join(", ")}</div></div>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => void change(g.id)}>Revoke</Button>
         </div>)}
+        <AgentClientSetup />
       </>}
       {error && <p role="alert">{error}</p>}
     </CardContent></Card>

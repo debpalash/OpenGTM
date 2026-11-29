@@ -1,9 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('openGTMDesktop', {
   mac: process.platform === 'darwin',
+  agentCliPath: process.argv.find(arg => arg.startsWith('--opengtm-agent-cli='))?.slice('--opengtm-agent-cli='.length),
   protectSession: (server, token) => ipcRenderer.sendSync('opengtm:session', 'protect', server, token),
   restoreSession: (server, ciphertext) => ipcRenderer.sendSync('opengtm:session', 'restore', server, ciphertext),
   openWorkspaceMenu: () => ipcRenderer.invoke('opengtm:workspace-menu'),
+  onQuickChat: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('opengtm:quick-chat', listener)
+    return () => ipcRenderer.removeListener('opengtm:quick-chat', listener)
+  },
   setCaptionTheme: dark => ipcRenderer.invoke('opengtm:caption-theme', dark === true),
   localEngine: process.platform === 'win32' && process.arch === 'x64',
   installServer: options => ipcRenderer.invoke('opengtm:install-server',options),

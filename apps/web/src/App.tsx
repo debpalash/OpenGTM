@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { DialogProvider } from "@/components/dialog-provider"
 import { RouteError } from "@/components/route-error"
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
+import { WorkspaceAssistant } from "@/components/quick-chat/workspace-assistant"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { getBreadcrumbRoot, getPageTitle } from "@/components/app-shell/navigation"
 import { ArrowUpRight, BellRing, Circle, LoaderCircle } from "lucide-react"
@@ -24,7 +25,6 @@ import { LeaveGuardProvider } from "@/features/navigation/leave-guard-provider"
 
 // Pages
 const OverviewPage = lazy(() => import("@/pages/overview"))
-const ChatPage = lazy(() => import("@/pages/chat"))
 const RecordsPage = lazy(() => import("@/pages/records"))
 const LeadsPage = lazy(() => import("@/pages/leads"))
 const AudiencesPage = lazy(() => import("@/pages/audiences"))
@@ -61,9 +61,9 @@ function NotificationBell() {
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger render={<button type="button" className="gtm-notification-trigger" aria-label={label} />}>
       <span className="gtm-notification-symbol"><BellRing className="size-[18px]" aria-hidden="true" /></span>
-      <span className="gtm-notification-count" data-severity={critical ? "critical" : urgent ? "urgent" : undefined}>
+      {(items.length > 0 || query.isPending || query.isError) && <span className="gtm-notification-count" data-severity={critical ? "critical" : urgent ? "urgent" : undefined}>
         {query.isPending ? "…" : query.isError ? "!" : shown}
-      </span>
+      </span>}
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={10} className="w-[min(410px,calc(100vw-24px))] gap-0 overflow-hidden p-0">
       <div className="border-b border-border/70 px-4 py-3">
@@ -185,7 +185,7 @@ function AppContent() {
         <Suspense fallback={<RouteSpinner />}>
           <Routes>
             <Route path="/overview" element={<OverviewPage />} />
-            <Route path="/chat/*" element={<ChatPage />} />
+            <Route path="/chat/*" element={<></>} />
             <Route path="/leads/:id" element={<LeadDetailPage />} />
             <Route path="/leads" element={<LeadsPage />} />
             <Route path="/companies" element={<RecordsPage key="company" kind="company" />} />
@@ -211,6 +211,7 @@ function AppContent() {
           </Routes>
         </Suspense>
         </div>
+        <WorkspaceAssistant />
       </div>
     </SidebarInset>
   )

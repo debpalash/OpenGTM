@@ -7,6 +7,7 @@ import { backup, restore } from './desktop/backup.mjs'
 import { distro, engineAction, provision, startEngine } from './desktop/engine.mjs'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
+import { agentConfig, mcpEndpoint } from '../web/src/features/settings/agent-config.mjs'
 
 const usage = `OpenGTM agent CLI
   opengtm profile add NAME https://server.example/mcp
@@ -14,10 +15,11 @@ const usage = `OpenGTM agent CLI
   opengtm engine start|status|stop|resume-restored-jobs
   opengtm engine backup|restore FILE
   opengtm --profile NAME tools
-  opengtm --profile NAME agent-config
+  opengtm --profile NAME agent-config [json|claude|codex|cursor|vscode]
   opengtm --profile NAME agent claude "Summarize company ID ..."
   opengtm --profile NAME call TOOL '{"key":"value"}'
   opengtm --profile NAME mcp
+Use --endpoint URL in place of --profile NAME for a remote MCP endpoint.
 Use "local" for the running Windows desktop engine. Supply OPENGTM_MCP_TOKEN
 from the target workspace. The mcp command serves JSON-RPC on standard I/O.`
 const dir = join(process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'OpenGTM')
@@ -28,13 +30,6 @@ function enginePaths() {
   return [resources, join(process.env.LOCALAPPDATA || dir, 'OpenGTM')]
 }
 const profiles = () => existsSync(profileFile) ? JSON.parse(readFileSync(profileFile, 'utf8')) : {}
-function endpoint(input) {
-  const u = new URL(input)
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
-  if ((u.protocol !== 'https:' && !(local && u.protocol === 'http:')) || u.username || u.password || u.hash || u.search)
-    throw new Error('Use an HTTPS MCP endpoint or a loopback HTTP endpoint.')
-  return u.href
-}
 async function drive() {
   const args = process.argv.slice(2)
   if (!args.length || args.includes('--help')) { console.log(usage); return }
@@ -58,23 +53,27 @@ async function drive() {
     if (args[1] === 'list') { console.log(JSON.stringify({ local: 'Windows desktop engine', ...saved }, null, 2)); return }
     const [,, name, url] = args
     if (args[1] !== 'add' || !/^[a-z][a-z0-9-]{0,63}$/.test(name || '') || name === 'local' || !url) throw new Error(usage)
-    const next = { ...saved, [name]: endpoint(url) }
+    const next = { ...saved, [name]: mcpEndpoint(url) }
     mkdirSync(dir, { recursive: true })
     const tmp = profileFile + '.' + process.pid
     writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
     renameSync(tmp, profileFile)
     return
   }
-  if (args.shift() !== '--profile') throw new Error(usage)
-  const name = args.shift()
+  const mode = args.shift()
+  const value = args.shift()
+  if (!['--profile', '--endpoint'].includes(mode) || !value) throw new Error(usage)
+  const direct = mode === '--endpoint'
+  const target = direct ? mcpEndpoint(value) : value
   const command = args.shift()
   if (!['mcp', 'tools', 'call', 'agent-config', 'agent'].includes(command)) throw new Error(usage)
-  if (name !== 'local' && !Object.hasOwn(profiles(), name)) throw new Error('Unknown connection profile.')
-  const targetArgs = ['--profile', name, 'mcp']
-  const spec = { mcpServers: { opengtm: { command: process.execPath,
-    args: import.meta.url.startsWith('file:') && !process.execPath.toLowerCase().endsWith('opengtm.exe')
-      ? [fileURLToPath(import.meta.url), ...targetArgs] : targetArgs } } }
-  if (command === 'agent-config') { console.log(JSON.stringify(spec, null, 2)); return }
+  const local = !direct && target === 'local'
+  const saved = !local && !direct ? profiles() : {}
+  if (!local && !direct && !Object.hasOwn(saved, target)) throw new Error('Unknown connection profile.')
+  const targetArgs = [mode, target, 'mcp']
+  const cliArgs = import.meta.url.startsWith('file:') && !process.execPath.toLowerCase().endsWith('opengtm.exe')
+    ? [fileURLToPath(import.meta.url), ...targetArgs] : targetArgs
+  if (command === 'agent-config') { console.log(agentConfig(args[0] ?? 'json', process.execPath, cliArgs)); return }
   const token = process.env.OPENGTM_MCP_TOKEN
   if (!token || /[\r\n]/.test(token)) throw new Error('Set OPENGTM_MCP_TOKEN to a workspace MCP credential.')
   if (command === 'agent') {
@@ -82,7 +81,7 @@ async function drive() {
     if (provider !== 'claude' || !prompt) throw new Error(usage)
     const child = spawn(process.platform === 'win32' ? 'claude.exe' : 'claude',
       ['--print', '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__opengtm__get_company',
-        '--mcp-config', JSON.stringify(spec), '--', prompt], { stdio: 'inherit', shell: false })
+        '--mcp-config', agentConfig('json', process.execPath, cliArgs), '--', prompt], { stdio: 'inherit', shell: false })
     await new Promise((resolve, reject) => {
       child.on('error', reject)
       child.on('close', code => code === 0 ? resolve() : reject(new Error('Agent exited with status ' + code)))
@@ -93,7 +92,7 @@ async function drive() {
     method: command === 'tools' ? 'tools/list' : 'tools/call',
     params: command === 'tools' ? {} : { name: args[0], arguments: JSON.parse(args[1] || '{}') } }
   if (command === 'call' && !args[0]) throw new Error(usage)
-  if (name === 'local') {
+  if (local) {
     if (process.platform !== 'win32') throw new Error('The bundled local engine requires Windows.')
     const exe = join(process.env.SystemRoot || 'C:/Windows', 'System32', 'wsl.exe')
     const child = spawn(exe, ['-d', distro, '-u', 'root', '--exec', '/opt/opengtm/engine.py', 'mcp'],
@@ -109,9 +108,7 @@ async function drive() {
     })
     return
   }
-  const saved = profiles()
-  if (!Object.hasOwn(saved, name)) throw new Error('Unknown connection profile.')
-  const url = endpoint(saved[name])
+  const url = direct ? target : mcpEndpoint(saved[target])
   async function send(message) {
     const r = await fetch(url, { method: 'POST', redirect: 'error',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },

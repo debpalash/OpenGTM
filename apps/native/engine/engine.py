@@ -141,15 +141,17 @@ def serve():
     model_key.write_text(k["model"] + "\n")
     os.chown(model_key, pwd.getpwnam("inference").pw_uid, pwd.getpwnam("inference").pw_gid)
     model_key.chmod(0o400)
+    # General assistant turns send the tool catalog alongside the system prompt.
+    # Render tools with the model template and use the model's context window.
     launch("inference", [BIN / "ai/llama-server", "-m", BIN / "ai/model.gguf", "--alias", "opengtm-local",
-                         "--host", "127.0.0.1", "--port", "43131", "--ctx-size", "4096",
+                         "--host", "127.0.0.1", "--port", "43131", "--jinja", "--ctx-size", "0",
                          "--threads", "4", "--api-key-file", model_key], "inference", ENV)
     services = [("api", "api")]
     if not (ROOT / "jobs-paused").exists():
         services.extend([("worker", "worker"), ("scheduler", "opengtm-scheduler")])
     for name, exe in services:
         launch(name, [BIN / exe], "opengtm", env)
-    wait_for(lambda: healthy(PORT, "/healthz"))
+    wait_for(lambda: healthy(PORT, "/healthz") and healthy(43131, "/health"))
     ready.write_text(str(os.getpid()))
     try:
         while not stopping:

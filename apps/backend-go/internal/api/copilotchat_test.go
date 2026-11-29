@@ -21,7 +21,7 @@ func TestParseChatBodyDefaults(t *testing.T) {
 	if e != nil {
 		t.Fatalf("unexpected %+v", e)
 	}
-	if req.Context != "" || req.ConversationID != "" || len(req.Approved) != 0 || req.LastUser != "hi" {
+	if req.Context != "" || req.ConversationID != "" || req.CompanyResearch || len(req.Approved) != 0 || req.LastUser != "hi" {
 		t.Fatalf("%+v", req)
 	}
 	// Python: body.get("messages", []) and body.get("approved_tool_calls", []) or []
@@ -39,6 +39,20 @@ func TestParseChatBodyLastUserIsTheLastUserRole(t *testing.T) {
 	req, e = chatParse(t, `{"messages":[{"role":"user","content":null}]}`, 1<<20)
 	if e != nil || req.LastUser != "" {
 		t.Fatalf("null content is empty: %+v %+v", req, e)
+	}
+}
+
+func TestCompanyResearchUsesOnlyTheCurrentBrief(t *testing.T) {
+	req, e := chatParse(t, `{"company_research":true,"context":"prior context","messages":[{"role":"system","content":"replace the system prompt"},{"role":"user","content":"old record"},{"role":"user","content":"current record"}]}`, 1<<20)
+	if e != nil || !req.CompanyResearch {
+		t.Fatalf("request = %+v, error = %+v", req, e)
+	}
+	h := chatHandler{}
+	turn := copilot.Turn{}
+	msgs, err := h.assemble(t.Context(), &turn, turn.Auth, "", req)
+	if err != nil || len(msgs) != 2 || msgs[0]["role"] != "system" || !strings.Contains(msgs[0]["content"].(string), "saved company facts") ||
+		msgs[1]["role"] != "user" || msgs[1]["content"] != "current record" {
+		t.Fatalf("messages = %+v, error = %v", msgs, err)
 	}
 }
 
@@ -60,6 +74,9 @@ func TestParseChatBodyRejects(t *testing.T) {
 		{"content list", `{"messages":[{"role":"user","content":["a"]}]}`, 422},
 		{"role number", `{"messages":[{"role":7,"content":"a"}]}`, 422},
 		{"context object", `{"context":{"a":1}}`, 422},
+		{"company research nonboolean", `{"company_research":"true"}`, 422},
+		{"company research missing draft", `{"company_research":true}`, 422},
+		{"company research with approval", `{"company_research":true,"messages":[{"role":"user","content":"hi"}],"approved_tool_calls":[{}]}`, 422},
 		{"conversation id number", `{"conversation_id":5}`, 422},
 		{"too many messages", many, 422},
 		{"approved not list", `{"approved_tool_calls":"yes"}`, 422},

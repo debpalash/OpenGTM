@@ -137,6 +137,23 @@ func TestProviderDoneFalseSendsNoDone(t *testing.T) {
 	}
 }
 
+func TestCompanyResearchIsReadOnly(t *testing.T) {
+	f := newFakeLLM(t, []string{`{"t":"content","d":"How "}`, `{"t":"content","d":"does it work?"}`, `{"t":"done","cursor":0}`})
+	tn := newTurn(f, nil)
+	tn.CompanyResearch = true
+	body, err := runTurn(t, tn, userMsgs())
+	if err != nil || f.llmReq(0)["tools_enabled"] != false || strings.Count(body, "company brief you shared") != 1 || !strings.HasSuffix(body, done) {
+		t.Fatalf("research stream = %q, error = %v", body, err)
+	}
+	f = newFakeLLM(t, []string{`{"t":"tool_calls","d":[{"id":"c1","type":"function","function":{"name":"search_leads","arguments":"{}"}}]}`})
+	tn = newTurn(f, nil)
+	tn.CompanyResearch = true
+	body, _ = runTurn(t, tn, userMsgs())
+	if f.toolCount() != 0 || !strings.Contains(body, errTextInterrupted) {
+		t.Fatalf("unexpected tool access: %q", body)
+	}
+}
+
 func TestSafeToolCallRoundTrip(t *testing.T) {
 	calls := `[{"id":"c1","type":"function","function":{"name":"search_leads","arguments":"{\"query\": \"acme\", \"limit\": 3}"}}]`
 	f := newFakeLLM(t,

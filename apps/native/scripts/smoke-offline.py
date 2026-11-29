@@ -1,4 +1,4 @@
-"""Run inside a disposable desktop runtime image with Docker --network none."""
+"""Run with Docker --network none. For upgrades mount the bundle at /bundle and a writable volume at /opt."""
 import json
 import os
 from pathlib import Path
@@ -36,6 +36,51 @@ def stop(child):
     child.wait(timeout=90)
 
 
+def check_offline_assistant(auth, company):
+    units = ", ".join(company["business_units"])
+    prompt = (f"I am a vendor meeting a manager at {company['name']}. Write three first-call questions for this "
+              f"manager: one about coordination across {units}, one about an operational challenge to verify, "
+              f"and one about measuring project success. Use these saved facts.\n\nDomain: {company['domain']}"
+              f"\nIndustry: {company['industry']}\nBusiness units: {units}")
+    request = urllib.request.Request("http://127.0.0.1:43123/api/copilotkit",
+                                     data=json.dumps({"company_research": True,
+                                                      "messages": [{"role": "user", "content": prompt}]}).encode(),
+                                     headers={**auth, "Content-Type": "application/json", "Accept": "text/event-stream"})
+    parts = []
+    done = False
+    with urllib.request.urlopen(request, timeout=180) as response:
+        assert response.headers.get_content_type() == "text/event-stream"
+        for line in response:
+            if not line.startswith(b"data: "):
+                continue
+            data = line[6:].strip()
+            if data == b"[DONE]":
+                done = True
+                break
+            frame = json.loads(data)
+            assert not frame.get("error"), "The offline assistant returned an error frame"
+            if "content" in frame:
+                parts.append(frame["content"])
+    answer = "".join(parts).strip()
+    assert done and answer.count("?") >= 3, f"The offline assistant did not return three questions: {answer}"
+    fact_terms = [company["name"], company["domain"], *company["industry"].split(), *company["business_units"]]
+    assert any(term.lower() in answer.lower() for term in fact_terms), f"No company facts in answer: {answer}"
+    print(f"Offline copilot returned three questions using the saved company brief ({len(answer)} characters).", flush=True)
+
+
+def check_model_tools(model_key):
+    # Ordinary assistant turns send OpenAI-style tool schemas to llama.cpp.
+    tool = {"name": "get_company", "description": "Read a saved company by name.",
+            "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}
+    result = api("/v1/chat/completions", {"model": "opengtm-local", "temperature": 0, "max_tokens": 80,
+                 "messages": [{"role": "user", "content": "Use get_company to look up Offline Example."}],
+                 "tools": [{"type": "function", "function": tool}], "tool_choice": "required"},
+                 {"Authorization": "Bearer " + model_key}, port=43131)
+    calls = result["choices"][0]["message"]["tool_calls"]
+    assert calls[0]["function"]["name"] == "get_company", "The bundled model did not return a tool call"
+    assert json.loads(calls[0]["function"]["arguments"])["name"], "Missing company name in the generated tool call"
+
+
 engine = start()
 try:
     keys = json.loads((ROOT / "keys.json").read_text())
@@ -43,7 +88,9 @@ try:
                                   "workspace_name": "Offline QA", "setup_token": keys["setup"]})
     auth = {"Authorization": "Bearer " + session["access_token"]}
     auth["X-Workspace-Id"] = api("/api/workspaces", headers=auth)["workspaces"][0]["id"]
-    record = api("/api/records/company", {"company": {"name": "Offline Example", "domain": "offline.example"}}, auth)
+    record = api("/api/records/company", {"company": {"name": "Offline Example", "domain": "offline.example",
+                                                       "industry": "Office furniture",
+                                                       "business_units": ["Manufacturing", "Installation"]}}, auth)
     company_id = record.get("id") or record["company_id"]
     grant = api("/api/mcp/tokens", {"name": "Offline QA", "capabilities": ["records:read"]}, auth)
     request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
@@ -73,6 +120,8 @@ try:
         assert list(Path("/opt").glob("opengtm-before-*/components/api"))
         engine = start()
         assert api("/api/records/company/" + company_id, headers=auth)["fields"]["name"] == "Offline Example"
+    check_model_tools(keys["model"])
+    check_offline_assistant(auth, company["fields"])
     stop(engine)
     maintenance = ["/usr/local/bin/python", "/opt/opengtm/maintenance.py"]
     with tempfile.TemporaryFile() as archive:

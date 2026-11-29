@@ -10,8 +10,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  padding: 4px var(--gtm-content-inset);
+  padding: 10px var(--gtm-content-inset);
   min-height: var(--gtm-page-header-height);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -21,7 +22,7 @@
 }
 .workbench-heading h1 {
   font-size: var(--gtm-page-title-size);
-  line-height: 1.5rem;
+  line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.035em;
   outline: none;
@@ -52,7 +53,7 @@ h1[tabindex="-1"]:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  max-width: 100%;
 }
 .workbench-toolbar {
   display: flex;
@@ -336,4 +337,11 @@ h1[tabindex="-1"]:focus-visible {
 :is(.workbench-header-actions, .workbench-toolbar, .workbook-toolbar-actions) [data-slot="button"][class*="size-7"],
 :is(.workbench-header-actions, .workbench-toolbar, .workbook-toolbar-actions) [data-slot="button"][class*="size-8"] {
   width: var(--gtm-icon-button);
+}
+
+@media (pointer: coarse) {
+  :is(.workbench-header-actions, .workbench-toolbar, .workbook-toolbar-actions) :is([data-slot="button"], [data-slot="select-trigger"]):not(.h-auto) {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

@@ -9,13 +9,15 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
 )
 
-// outreachPatterns are exactly the 22 routes of plan 09 Tasks 20-25. Stubs register
-// nothing until their task lands, so the registered set must stay a subset.
+// The sequence draft editor was added after the original 22 routes were ported.
+const editSequenceDraftPattern = "PUT /api/outreach/sequences/{seq_id}/draft"
+
 var outreachPatterns = map[string]bool{
 	"GET /api/outreach/sequences":                   true,
 	"POST /api/outreach/sequences":                  true,
 	"GET /api/outreach/sequences/{seq_id}":          true,
 	"PUT /api/outreach/sequences/{seq_id}":          true,
+	editSequenceDraftPattern:                        true,
 	"DELETE /api/outreach/sequences/{seq_id}":       true,
 	"POST /api/outreach/sequences/{seq_id}/start":   true,
 	"POST /api/outreach/sequences/{seq_id}/pause":   true,
@@ -57,11 +59,11 @@ func TestOutreachRoutesNotRegisteredWithoutFlags(t *testing.T) {
 }
 
 func TestOutreachRoutePatterns(t *testing.T) {
-	if len(outreachPatterns) != 22 {
-		t.Fatalf("pattern table has %d entries, want 22", len(outreachPatterns))
-	}
 	r := httpx.NewRouter()
 	RegisterOutreach(r, outreachDeps(true, true))
+	if got := len(r.Patterns()); got != len(outreachPatterns) {
+		t.Errorf("registered %d outreach routes, want %d", got, len(outreachPatterns))
+	}
 	for _, p := range r.Patterns() {
 		if !outreachPatterns[p] {
 			t.Errorf("unexpected outreach pattern %s", p)

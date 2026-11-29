@@ -56,21 +56,10 @@
   outline-offset: 2px;
 }
 .gtm-notification-symbol { position: relative; display: inline-flex; }
-.gtm-notification-symbol::after {
-  content: "";
-  position: absolute;
-  top: -3px;
-  right: -5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 2px var(--background);
-}
 .gtm-notification-count {
   position: absolute;
-  top: -7px;
-  right: -10px;
+  top: 0;
+  right: 0;
   display: inline-flex;
   min-width: 19px;
   height: 19px;
@@ -109,12 +98,17 @@
   height: 100dvh;
 }
 [data-slot="sidebar-inner"].gtm-material-sidebar { background-image:none; }
-[data-slot="sidebar-content"] { padding:8px; }
+[data-slot="sidebar-content"] { padding:10px 10px 8px; }
 [data-sidebar="group"] { padding:2px 0; }
 [data-sidebar="group-label"] { height:var(--gtm-target-min); min-height:var(--gtm-target-min); font-size:.75rem; color:var(--muted-foreground); font-weight:500; padding-inline:12px; }
 [data-sidebar="menu"] { gap:0; }
 [data-sidebar="menu-button"] { min-height:var(--gtm-sidebar-row); height:var(--gtm-sidebar-row); padding:4px 12px; gap:8px; border-radius:var(--gtm-radius-control); font-size:.875rem; color:var(--muted-foreground); }
 [data-sidebar="menu-button"][data-active=true] { color:var(--foreground); background:var(--gtm-selection); font-weight:600; }
+[data-sidebar="menu-button"][data-active=true]::before {
+  content:""; position:absolute; inset-inline-start:0; top:25%; bottom:25%; width:2px;
+  border-radius:2px; background:var(--foreground);
+}
+[data-collapsible="icon"] [data-sidebar="menu-button"][data-active=true]::before { display:none; }
 [data-sidebar="menu-button"][data-size="lg"] { height:48px; min-height:48px; }
 [data-sidebar="menu-action"] { top:2px; right:4px; width:var(--gtm-control-sm); height:var(--gtm-control-sm); min-width:var(--gtm-target-min); min-height:var(--gtm-target-min); }
 [data-sidebar="menu-action"]~[data-sidebar="menu-button"] { padding-right:40px; }
@@ -162,7 +156,7 @@
 /* Navigation areas (nav-areas.tsx): disclosure rows with an indented page list. */
 .gtm-nav-area-toggle[data-current] { color:var(--sidebar-foreground); font-weight:600; }
 .gtm-nav-area-toggle[data-current] > svg:first-child { color:var(--foreground); }
-.gtm-nav-chevron { flex:none; opacity:.6; transition:transform .15s ease; }
+.gtm-nav-chevron { flex:none; opacity:.46; transition:transform .15s ease; }
 [data-sidebar="menu-sub"] { gap:0; margin-inline:18px 4px; padding-inline:6px 0; }
 [data-sidebar="menu-sub-button"] {
   height:var(--gtm-sidebar-row); min-height:var(--gtm-control-sm);
@@ -178,3 +172,9 @@
 }
 @keyframes gtm-nav-open { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .gtm-nav-chevron { transition:none; } }
+
+@media (pointer: coarse) {
+  [data-sidebar="menu-button"], [data-sidebar="menu-sub-button"], [data-sidebar="group-label"] button,
+  .gtm-topbar [data-sidebar="trigger"], .gtm-topbar .gtm-notification-trigger { min-height:44px; }
+  .gtm-topbar [data-sidebar="trigger"], .gtm-topbar .gtm-notification-trigger { min-width:44px; }
+}

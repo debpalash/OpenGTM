@@ -365,6 +365,7 @@ func registerOutreachSequences(r *httpx.Router, d Deps) {
 	r.Handle("POST /api/outreach/sequences", http.HandlerFunc(h.create), write...)
 	r.Handle("GET /api/outreach/sequences/{seq_id}", http.HandlerFunc(h.get), read...)
 	r.Handle("PUT /api/outreach/sequences/{seq_id}", http.HandlerFunc(h.update), write...)
+	r.Handle("PUT /api/outreach/sequences/{seq_id}/draft", http.HandlerFunc(h.editDraft), write...)
 	r.Handle("DELETE /api/outreach/sequences/{seq_id}", http.HandlerFunc(h.remove), write...)
 }
 
@@ -502,6 +503,57 @@ func (h seqRoutes) update(w http.ResponseWriter, r *http.Request) {
 		Status string `json:"status"`
 		ID     string `json:"id"`
 	}{"ok", seq.ID})
+}
+
+// Editing a reviewed draft must not overwrite a newer revision or an activated sequence.
+func (h seqRoutes) editDraft(w http.ResponseWriter, r *http.Request) {
+	ws, ok := h.ws(w, r)
+	if !ok {
+		return
+	}
+	raw, ok := h.body(w, r)
+	if !ok {
+		return
+	}
+	obj, errs := seqBodyObject(raw)
+	if errs != nil {
+		httpx.ValidationError(w, errs...)
+		return
+	}
+	revision, present := obj.Get("updated_at")
+	var expected *time.Time
+	if revision != nil || !present {
+		text, _ := revision.(string)
+		stamp, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			httpx.Detail(w, http.StatusBadRequest, "Include the draft's saved updated_at value")
+			return
+		}
+		expected = &stamp
+	}
+	value, _ := obj.Get("steps")
+	steps, errs := seqSteps(value, seqLoc("steps"))
+	if errs != nil {
+		httpx.ValidationError(w, errs...)
+		return
+	}
+	var saved bool
+	err := tenancy.InWorkspace(r.Context(), h.d.Pool, ws, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(r.Context(), `UPDATE outreach_sequences SET steps=$3::text::json, updated_at=clock_timestamp()
+			WHERE workspace_id=$1 AND id=$2 AND status='draft' AND updated_at IS NOT DISTINCT FROM $4::timestamptz`,
+			ws, r.PathValue("seq_id"), string(steps), expected)
+		saved = tag.RowsAffected() == 1
+		return err
+	})
+	if err != nil {
+		h.fail(w, "edit draft", err)
+		return
+	}
+	if !saved {
+		httpx.Detail(w, http.StatusConflict, "This draft changed or is no longer available. Reopen it to review the latest version.")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "id": r.PathValue("seq_id")})
 }
 
 func (h seqRoutes) remove(w http.ResponseWriter, r *http.Request) {
