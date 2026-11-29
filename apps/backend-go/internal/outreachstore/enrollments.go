@@ -114,13 +114,14 @@ func Enroll(ctx context.Context, tx pgx.Tx, wsID, seqID string, leadID int, emai
 	if norm == "" {
 		return 0, false, ErrNoEmail
 	}
-	var matching int
-	e = tx.QueryRow(ctx, `SELECT id FROM outreach_enrollments WHERE workspace_id=$1 AND sequence_id=$2 AND to_email_snapshot=$3 LIMIT 1`, wsID, seqID, norm).Scan(&matching)
-	if e == nil {
-		return matching, false, nil
+	var emailEnrolled bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM outreach_enrollments WHERE workspace_id=$1 AND sequence_id=$2 AND to_email_snapshot=$3
+	)`, wsID, seqID, norm).Scan(&emailEnrolled); err != nil {
+		return 0, false, err
 	}
-	if !errors.Is(e, pgx.ErrNoRows) {
-		return 0, false, e
+	if emailEnrolled {
+		return 0, false, nil
 	}
 	p := gen.OutreachEnrollInsertParams{
 		WorkspaceID: wsID, SequenceID: seqID, LeadID: int32(leadID), ToEmailSnapshot: norm, ConsentSource: consentSource,
