@@ -40,10 +40,21 @@ jobs:
       - run: npm run build:ui
       - run: npm run build:server
       - run: npx --no-install electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - if: runner.os == 'macOS'
+        name: Sign and verify the Mac preview
+        run: |
+          app="release/mac-arm64/OpenGTM.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          archive="release/OpenGTM-$(node -p "require('./package.json').version")-macOS-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/mac-preview.zip"
+          mv "$RUNNER_TEMP/mac-preview.zip" "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-${{ matrix.target }}
-          path: apps/native/release/OpenGTM-*
+          path: |
+            apps/native/release/OpenGTM-*.zip
+            apps/native/release/OpenGTM-*.tar.gz
           if-no-files-found: error
       - if: runner.os == 'macOS'
         run: |
