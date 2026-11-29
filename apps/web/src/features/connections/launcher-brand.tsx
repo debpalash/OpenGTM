@@ -14,10 +14,11 @@ function savedStars(key: string): StarSnapshot | undefined {
   } catch { /* Missing or unavailable storage on a first launch. */ }
 }
 
-function GitHubStars({ repo, name, compact = false }: { repo: string; name: string; compact?: boolean }) {
+function GitHubStars({ repo, name, compact = false, refresh = true }: { repo: string; name: string; compact?: boolean; refresh?: boolean }) {
   const key = `opengtm.github-stars.${repo}`
   const stars = useQuery({
     queryKey: ["public-github-stars", repo],
+    enabled: refresh,
     initialData: () => savedStars(key),
     initialDataUpdatedAt: 0,
     queryFn: async ({ signal }) => {
@@ -46,17 +47,17 @@ function GitHubStars({ repo, name, compact = false }: { repo: string; name: stri
   </a>
 }
 
-export function LauncherProjectLinks() {
+export function LauncherProjectLinks({ refreshStars = true }: { refreshStars?: boolean }) {
   return <nav className="launcher-project-links" aria-label="Project links">
-      <GitHubStars repo="debpalash/OpenGTM" name="OpenGTM" />
+      <GitHubStars repo="debpalash/OpenGTM" name="OpenGTM" refresh={refreshStars} />
       <a href="https://opengtm.palash.dev" target="_blank" rel="noreferrer"><BookOpen size={15} /> Docs</a>
   </nav>
 }
 
-export function LauncherBrand() {
+export function LauncherBrand({ refreshStars = true }: { refreshStars?: boolean }) {
   return <section className="launcher-brand" aria-label="OpenGTM project">
     <ConnectionHeader />
-    <LauncherProjectLinks />
+    <LauncherProjectLinks refreshStars={refreshStars} />
   </section>
 }
 

@@ -147,7 +147,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
         <LoginScene />
 
         <header className="gtm-login-header relative z-10 flex flex-wrap items-center gap-3">
-          <LauncherBrand />
+          <LauncherBrand refreshStars={false} />
           <div className="gtm-login-server flex items-center gap-2">
             {connection && <button type="button" onClick={showConnections}>Switch server</button>}
             {X_URL && (
