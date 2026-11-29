@@ -17,15 +17,15 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/testpg"
 )
 
-// oseqOrder is the recorded order of the sequence CRUD fixtures (contract_cases/outreach.yaml). State mutates
-// top to bottom, so every replay runs the whole sequence.
+// oseqOrder replays the legacy CRUD recording first, then the Go draft editor
+// against the untouched, seeded draft. State mutates top to bottom.
 var oseqOrder = strings.Fields(`seq_list seq_list_beta_bob seq_list_viewer_bob_alpha seq_list_no_auth seq_get_a01_stats
 seq_get_a02 seq_get_beta_own seq_get_foreign_404 seq_get_unknown_404 seq_create_defaults seq_create_with_steps
 seq_create_missing_name_422 seq_create_bad_step_422 seq_create_bad_limit_422 seq_create_as_editor_403 seq_create_as_viewer_403
 seq_create_no_auth_401 seq_create_beta_bob seq_get_created seq_list_after_create seq_put_steps seq_put_all_fields
 seq_put_status_paused seq_put_status_active seq_put_empty_body seq_put_bad_type_422 seq_get_after_put seq_put_unknown_404
 seq_put_foreign_404 seq_put_as_editor_403 seq_delete_as_editor_403 seq_delete_ok seq_delete_again_404 seq_delete_unknown_404
-seq_delete_foreign_404 seq_get_deleted_404`)
+seq_delete_foreign_404 seq_get_deleted_404 seq_edit_draft seq_edit_draft_stale_409`)
 
 func oseqActor(name string) (who, ws string) {
 	switch name {

@@ -1,0 +1,30 @@
+{
+  "request": {
+    "body": {
+      "steps": [
+        {
+          "body_html": "<p>Which goals would you prioritize?</p>",
+          "delay_hours": 0,
+          "step_number": 0,
+          "subject": "First conversation"
+        }
+      ],
+      "updated_at": "2026-08-29T07:00:00+00:00"
+    },
+    "headers": {
+      "Authorization": "<redacted>"
+    },
+    "method": "PUT",
+    "path": "/api/outreach/sequences/seq-out-a-02/draft"
+  },
+  "response": {
+    "body": {
+      "id": "seq-out-a-02",
+      "status": "ok"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

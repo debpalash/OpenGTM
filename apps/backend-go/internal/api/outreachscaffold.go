@@ -17,7 +17,7 @@ func (d Deps) outreachRoutesEnabled(area string) bool {
 	return true
 }
 
-// RegisterOutreach registers the 22 /api/outreach routes (Tasks 20-25).
+// RegisterOutreach registers the workspace and public /api/outreach routes.
 func RegisterOutreach(r *httpx.Router, d Deps) {
 	if !d.outreachRoutesEnabled("outreach") {
 		return

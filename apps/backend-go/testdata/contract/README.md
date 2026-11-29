@@ -1237,9 +1237,11 @@ Runbook: `docs/go-port/runbooks/governance-playbooks-cutover.md`. Fixtures not r
 
 ## Plan 09 (outreach: sequences, send, inbound, unsubscribe, webhook, SMTP, suppressions, drafts): recording, coverage and deviations
 
-Parity is pinned by `internal/api/outreach_coverage_test.go`: the 22 routes of `routers/outreach.py` are ported, `POST /api/campaigns/generate` is retained on Python
-(`retained_outreach_routes.txt`, D1: it calls the LLM once per lead and moves with the copilot/LLM plan), every ported route has a recorded fixture under `outreach/`
-(202 cases, four recording profiles), Go dispatches exactly the `send` and `outreach_inbound_poll` job types, and no seeded secret appears in fixtures or in captured logs.
+`internal/api/outreach_coverage_test.go` checks all 22 routes from `routers/outreach.py` and the campaign generator from `routers/campaigns.py` against Go registrations. The LLM router owns the campaign generator. All registered outreach routes have fixtures under `outreach/`. The original 202 cases came from four Python recording profiles.
+
+The Go draft editor adds `PUT /api/outreach/sequences/{seq_id}/draft`. The `seq_edit_draft` and `seq_edit_draft_stale_409` fixtures capture the Go handler updating the seeded `seq-out-a-02` draft and rejecting a second save with the original revision. `TestSequenceRoutesMatchFixtures` replays both against Postgres after the legacy CRUD cases.
+
+Go dispatches exactly the `send` and `outreach_inbound_poll` job types, and no seeded secret appears in fixtures or in captured logs.
 Runbook: `docs/go-port/runbooks/outreach-cutover.md`. Flags (all default false): `GO_OUTREACH_ROUTES_ENABLED` (+ `PG_LEAD_STORE`), `GO_EXECUTOR_OUTREACH_INBOUND`, `GO_EXECUTOR_OUTREACH_SEND`;
 the executor for a job also needs `GO_EXECUTOR_ENABLED` and the workspace in `GO_EXECUTOR_WORKSPACES` (cohort pattern, not a global switch: sends are non-idempotent).
 
