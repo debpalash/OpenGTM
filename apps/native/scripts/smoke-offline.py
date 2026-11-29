@@ -37,10 +37,11 @@ def stop(child):
 
 
 def check_offline_assistant(auth, company):
+    units = ", ".join(company["business_units"])
     prompt = (f"I am a vendor meeting a manager at {company['name']}. Write three first-call questions for this "
-              "manager: one about how their teams coordinate work, one about an operational challenge to verify, "
+              f"manager: one about coordination across {units}, one about an operational challenge to verify, "
               f"and one about measuring project success. Use these saved facts.\n\nDomain: {company['domain']}"
-              f"\nIndustry: {company['industry']}")
+              f"\nIndustry: {company['industry']}\nBusiness units: {units}")
     request = urllib.request.Request("http://127.0.0.1:43123/api/copilotkit",
                                      data=json.dumps({"company_research": True,
                                                       "messages": [{"role": "user", "content": prompt}]}).encode(),
@@ -62,7 +63,7 @@ def check_offline_assistant(auth, company):
                 parts.append(frame["content"])
     answer = "".join(parts).strip()
     assert done and answer.count("?") >= 3, f"The offline assistant did not return three questions: {answer}"
-    fact_terms = [company["name"], company["domain"], *company["industry"].split()]
+    fact_terms = [company["name"], company["domain"], *company["industry"].split(), *company["business_units"]]
     assert any(term.lower() in answer.lower() for term in fact_terms), f"No company facts in answer: {answer}"
     print(f"Offline copilot returned three questions using the saved company brief ({len(answer)} characters).", flush=True)
 
@@ -88,7 +89,8 @@ try:
     auth = {"Authorization": "Bearer " + session["access_token"]}
     auth["X-Workspace-Id"] = api("/api/workspaces", headers=auth)["workspaces"][0]["id"]
     record = api("/api/records/company", {"company": {"name": "Offline Example", "domain": "offline.example",
-                                                       "industry": "Office furniture"}}, auth)
+                                                       "industry": "Office furniture",
+                                                       "business_units": ["Manufacturing", "Installation"]}}, auth)
     company_id = record.get("id") or record["company_id"]
     grant = api("/api/mcp/tokens", {"name": "Offline QA", "capabilities": ["records:read"]}, auth)
     request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
