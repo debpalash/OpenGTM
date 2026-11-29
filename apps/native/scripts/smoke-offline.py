@@ -62,7 +62,8 @@ def check_offline_assistant(auth, company):
                 parts.append(frame["content"])
     answer = "".join(parts).strip()
     assert done and answer.count("?") >= 3, f"The offline assistant did not return three questions: {answer}"
-    assert any(term in answer.lower() for term in ("office", "furniture")), f"No company facts in answer: {answer}"
+    fact_terms = [company["name"], company["domain"], *company["industry"].split()]
+    assert any(term.lower() in answer.lower() for term in fact_terms), f"No company facts in answer: {answer}"
     print(f"Offline copilot returned three questions using the saved company brief ({len(answer)} characters).", flush=True)
 
 
