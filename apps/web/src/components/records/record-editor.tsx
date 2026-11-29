@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
+import { OPEN_QUICK_CHAT } from "@/components/quick-chat/events"
 import { useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import {
   Building2,
@@ -379,6 +380,14 @@ export function RecordEditor({
             )}
             {record && (
               <div className="record-inspector-meta">
+                {kind === "company" && !editing && (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    const details = [factText(record.fields.domain), factText(record.fields.industry)].filter(Boolean).join(", ")
+                    const draft = `What should I ask ${name}${details ? ` (${details})` : ""} on a first call?`
+                    onClose()
+                    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(OPEN_QUICK_CHAT, { detail: { draft } })))
+                  }}>Ask Assistant</Button>
+                )}
                 {kind === "person" && !editing && !readOnly && !!factText(record.fields.email) && <Button size="sm" variant="outline" disabled={verifying} onClick={() => void verifyContact()}>{verifying ? "Verifying…" : "Verify email"}</Button>}
                 {verifyStatus && <span role="status">{verifyStatus}</span>}
                 {kind === "person" && !editing && !readOnly && <Button size="sm" variant="outline" onClick={() => setEnrolling(true)}>Review enrollment</Button>}

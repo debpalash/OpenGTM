@@ -13,8 +13,10 @@ declare global {
   interface Window {
     openGTMDesktop?: {
       mac: boolean
+      agentCliPath?: string
       localEngine: boolean
       installServer(options: ServerInstall): Promise<ServerInstalled>
+      onQuickChat?(callback: () => void): () => void
       onInstallProgress(callback: (phase: string) => void): () => void
       protectSession(server: string, token: string): string | null
       restoreSession(server: string, ciphertext: string): string | null

@@ -144,7 +144,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               <Square className="size-3.5 fill-current" />
             </button>
           ) : (
-            <button type="button" onClick={() => onSend()} disabled={!value.trim() || menuOpen} aria-label="Send" title="Send (Enter) · New line (Shift+Enter)"
+            <button type="button" onClick={() => onSend()} disabled={!value.trim() || menuOpen} aria-label="Send" aria-keyshortcuts="Enter" title="Send (Enter) · New line (Shift+Enter)"
               className="gtm-send flex size-9 items-center justify-center rounded-full transition-transform enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-35 ml-auto">
               <ArrowUp className="size-4" />
             </button>

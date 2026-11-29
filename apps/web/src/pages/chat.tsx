@@ -267,12 +267,18 @@ function CopyBtn({ content }: { content: string }) {
 
 // ── Main Chat Page ────────────────────────────────────────────────
 
-export default function ChatPage() {
+interface ChatPageProps {
+  activeConvId: string | null
+  onConversationCreated: (id: string) => void
+  compact: boolean
+  request?: { draft?: string }
+}
+
+export default function ChatPage({ activeConvId, onConversationCreated, compact, request }: ChatPageProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
-  const activeConvId = searchParams.get("id")
-  const draft = searchParams.get("draft")
+  const draft = compact ? null : searchParams.get("draft")
 
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -290,8 +296,21 @@ export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<ComposerHandle>(null)
   const editRef = useRef<HTMLTextAreaElement>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const appliedRequest = useRef<ChatPageProps["request"]>(undefined)
   const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    if (!request || appliedRequest.current === request) return
+    appliedRequest.current = request
+    if (request.draft) {
+      const suggestion = request.draft
+      setInput(previous => previous.trim() ? `${previous}\n${suggestion}` : suggestion)
+    }
+    if (isLoading) document.querySelector<HTMLButtonElement>("#workspace-assistant button[aria-label=\"Stop generating\"]")?.focus()
+    else inputRef.current?.focus()
+  }, [request, isLoading])
+
+  useEffect(() => () => { abortRef.current?.abort() }, [])
 
   useEffect(() => {
     if (!draft || activeConvId) return
@@ -303,6 +322,7 @@ export default function ChatPage() {
   }, [activeConvId, draft, location.hash, navigate, searchParams])
 
   useEffect(() => {
+    if (compact) return
     const onDraft = (event: Event) => {
       const nextDraft = (event as CustomEvent<{ draft?: string }>).detail?.draft
       if (!nextDraft) return
@@ -311,7 +331,7 @@ export default function ChatPage() {
     }
     window.addEventListener(CHAT_DRAFT_EVENT, onDraft)
     return () => window.removeEventListener(CHAT_DRAFT_EVENT, onDraft)
-  }, [])
+  }, [compact])
 
   const { data: detailData, isLoading: isLoadingMessages } = useConversationMessages(activeConvId)
 
@@ -320,7 +340,8 @@ export default function ChatPage() {
 
   // Smooth scroll to bottom
   const scrollToBottom = useCallback(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    const transcript = scrollRef.current
+    if (transcript) transcript.scrollTop = transcript.scrollHeight
   }, [])
 
   useEffect(() => { scrollToBottom() }, [displayMessages.length, streamingContent, streamingTool, scrollToBottom])
@@ -359,9 +380,10 @@ export default function ChatPage() {
 
     try {
       await streamChat(history, currentConvId, (event) => {
+        if (ac.signal.aborted) return
         if (event.conversation_id && !currentConvId) {
           currentConvId = event.conversation_id
-          navigate(`/chat?id=${currentConvId}`, { replace: true })
+          onConversationCreated(currentConvId)
           queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all })
         }
         if (event.content) { partialContent += event.content; setStreamingContent(prev => prev + event.content) }
@@ -411,7 +433,7 @@ export default function ChatPage() {
       abortRef.current = null
       setIsLoading(false)
       setStreamingTool(null)
-      inputRef.current?.focus()
+      if (document.activeElement?.closest("#workspace-assistant")) inputRef.current?.focus()
       if (paused) {
         // Leave streamingContent + confirmations visible; the gate drives the
         // next step. Do NOT clear them here.
@@ -440,7 +462,7 @@ export default function ChatPage() {
         setOptimisticMessages([])
       }
     }
-  }, [activeConvId, navigate])
+  }, [activeConvId, onConversationCreated])
 
   // ── Send ──
 
@@ -518,16 +540,6 @@ export default function ChatPage() {
     await sendMessages(history, [], { approvedToolCalls })
   }, [confirmations, pausedHistory, sendMessages])
 
-  useEffect(() => {
-    setOptimisticMessages([])
-    setStreamingContent("")
-    setStreamingTool(null)
-    setEditingMsgId(null)
-    setConfirmations([])
-    setReasoningSteps([])
-    setPausedHistory([])
-  }, [activeConvId])
-
   // Last assistant index for regenerate button
   const lastAssistantIdx = (() => {
     for (let i = displayMessages.length - 1; i >= 0; i--) {
@@ -545,9 +557,16 @@ export default function ChatPage() {
       onSend={handleSend}
       onStop={handleStop}
       isLoading={isLoading}
-      variant={isHome ? "hero" : "dock"}
+      variant={isHome && !compact ? "hero" : "dock"}
     />
   )
+
+  if (isHome && compact) {
+    return <div className="flex h-full min-h-0 flex-col justify-end p-3">
+      <div className="flex flex-1 items-center justify-center text-muted-foreground" aria-hidden="true"><Bot className="size-8" /></div>
+      {composer}
+    </div>
+  }
 
   if (isHome) {
     return (
@@ -562,7 +581,8 @@ export default function ChatPage() {
 
   return (
     <div className="gtm-chat h-full min-h-0 relative bg-background w-full overflow-hidden flex flex-col">
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-smooth" ref={scrollRef}>
+      <div role="log" aria-label="Conversation" aria-live="off" className="flex-1 min-h-0 overflow-y-auto scroll-smooth" ref={scrollRef}>
+        <span role="status" className="sr-only">{isLoading ? "Assistant responding" : displayMessages.at(-1)?.role === "assistant" ? "Assistant response ready" : ""}</span>
         <div className="max-w-4xl mx-auto pb-44 pt-6 px-3">
 
           {/* ── Loading ── */}
@@ -779,7 +799,6 @@ export default function ChatPage() {
             </div>
           ))}
 
-          <div ref={bottomRef} />
         </div>
       </div>
 
@@ -787,9 +806,9 @@ export default function ChatPage() {
       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background from-60% to-transparent pointer-events-none">
         <div className="mx-auto flex max-w-4xl flex-col items-center px-3 pb-4 pt-8 pointer-events-auto">
           {composer}
-          <div className="text-center mt-2.5 text-xs text-muted-foreground/60 select-none">
+          {!compact && <div className="text-center mt-2.5 text-xs text-muted-foreground/60 select-none">
             OpenGTM agents can make mistakes. Consider verifying important information.
-          </div>
+          </div>}
         </div>
       </div>
     </div>

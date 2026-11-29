@@ -29,6 +29,12 @@ The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 
 
 The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
 
+## Quick chat in development builds
+
+While signed in, open the chat bubble to ask a question from the current page. In a company record, **Ask Assistant** prepares a first-call question using the company's name, domain and industry. Edit the draft and choose **Send** when ready. Press **Escape** in the panel to return to the page, or choose **Open full assistant** to continue in the same conversation.
+
+On desktop, choose **Quick chat** from the Workspace menu or the tray. Enable **Global quick chat shortcut** in the Workspace menu to summon it from another app with **Ctrl+Shift+Space** (**⌘⇧Space** on macOS). In the browser, the same shortcut works while OpenGTM has focus.
+
 ## Connect a desktop or phone
 
 Enter the origin of the server, for example `https://gtm.example.org`, then sign in with an account on that server. Browser-based self-hosting instructions are in the [repository guide](../../README.md#run-it). If the backend restricts CORS, include the origins you support in its comma-separated `CORS_ORIGINS`, alongside the website origin. Desktop uses `opengtm-app://workspace`, Android uses `https://localhost`, and iOS uses `capacitor://localhost`. The reverse proxy must pass API requests, events and WebSocket upgrades.
@@ -62,7 +68,7 @@ docker run --rm --network none --mount "type=bind,source=$((Resolve-Path apps/na
 
 ## Connect an agent
 
-In **Settings → Agents → Agent access**, a workspace administrator can create a 30-day credential for reading accepted Company fields, copy it once, and revoke it. Supply that credential as `OPENGTM_MCP_TOKEN` in the MCP client process environment. Treat the token as a secret. Generated configurations contain only the executable and arguments.
+In **Settings → Agents → Agent access**, a workspace administrator can create a 30-day credential for reading accepted Company fields, copy it once, and revoke it. Supply the credential through the `OPENGTM_MCP_TOKEN` environment variable of the client process. Under **Connect a client**, copy the configuration for Claude Code, Codex, Cursor, or VS Code, or choose **Terminal** to list the available tools. Each configuration refers to the environment variable by name. The managed Windows engine uses the local profile. For a remote server, confirm its MCP gateway URL with the administrator.
 
 The Windows CLI ships at `resources\engine\opengtm.exe` inside the installation. The following examples assume its directory is on your shell's path. Developers can also run `node apps/native/cli.mjs` from the repository root.
 
@@ -72,6 +78,7 @@ opengtm --profile local agent-config
 opengtm --profile local mcp
 opengtm profile add team https://gtm.example.org/mcp
 opengtm --profile team agent-config
+opengtm --endpoint https://gtm.example.org/mcp agent-config codex
 ```
 
 Use the output of `agent-config` in a client that supports stdio MCP. The optional `opengtm --profile local agent claude "Read Company ID …"` adapter requires a separately installed and authenticated Claude CLI. The protocol bridge also works independently of that adapter.
