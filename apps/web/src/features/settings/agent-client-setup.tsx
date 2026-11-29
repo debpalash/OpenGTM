@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { copyText } from "@/lib/insecure-context"
@@ -16,6 +16,7 @@ const clients = {
 type Client = keyof typeof clients
 
 export function AgentClientSetup() {
+  const clientId = useId()
   const origin = connection ?? window.location.origin
   const [endpoint, setEndpoint] = useState(origin + "/mcp")
   const [client, setClient] = useState<Client>("claude")
@@ -40,12 +41,12 @@ export function AgentClientSetup() {
         <p className="text-muted-foreground">Connected to {origin}. Confirm the MCP URL with your server administrator. Self-hosted servers must enable the MCP gateway.</p>
         {error && <p role="alert">{error}</p>}
       </>}
-      <label className="grid gap-1">Client
-        <select value={client} onChange={e => { setClient(e.target.value as Client); setCopyFailed(false) }}
+      <div className="grid gap-1"><label htmlFor={clientId}>Client</label>
+        <select id={clientId} value={client} onChange={e => { setClient(e.target.value as Client); setCopyFailed(false) }}
           className="h-9 rounded-md border bg-background px-2 text-foreground">
           {Object.entries(clients).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
         </select>
-      </label>
+      </div>
       <p>Set <code>OPENGTM_MCP_TOKEN</code> in the environment that starts {client === "terminal" ? "your terminal command" : clients[client].name}.
         {!window.openGTMDesktop?.agentCliPath && <> Put the OpenGTM CLI on that machine’s PATH.</>}</p>
       {snippet && <>
