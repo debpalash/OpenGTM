@@ -3,11 +3,10 @@ import { PageHeader } from "@/design-system/patterns/workbench"
 import React, { useState } from "react"
 import { toast } from "@/lib/notify"
 import {
-  MessageSquare, Zap, Users, Send, Copy, RefreshCw,
+  Zap, Copy, RefreshCw,
   Mail, CheckCircle2,
 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -94,7 +93,6 @@ export default function CampaignsPage() {
     <div className="flex flex-col">
       <PageHeader
         title="Campaigns"
-        description="Generate AI-personalized outreach emails from your scored leads."
       />
       <div className="space-y-4 p-4">
       {/* Controls */}
@@ -203,70 +201,6 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* Feature Cards */}
-      {emails.length === 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <MessageSquare className="size-4" />
-                AI Personalization
-              </CardTitle>
-              <CardDescription>
-                Each email is uniquely crafted using the lead's company data, industry, and size.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant="secondary">Ready</Badge>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Send className="size-4" />
-                One-Click Copy
-              </CardTitle>
-              <CardDescription>
-                Copy personalized emails to clipboard. Paste into Gmail, Outlook, or your CRM.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant="secondary">Ready</Badge>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Users className="size-4" />
-                Batch Generation
-              </CardTitle>
-              <CardDescription>
-                Generate emails for your top-scored leads in bulk with one click.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant="secondary">Ready</Badge>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Zap className="size-4" />
-                Smart Scoring
-              </CardTitle>
-              <CardDescription>
-                Hot leads get priority. Filter by tier to focus your outreach efforts.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant="secondary">Ready</Badge>
-            </CardContent>
-          </Card>
-        </div>
-      )}
       </div>
     </div>
   )

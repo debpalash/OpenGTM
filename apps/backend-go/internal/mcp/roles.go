@@ -12,6 +12,7 @@ import (
 // Capability vocabulary (services/mcp/auth.py), verbatim.
 const (
 	CapLeadsRead        = "leads:read"
+	CapRecordsRead      = "records:read"
 	CapLeadsWrite       = "leads:write"
 	CapSequencesEnroll  = "sequences:enroll"
 	CapWorkbooksWrite   = "workbooks:write"
@@ -36,7 +37,7 @@ var (
 		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
 	// AdminOnlyCaps demand the workspace admin role (owner passes).
 	AdminOnlyCaps = capSet(CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
-	AllCaps       = capSet(CapLeadsRead, CapLeadsWrite, CapSequencesEnroll, CapWorkbooksWrite,
+	AllCaps       = capSet(CapLeadsRead, CapRecordsRead, CapLeadsWrite, CapSequencesEnroll, CapWorkbooksWrite,
 		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
 )
 

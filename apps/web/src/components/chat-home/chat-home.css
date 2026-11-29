@@ -39,8 +39,7 @@
 .gtm-composer-box,
 .gtm-slash-menu,
 .gtm-chat-card,
-.gtm-chat-recent,
-.gtm-chat-pill {
+.gtm-chat-recent {
   background: var(--gtm-chat-glass);
   border: 1px solid var(--gtm-chat-edge);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -56,19 +55,9 @@
 .gtm-slash-icon, .gtm-composer-tool { background: var(--gtm-chat-hover); color: var(--muted-foreground); }
 .gtm-composer-tool:hover { color: var(--foreground); }
 .gtm-send { background: var(--foreground); color: var(--background); }
-.gtm-kbd { font: 500 10.5px var(--gtm-font-sans); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--gtm-chat-edge); background: var(--gtm-chat-hover); }
-
-.gtm-chat-pill { color: var(--foreground); transition: background-color 150ms, transform 150ms var(--gtm-ease-out, ease-out); }
-.gtm-chat-pill:hover { background: var(--gtm-chat-glass-strong); transform: translateY(-1px); }
-.gtm-chat-pill svg { color: var(--muted-foreground); }
-.gtm-composer-pills { scrollbar-width: none; }
-
 .gtm-chat-card, .gtm-chat-recent { transition: background-color 150ms, box-shadow 200ms, transform 200ms var(--gtm-ease-out, ease-out); }
 .gtm-chat-card:hover, .gtm-chat-recent:hover { background: var(--gtm-chat-glass-strong); box-shadow: var(--gtm-chat-shadow); transform: translateY(-1px); }
-.gtm-chat-card:focus-visible, .gtm-chat-pill:focus-visible, .gtm-chat-recent:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--gtm-focus-ring); }
-/* One quiet tone for every card icon; the words carry the meaning. */
-.gtm-chat-card-icon { color: var(--foreground); background: var(--gtm-well); }
-
+.gtm-chat-card:focus-visible, .gtm-chat-recent:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--gtm-focus-ring); }
 /* Mascot */
 .gtm-chat-mascot { width: 148px; height: auto; overflow: visible; }
 .gtm-chat-mascot * { transform-box: fill-box; }
@@ -88,5 +77,5 @@
 @keyframes gtm-mascot-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gtm-chat-mascot *, .gtm-chat-pill, .gtm-chat-card, .gtm-chat-recent { animation: none !important; transition: none !important; }
+  .gtm-chat-mascot *, .gtm-chat-card, .gtm-chat-recent { animation: none !important; transition: none !important; }
 }

@@ -6,6 +6,8 @@ import {
 } from "@/components/ui/command"
 import { Users, Download, Moon, Sun, Plus, ListChecks } from "lucide-react"
 import { useLeads } from "@/lib/hooks"
+import { downloadLeadsCSV } from "@/lib/api"
+import { toast } from "@/lib/notify"
 import { useTheme } from "@/design-system/theme/use-theme"
 import { NAVIGATION_AREAS, UTILITY_NAVIGATION } from "@/components/app-shell/navigation"
 import { writeDismissed } from "@/features/onboarding/onboarding-steps"
@@ -78,7 +80,10 @@ export function CommandMenuContent({ open, setOpen }: { open: boolean; setOpen: 
             <ListChecks className="mr-2 size-4" />
             Show setup guide
           </CommandItem>
-          <CommandItem onSelect={() => { window.open("/api/export/csv", "_blank"); setOpen(false) }}>
+          <CommandItem onSelect={() => {
+            setOpen(false)
+            void downloadLeadsCSV().catch(() => toast.error("Couldn’t export leads"))
+          }}>
             <Download className="mr-2 size-4" />
             Export CSV
           </CommandItem>

@@ -172,11 +172,10 @@ export default function AnalyticsPage() {
   const softPct = (pct: number, count: number) => (pct <= 0 && count > 0 ? "<1%" : `${pct}%`)
   const qualifiedCount = (pipeline?.statuses?.["qualified"] || 0) + (pipeline?.statuses?.["converted"] || 0)
 
-  const description = scope === "current" ? "Companies, people and workbook enrichment activity." : "Historical lead pipeline and enrichment performance."
-  if (allUnavailable) return <div className="workbench-page"><PageHeader title="Analytics" description={description} /><ErrorState title="Analytics is temporarily unavailable" error={requests.find(query => query.isError)?.error} retry={retry} /></div>
+  if (allUnavailable) return <div className="workbench-page"><PageHeader title="Analytics" /><ErrorState title="Analytics is temporarily unavailable" error={requests.find(query => query.isError)?.error} retry={retry} /></div>
   if (allLoading) return (
     <div className="p-3 space-y-3" role="status" aria-label="Loading analytics">
-      <PageHeader title="Analytics" description="Historical lead pipeline and enrichment performance." />
+      <PageHeader title="Analytics" />
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
         {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
       </div>
@@ -191,7 +190,7 @@ export default function AnalyticsPage() {
     <div className="h-full overflow-y-auto">
       <div className="p-3 space-y-3 max-w-[1600px] mx-auto">
 
-        <PageHeader title="Analytics" description={description} actions={<Link to="/overview" className="workbench-text-action">Company & people overview</Link>} />
+        <PageHeader title="Analytics" actions={<Link to="/overview" className="workbench-text-action">Company & people overview</Link>} />
         {staleCount > 0 && <div className="overview-notice" role="alert">The latest refresh failed for {staleCount === 1 ? "one section" : `${staleCount} sections`}. Showing the last successful data, which may be out of date. <button type="button" onClick={retryFailed}>Retry</button></div>}
         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           {hasCurrent && hasLegacy ? (
@@ -447,11 +446,17 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
   const rec = overview.records!, act = overview.activity, spend = overview.spend, providers = overview.providers ?? []
   const ran = (act?.cells_filled ?? 0) + (act?.cells_no_data ?? 0)
   const days = act?.by_day.map(d => ({ day: d.date, filled: d.filled, no_data: d.no_data })) ?? []
-  const nothing = rec.companies === 0 && rec.people === 0 && ran === 0
+  const emptyWorkspace = rec.companies === 0 && rec.people === 0 && act?.workbooks === 0
+    && act.workbooks_run === 0 && act.running_workbooks === 0 && act.failed_workbooks === 0
+    && ran === 0 && !days.some(day => day.filled || day.no_data)
+    && spend?.window_usd === 0 && spend.total_usd === 0 && overview.providers?.length === 0
+  if (emptyWorkspace) return <div className="overview-notice flex items-center justify-between gap-3">
+    <span>No activity yet</span>
+    <Link to="/companies" className="workbench-text-action">Add companies</Link>
+  </div>
   const loaded = { data: overview, isError: false }
   return (
     <div className="space-y-3">
-      {nothing && <div className="overview-notice" role="status">No companies, people or workbook activity in this workspace yet. Import a sample or run a workbook and the figures appear here.</div>}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
         <Metric label="Companies" value={fmt(rec.companies)} icon={Database} sub={`${fmt(rec.companies_needing_domain)} need a domain`} />
         <Metric label="People" value={fmt(rec.people)} icon={Users} sub={`${fmt(rec.people_with_email)} with email`} />

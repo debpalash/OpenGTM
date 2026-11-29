@@ -6,26 +6,116 @@
 // so every same-origin /api request (and /auth/me) carries the right headers and
 // 401s funnel through a single logout handler.
 
+import { randomId } from "./insecure-context"
 import { rememberNextStep } from "@/lib/notify"
+import { backendUrl, connection, profileKey } from "./native-connection"
 
-const TOKEN_KEY = "yupcha_token"
-const WS_KEY = "yupcha_workspace_id"
+export const TOKEN_KEY = profileKey("yupcha_token")
+const WS_KEY = profileKey("yupcha_workspace_id")
+const desktop = connection ? window.openGTMDesktop : undefined
+interface DesktopSession { token: string; refresh?: string; loginId: string }
+let cachedSession: { stored: string; session: DesktopSession | null } | undefined
 // Each tab keeps the workspace it actually displays. localStorage remembers the
 // preference for new tabs; another tab must not redirect this tab's API headers.
 let tabWorkspace: string | null | undefined
 
 let unauthorizedHandler: (() => void) | null = null
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+function decryptSession(stored: string): DesktopSession | null {
+  if (!desktop || !connection) return null
+  const raw = desktop.restoreSession(connection, stored)
+  if (!raw) return null
+  try {
+    const session = JSON.parse(raw)
+    return typeof session.token === "string" && typeof session.loginId === "string" ? session : null
+  } catch { return null }
 }
 
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
+export function sameDesktopLogin(before: string | null, after: string | null): boolean {
+  if (!desktop || !before || !after) return false
+  const old = decryptSession(before)
+  return !!old && old.loginId === decryptSession(after)?.loginId
+}
+
+function saveDesktopSession(session: DesktopSession) {
+  const raw = JSON.stringify(session)
+  const stored = desktop!.protectSession(connection!, raw)
+  if (stored) {
+    localStorage.setItem(TOKEN_KEY, stored)
+    sessionStorage.removeItem(TOKEN_KEY)
+  } else {
+    // A desktop without an OS keyring keeps the session for this window.
+    sessionStorage.setItem(TOKEN_KEY, raw)
+    localStorage.removeItem(TOKEN_KEY)
+  }
+  cachedSession = { stored: stored ?? raw, session }
+}
+
+function readDesktopSession(): DesktopSession | null {
+  const temporary = sessionStorage.getItem(TOKEN_KEY)
+  const stored = temporary ?? localStorage.getItem(TOKEN_KEY)
+  if (!stored) return null
+  if (cachedSession?.stored === stored) return cachedSession.session
+  if (temporary) {
+    // Earlier desktop builds kept the access token directly in sessionStorage.
+    let session: DesktopSession
+    try { session = JSON.parse(temporary) } catch { session = { token: temporary, loginId: randomId() } }
+    if (!session || typeof session.token !== "string") return null
+    saveDesktopSession(session)
+    return session
+  }
+  const session = decryptSession(stored)
+  cachedSession = { stored, session }
+  return session
+}
+
+export function getToken(): string | null {
+  if (desktop) return readDesktopSession()?.token ?? null
+  return (connection ? sessionStorage : localStorage).getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string, refresh?: string): void {
+  if (desktop) saveDesktopSession({ token, refresh, loginId: randomId() })
+  else (connection ? sessionStorage : localStorage).setItem(TOKEN_KEY, token)
+}
+
+function needsRenewal(token: string): boolean {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
+    return JSON.parse(atob(payload)).exp * 1000 <= Date.now() + 30_000
+  } catch { return false }
+}
+
+let pendingRenewal: { token: string; promise: Promise<string> } | undefined
+async function renewSession(current: DesktopSession): Promise<string> {
+  if (pendingRenewal?.token === current.token) return pendingRenewal.promise
+  const renew = async () => {
+    const response = await fetch("/auth/refresh", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: current.refresh })
+    })
+    const data = response.ok ? await response.json() : null
+    const latest = readDesktopSession()
+    if (latest?.loginId !== current.loginId) throw new Error("Sign-in changed.")
+    if (latest.token !== current.token) return latest.token
+    if (!data || typeof data.access_token !== "string") {
+      if (response.status === 401) { clearToken(); unauthorizedHandler?.() }
+      throw new Error("Could not renew the session.")
+    }
+    saveDesktopSession({ ...current, token: data.access_token, refresh: data.refresh_token ?? current.refresh })
+    return data.access_token as string
+  }
+  const promise = renew()
+  pendingRenewal = { token: current.token, promise }
+  try { return await promise } finally {
+    if (pendingRenewal?.promise === promise) pendingRenewal = undefined
+  }
 }
 
 export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
+  cachedSession = undefined
+  if (!connection || desktop) localStorage.removeItem(TOKEN_KEY)
+  if (connection) sessionStorage.removeItem(TOKEN_KEY)
 }
 
 export function getActiveWorkspace(): string | null {
@@ -88,13 +178,27 @@ export function installFetchInterceptor(): void {
   const orig = window.fetch.bind(window)
 
   window.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const url = urlOf(input)
-    if (!needsAuth(url)) return orig(input as RequestInfo, init)
+    const raw = urlOf(input)
+    const parsed = new URL(raw, window.location.href)
+    const route = parsed.pathname + parsed.search
+    const routed = connection && parsed.origin === window.location.origin &&
+      /^\/(api|auth|scim|admin)(\/|$)/.test(parsed.pathname)
+    const dest = routed ? backendUrl(route) : raw
+    const request = routed && input instanceof Request ? new Request(dest, input) : routed ? dest : input
+    if (routed) init = { ...init, redirect: "error", credentials: "omit" }
+    if (parsed.origin !== window.location.origin || !needsAuth(route)) return orig(request, init)
 
     const headers = new Headers(
       init.headers ?? (input instanceof Request ? input.headers : undefined)
     )
-    const token = getToken()
+    let token = getToken()
+    if (token && desktop && needsRenewal(token)) {
+      const current = readDesktopSession()
+      if (current?.refresh && (!headers.has("Authorization") || headers.get("Authorization") === `Bearer ${token}`)) {
+        token = await renewSession(current)
+        headers.set("Authorization", `Bearer ${token}`)
+      }
+    }
     if (token && !headers.has("Authorization")) {
       headers.set("Authorization", `Bearer ${token}`)
     }
@@ -103,8 +207,8 @@ export function installFetchInterceptor(): void {
       headers.set("X-Workspace-Id", ws)
     }
 
-    const res = await orig(input as RequestInfo, { ...init, headers })
-    if (res.status === 401) {
+    const res = await orig(request, { ...init, headers })
+    if (res.status === 401 && token && headers.get("Authorization") === `Bearer ${token}` && token === getToken()) {
       clearToken()
       unauthorizedHandler?.()
     }

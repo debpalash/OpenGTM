@@ -1,0 +1,44 @@
+body:has(.desktop-caption) {
+  --caption-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 144px)));
+}
+body:has(.desktop-caption[data-mac="true"]) {
+  --caption-right: 0px;
+}
+.desktop-caption-drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 36px;
+  z-index: 25;
+  app-region: drag;
+}
+.desktop-caption button {
+  position: fixed;
+  top: 2px;
+  right: calc(var(--caption-right) + 4px);
+  z-index: 29;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  app-region: no-drag;
+}
+.desktop-caption button:hover, .desktop-caption button:focus-visible {
+  background: var(--accent);
+  color: var(--foreground);
+}
+body:has(.gtm-topbar) .desktop-caption-drag { display: none; }
+body:has(.desktop-caption) .gtm-topbar {
+  min-height: 36px;
+  padding-right: calc(var(--caption-right) + 46px);
+  app-region: drag;
+}
+body:has(.desktop-caption) .gtm-topbar :is(button, a, input, [role="status"], [role="button"]) {
+  app-region: no-drag;
+}
+body:has(.desktop-caption[data-mac="true"]) [data-slot="sidebar-header"] {
+  padding-top: 32px;
+}
+html[data-dark-caption] .desktop-caption button { color: #dbe6f8; }
+html[data-dark-caption] .desktop-caption button:is(:hover, :focus-visible) { background: #35435b; }

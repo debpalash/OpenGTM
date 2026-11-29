@@ -37,22 +37,12 @@ export function ProviderSettingsPanel() {
 
   return (
     <section
-      aria-labelledby="provider-settings-title"
+      aria-label="AI providers"
       className="provider-settings space-y-3"
     >
-      <div>
-        <h2 id="provider-settings-title" className="text-sm font-medium">
-          LLM Providers
-        </h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          Instance-wide models for extraction, scoring, and outreach. An
-          instance admin manages these settings across workspaces.
-        </p>
-      </div>
       {isError && data && (
         <div role="alert" className="text-xs text-destructive">
-          The latest provider settings could not be loaded. Showing the last
-          confirmed settings.{" "}
+          Showing saved settings.{" "}
           <button
             type="button"
             className="underline"
@@ -66,18 +56,18 @@ export function ProviderSettingsPanel() {
         <ErrorState error={error} retry={() => void refetch()} />
       ) : isLoading ? (
         <div
-          className="grid gap-3 md:grid-cols-2"
+          className="provider-list"
           aria-label="Loading provider settings"
         >
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-48" />
+            <Skeleton key={i} className="h-12" />
           ))}
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-2 rounded-md border p-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-44 flex-1 space-y-1">
-              <Label htmlFor="provider-search" className="text-xs">
+              <Label htmlFor="provider-search" className="sr-only">
                 Search AI providers
               </Label>
               <div className="relative">
@@ -90,12 +80,12 @@ export function ProviderSettingsPanel() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   className="pl-7"
-                  placeholder="Provider, model, or plan"
+                  placeholder="Search providers"
                 />
               </div>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="provider-filter" className="text-xs">
+              <Label htmlFor="provider-filter" className="sr-only">
                 Configuration
               </Label>
               <NativeSelect
@@ -108,7 +98,7 @@ export function ProviderSettingsPanel() {
                 <option value="available">Not configured</option>
               </NativeSelect>
             </div>
-            <p role="status" className="pb-2 text-xs text-muted-foreground">
+            <p role="status" className="sr-only">
               {matching.size} of {providers.length} providers
             </p>
           </div>
@@ -134,7 +124,7 @@ export function ProviderSettingsPanel() {
               </div>
             )
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="provider-list">
             {sorted.map((provider) => (
               <div key={provider.id} hidden={!matching.has(provider.id)}>
                 <ProviderCard provider={provider} />

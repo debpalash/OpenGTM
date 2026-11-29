@@ -98,7 +98,12 @@ export type EmailState =
   | "missing"
 export function emailState(record: SharedRecord): EmailState {
   if (!factText(record.fields.email)) return "missing"
-  const raw = record.fields.email_verify_status || record.fields.email_verify
+  const key = record.fields.email_verify_status ? "email_verify_status" : "email_verify"
+  const checked = record.field_owners?.[key]?.updated_at
+  const emailUpdated = record.field_owners?.email?.updated_at
+  if (checked && emailUpdated && Date.parse(emailUpdated) > Date.parse(checked)) return "unverified"
+  const raw = record.fields[key]
+  if (raw && typeof raw === "object" && "email" in raw && factText(raw.email).toLowerCase() !== factText(record.fields.email).toLowerCase()) return "unverified"
   const status = factText(
     raw && typeof raw === "object" && !Array.isArray(raw) && "status" in raw
       ? raw.status

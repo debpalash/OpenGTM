@@ -1,3 +1,4 @@
+import { CompanyMark } from "@/features/records/company-mark"
 import { copyText } from "@/lib/insecure-context"
 /**
  * Workbook Editor — Hybrid model.
@@ -122,7 +123,7 @@ function CellStatus({ status, error }: { status?: string; error?: string | null 
 // workbook to that service on page view.
 function Favicon({ domain }: { domain?: string }) {
   if (!domain) return null
-  return <Globe aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+  return <CompanyMark fields={{ domain, name: domain }} />
 }
 
 // ── Column Progress Bar ────────────────────────────────────────────────
@@ -352,7 +353,7 @@ function EditableCell({
 }
 // ── Type-Aware Cell Formatters ──────────────────────────────────────────
 
-function TypedCellValue({ value, fieldName }: { value: string; fieldName: string }) {
+function TypedCellValue({ value, fieldName, accountDomain }: { value: string; fieldName: string; accountDomain?: string }) {
   if (!value || value === "") return <span className="text-muted-foreground/30">—</span>
 
   // URL fields → clickable link with favicon showing domain only
@@ -365,7 +366,7 @@ function TypedCellValue({ value, fieldName }: { value: string; fieldName: string
         : domain
       return (
         <span className="inline-flex items-center gap-1.5 min-w-0">
-          <Favicon domain={domain} />
+          <Favicon domain={fieldName === "website" && accountDomain ? accountDomain : domain} />
           <a href={url} target="_blank" rel="noopener" onClick={e => e.stopPropagation()}
             className="text-[var(--gtm-link)] hover:text-blue-300 hover:underline truncate text-sm">
             {display}
@@ -917,7 +918,7 @@ export default function WorkbookEditorPage() {
                 <EditableCell
                   value={value}
                   displayOverride={strVal && TYPED_FIELDS.has(leadField)
-                    ? <TypedCellValue value={strVal} fieldName={leadField} />
+                    ? <TypedCellValue value={strVal} fieldName={leadField} accountDomain={String((row.original.data || row.original.lead).domain || "")} />
                     : undefined}
                   isEditable={true}
                   onSave={(v) => {

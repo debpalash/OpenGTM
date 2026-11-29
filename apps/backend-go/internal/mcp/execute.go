@@ -10,7 +10,7 @@ import (
 
 // toolCapability returns the capability of a catalog tool ("" = unknown tool).
 func toolCapability(name string) string {
-	for _, t := range Specs {
+	for _, t := range publicSpecs {
 		if t.Name == name {
 			return t.Capability
 		}

@@ -143,6 +143,7 @@ func LoadSMTP(ctx context.Context, r *secrets.Resolver, workspaceID string) SMTP
 // SMTPUpdate carries the optional fields of PUT /smtp/config; nil means
 // "leave unchanged".
 type SMTPUpdate struct {
+	Footer     *string
 	Host       *string
 	Port       *int
 	Email      *string
@@ -162,6 +163,9 @@ type Setter interface {
 func SetSMTP(ctx context.Context, s Setter, workspaceID string, u SMTPUpdate) error {
 	type kv struct{ k, v string }
 	var items []kv
+	if u.Footer != nil {
+		items = append(items, kv{"OUTREACH_FOOTER", *u.Footer})
+	}
 	if u.Host != nil {
 		items = append(items, kv{"SMTP_HOST", *u.Host})
 	}

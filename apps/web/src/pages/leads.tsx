@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge"
 import { DataTable, type DataTableColumnDef } from "@/components/data-table"
 import { useLeads, useStats, useFilters, useUpdateStatus, useUpdateLead, useDeleteLead, useCollect, useAudiences, useCreateAudience, useDeleteAudience } from "@/lib/hooks"
 import {
-  exportCSVUrl, fetchSimilarLeads, runDedup, mergeDuplicates, bulkEnrich,
+  downloadLeadsCSV, fetchSimilarLeads, runDedup, mergeDuplicates, bulkEnrich,
   type Lead, type SimilarLeads, type DedupResult, type DedupSuggestion,
 } from "@/lib/api"
 import { EditableCell } from "@/components/editable-cell"
@@ -587,11 +587,10 @@ export default function LeadsPage() {
           <Button variant="outline" size="sm" onClick={() => refetch()} className="h-7 w-7 p-0">
             <RefreshCw className="size-3" />
           </Button>
-          <a href={exportCSVUrl(filters)} download>
-            <Button variant="outline" size="sm" className="h-7 w-7 p-0">
-              <Download className="size-3" />
-            </Button>
-          </a>
+          <Button variant="outline" size="sm" className="h-7 w-7 p-0" aria-label="Export leads as CSV"
+            onClick={() => void downloadLeadsCSV(filters).catch(() => toast.error("Couldn’t export leads"))}>
+            <Download className="size-3" />
+          </Button>
         </div>
       </div>
 

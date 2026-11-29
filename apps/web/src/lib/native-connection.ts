@@ -1,0 +1,95 @@
+export const nativeClient = import.meta.env.VITE_OPENGTM_NATIVE === "true"
+const ACTIVE = "opengtm.connection"
+const MANAGED = "opengtm.managed-engine"
+const SAVED = "opengtm.servers"
+
+export type ServerInstall = {
+  host: string; port: number; username: string; origin: string
+  auth: "password" | "key"; secret: string; tls: "caddy" | "existing"
+}
+export type ServerInstalled = {origin: string; token?: string}
+
+declare global {
+  interface Window {
+    openGTMDesktop?: {
+      mac: boolean
+      localEngine: boolean
+      installServer(options: ServerInstall): Promise<ServerInstalled>
+      onInstallProgress(callback: (phase: string) => void): () => void
+      protectSession(server: string, token: string): string | null
+      restoreSession(server: string, ciphertext: string): string | null
+      startEngine(): Promise<string>
+      setupLocalAdmin(account: { username: string; password: string; workspace_name?: string }): Promise<{ status: number; body: unknown }>
+      openWorkspaceMenu(): Promise<void>
+      setCaptionTheme(dark: boolean): Promise<void>
+    }
+  }
+}
+
+export function serverOrigin(input: string): string {
+  const url = new URL(input.trim())
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  if (!(url.protocol === "https:" || (loopback && url.protocol === "http:")) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("Enter an HTTPS server address. HTTP is supported on localhost.")
+  }
+  return url.origin
+}
+
+function storedConnection(): string | null {
+  if (!nativeClient) return null
+  try {
+    const saved = sessionStorage.getItem(ACTIVE)
+    return saved ? serverOrigin(saved) : null
+  } catch { return null }
+}
+
+// A window keeps the same destination for its entire lifetime, including retries.
+export const connection = storedConnection()
+export const managedLocal = nativeClient && window.openGTMDesktop?.localEngine === true &&
+  connection === "http://127.0.0.1:43123" && sessionStorage.getItem(MANAGED) === connection
+export const profileKey = (key: string) => connection ? `${key}:${connection}` : key
+export function backendUrl(path: string) {
+  if (!connection) return path
+  const url = new URL(path, connection)
+  if (url.origin !== connection) throw new Error("Connection origin mismatch")
+  return url.href
+}
+
+export function lastDesktopConnection(): { origin: string; managed: boolean } | null {
+  if (!window.openGTMDesktop) return null
+  try {
+    const last = JSON.parse(localStorage.getItem("opengtm.last-connection") ?? "null")
+    if (!last) return null
+    const origin = serverOrigin(last.origin)
+    return { origin, managed: last.managed === true && origin === "http://127.0.0.1:43123" }
+  } catch { return null }
+}
+
+export function savedServers(): string[] {
+  try {
+    const values: unknown = JSON.parse(localStorage.getItem(SAVED) ?? "[]")
+    return Array.isArray(values) ? values.filter((v): v is string =>
+      typeof v === "string" && serverOrigin(v) === v) : []
+  } catch { return [] }
+}
+
+export async function connectTo(input: string, managed = false) {
+  const origin = serverOrigin(input)
+  const response = await fetch(origin + "/auth/setup/status", {
+    signal: AbortSignal.timeout(10000), redirect: "error", credentials: "omit", cache: "no-store"
+  })
+  if (!response.ok) throw new Error(`Server returned HTTP ${response.status}.`)
+  const status = await response.json()
+  if (typeof status.setup_required !== "boolean") throw new Error("This server did not return an OpenGTM setup status.")
+  localStorage.setItem(SAVED, JSON.stringify([origin, ...savedServers().filter(v => v !== origin)].slice(0, 20)))
+  if (window.openGTMDesktop) localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed }))
+  sessionStorage.setItem(ACTIVE, origin)
+  if (managed) sessionStorage.setItem(MANAGED, origin)
+  else sessionStorage.removeItem(MANAGED)
+  window.location.replace("/")
+}
+
+export function showConnections() {
+  window.location.assign("/connections")
+}

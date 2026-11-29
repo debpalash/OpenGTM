@@ -9,28 +9,15 @@ export type StepAction =
 export interface ChecklistStep {
   id: StepId
   title: string
-  why: string
   done: boolean
   actions: StepAction[]
 }
 
-const COPY: Record<StepId, { title: string; why: string }> = {
-  llm_provider: {
-    title: "Connect an AI provider",
-    why: "The assistant and AI columns need a language model; a free OpenRouter or Google AI key is enough."
-  },
-  data_source: {
-    title: "Turn on a data source",
-    why: "Sources are where new companies and people come from when you search or collect."
-  },
-  data: {
-    title: "Add your first records",
-    why: "Enrichment needs something to work on: import your own list or try the sample."
-  },
-  enrichment: {
-    title: "Run your first enrichment",
-    why: "This fills in emails, phones and company details, which is the time saving."
-  }
+const titles: Record<StepId, string> = {
+  llm_provider: "Connect an AI provider",
+  data_source: "Enable a data source",
+  data: "Add records",
+  enrichment: "Run enrichment"
 }
 
 /** Steps in checklist order with their copy and the one place to do each. Done steps carry no actions. */
@@ -59,7 +46,7 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
   }
   return state.steps.map((step) => ({
     id: step.id,
-    ...COPY[step.id],
+    title: titles[step.id],
     done: step.done,
     actions: step.done ? [] : actions(step.id)
   }))
@@ -73,7 +60,7 @@ export function progressLabel(state: Pick<OnboardingState, "done_count" | "total
 /** Polite announcement for a change between two states, or "" when nothing changed. */
 export function describeChange(prev: OnboardingState, next: OnboardingState): string {
   const before = new Set(prev.steps.filter((s) => s.done).map((s) => s.id))
-  const finished = next.steps.filter((s) => s.done && !before.has(s.id)).map((s) => COPY[s.id].title)
+  const finished = next.steps.filter((s) => s.done && !before.has(s.id)).map((s) => titles[s.id])
   if (finished.length === 0 && prev.done_count === next.done_count) return ""
   if (next.complete) return "Setup complete. All steps are done."
   const lead = finished.length ? `${finished.join(", ")}: done. ` : ""
@@ -91,7 +78,7 @@ export function showChecklist(state: OnboardingState | undefined, dismissed: boo
  * actions, so the way into the workbook is step 4's "Run the sample workbook" link.
  */
 export function sampleLoadedMessage(created: boolean): string {
-  return `Sample workbook ${created ? "loaded" : "already loaded"}. Run it from step 4.`
+  return `Sample workbook ${created ? "loaded" : "already loaded"}. Open it from Run enrichment.`
 }
 
 export const DISMISS_KEY ="opengtm.onboarding.dismissed"

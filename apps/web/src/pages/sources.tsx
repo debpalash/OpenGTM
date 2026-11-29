@@ -1,3 +1,4 @@
+import { SectionDisclosure } from "@/components/section-disclosure"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/design-system/primitives"
@@ -255,7 +256,6 @@ export default function SourcesPage() {
     <div className="workbench-page">
       <PageHeader
         title="Data sources"
-        description="Choose where your agents discover and enrich records."
         actions={
           <Button
             variant="outline"
@@ -305,7 +305,7 @@ export default function SourcesPage() {
         sources.length === 0 ? (
           <ViewState
             title="No data sources yet"
-            description="Data sources are where your agents discover and enrich records. None are available in this workspace yet; provider keys and integrations are managed in Admin settings."
+            description="Connect a provider in Settings."
             action={
               <Button variant="outline" onClick={() => navigate("/settings")}>
                 Open settings
@@ -340,20 +340,12 @@ export default function SourcesPage() {
           const catActive = catSources.filter((s) => s.enabled).length
 
           return (
-            <div key={category}>
-              <div className="flex items-center gap-2 mb-2">
-                <config.icon
-                  aria-hidden="true"
-                  className="size-4 text-muted-foreground"
-                />
-                <h2 className="text-sm font-medium text-foreground">
-                  {config.label}
-                </h2>
-                <Badge variant="outline" className="text-xs px-1.5 py-0">
-                  {catActive}/{catSources.length}
-                </Badge>
-              </div>
-
+            <SectionDisclosure key={category} open={search.trim() || status !== "all" ? true : undefined}
+              label={<>
+                <config.icon aria-hidden="true" className="size-4 text-muted-foreground" />
+                <span>{config.label}</span>
+                <Badge variant="outline" aria-label={`${catActive} of ${catSources.length} enabled`}>{catActive}/{catSources.length}</Badge>
+              </>}>
               <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3 mb-4">
                 {catSources.map((source) => {
                   const IconComponent = ICON_MAP[source.icon] || Database
@@ -390,7 +382,7 @@ export default function SourcesPage() {
                   )
                 })}
               </div>
-            </div>
+            </SectionDisclosure>
           )
         })}
       </div>

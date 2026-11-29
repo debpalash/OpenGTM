@@ -88,6 +88,9 @@ func toEnrollment(r gen.OutreachEnrollment) Enrollment {
 // usable. The email is normalized; an empty result is ErrNoEmail. A zero
 // consentAt stores NULL.
 func Enroll(ctx context.Context, tx pgx.Tx, wsID, seqID string, leadID int, email, consentSource string, consentAt time.Time) (int, bool, error) {
+	if err := lockEnrollment(ctx, tx, wsID, seqID); err != nil {
+		return 0, false, err
+	}
 	// A legacy alias and a canonical Person enrollment share one identity.
 	var person string
 	e := tx.QueryRow(ctx, `SELECT coalesce(person_entity_id,'') FROM leads WHERE workspace_id=$1 AND id=$2`, wsID, leadID).Scan(&person)
@@ -110,6 +113,15 @@ func Enroll(ctx context.Context, tx pgx.Tx, wsID, seqID string, leadID int, emai
 	norm := emailnorm.Normalize(email)
 	if norm == "" {
 		return 0, false, ErrNoEmail
+	}
+	var emailEnrolled bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM outreach_enrollments WHERE workspace_id=$1 AND sequence_id=$2 AND to_email_snapshot=$3
+	)`, wsID, seqID, norm).Scan(&emailEnrolled); err != nil {
+		return 0, false, err
+	}
+	if emailEnrolled {
+		return 0, false, nil
 	}
 	p := gen.OutreachEnrollInsertParams{
 		WorkspaceID: wsID, SequenceID: seqID, LeadID: int32(leadID), ToEmailSnapshot: norm, ConsentSource: consentSource,

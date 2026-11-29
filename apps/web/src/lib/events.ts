@@ -10,6 +10,7 @@
 // query for the rest of the page session.
 
 import { authQuery } from "./auth"
+import { backendUrl } from "./native-connection"
 
 let preferLegacy = false
 let ticketFailures = 0
@@ -47,7 +48,7 @@ export function openEventStream(handlers: EventStreamHandlers, url = "/api/event
     const usedTicket = ticket !== null
     let opened = false
     try {
-      es = new EventSource(`${url}${ticket ?? authQuery()}`)
+      es = new EventSource(backendUrl(`${url}${ticket ?? authQuery()}`))
     } catch {
       handlers.onError?.()
       return

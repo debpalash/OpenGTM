@@ -1,4 +1,5 @@
 import { randomId, sha256Hex } from "@/lib/insecure-context"
+import { profileKey } from "@/lib/native-connection"
 import { useEffect, useRef, useState } from "react"
 import { getActiveWorkspace, getToken } from "@/lib/auth"
 import {
@@ -29,7 +30,7 @@ export function useImportTask(
     workspace: getActiveWorkspace(),
     token: getToken()
   }))
-  const storageKey = `opengtm-import:${scope.workspace}:${kind}`
+  const storageKey = profileKey(`opengtm-import:${scope.workspace}:${kind}`)
   const [recovery, setRecovery] = useState(() => {
     try {
       return readImportDraft(sessionStorage.getItem(storageKey))

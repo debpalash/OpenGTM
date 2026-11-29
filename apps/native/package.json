@@ -1,0 +1,86 @@
+{
+  "name": "opengtm-desktop",
+  "version": "0.1.20",
+  "engineComponentVersion": "0.1.5",
+  "description": "Local and connected OpenGTM workspaces",
+  "author": "OpenGTM contributors",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "build:ui": "node scripts/build-ui.mjs",
+    "dev": "electron .",
+    "build:engine": "node scripts/build-engine.mjs",
+    "build:cli": "bun build cli.mjs --compile --target=bun-windows-x64 --outfile=engine/dist/opengtm.exe",
+    "build:server": "node scripts/build-server-bundle.mjs",
+    "package:win": "node scripts/check-engine.mjs && npm run build:server && npm run build:ui && npm run build:cli && electron-builder --win nsis --x64",
+    "sync:mobile": "npm run build:ui && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "ssh2": "1.17.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "electron": "44.4.5",
+    "electron-builder": "26.18.0",
+    "sharp": "0.35.5"
+  },
+  "build": {
+    "appId": "dev.opengtm.desktop",
+    "productName": "OpenGTM",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**",
+      "web/**",
+      "package.json"
+    ],
+    "win": {
+      "extraResources": [
+        {
+          "from": "engine/dist",
+          "to": "engine",
+          "filter": [
+            "runtime.tar.gz",
+            "manifest.json",
+            "opengtm.exe",
+            "update-components.py"
+          ]
+        }
+      ],
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "extraResources": [
+      {
+        "from": "engine/dist",
+        "to": "engine",
+        "filter": [
+          "remote-server.tar.gz",
+          "remote-server.sha256"
+        ]
+      }
+    ],
+    "mac": {
+      "target": "zip",
+      "category": "public.app-category.business",
+      "icon": "build/icon.png",
+      "artifactName": "OpenGTM-${version}-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "target": "tar.gz",
+      "category": "Office",
+      "icon": "build/icon.png",
+      "artifactName": "OpenGTM-${version}-Linux-${arch}.${ext}"
+    }
+  }
+}

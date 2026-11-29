@@ -29,6 +29,8 @@ import { queryClient, queryKeys } from "@/lib/query-client"
 import { NAVIGATION_AREAS, isNavigationActive, OPEN_COMMAND_MENU_EVENT, OPEN_SHORTCUTS_EVENT } from "./navigation"
 import { NavAreas, useAreaDisclosure } from "./nav-areas"
 import "./shell.css"
+import { connection, showConnections } from "@/lib/native-connection"
+import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 
 const RECENT_LIMIT = 8
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -36,6 +38,8 @@ const initials = (name: string) => name.split(/[\s._-]+/).filter(Boolean).slice(
 
 export function AppSidebar() {
   const confirm = useConfirm()
+  const { request: confirmLeave } = useLeaveConfirmation()
+  const serverLabel = connection && new URL(connection).host
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -104,12 +108,15 @@ export function AppSidebar() {
             render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
             <span className="gtm-shell-logo"><img src="/opengtm-mark-v8.svg" alt="" /></span>
             <span className="grid min-w-0 flex-1 text-left leading-tight">
-              <span className="truncate text-sm font-semibold">OpenGTM</span>
-              <span className="truncate text-xs text-muted-foreground">{activeWorkspace?.name ?? "No workspace"}</span>
+              <span className="truncate text-sm font-semibold">{serverLabel ? activeWorkspace?.name ?? "OpenGTM" : "OpenGTM"}</span>
+              <span className="truncate text-xs text-muted-foreground" title={connection ?? undefined}>{serverLabel ?? activeWorkspace?.name ?? "No workspace"}</span>
             </span>
             <ChevronsUpDown className="ml-auto size-4 opacity-50" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side={isMobile ? "bottom" : "right"} sideOffset={6} className="min-w-60">
+            {connection && <DropdownMenuItem onClick={async () => {
+              if (await confirmLeave("Switch server")) showConnections()
+            }}><Monitor />Switch server</DropdownMenuItem>}
             <DropdownMenuGroup>
               <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
               {workspaces.map(workspace => (

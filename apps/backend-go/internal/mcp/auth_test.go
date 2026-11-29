@@ -58,7 +58,7 @@ func TestCapabilityVocabularyVerbatim(t *testing.T) {
 	eq("ReadCaps", ReadCaps, "leads:read")
 	eq("WriteCaps", WriteCaps, "leads:write", "sequences:enroll", "workbooks:write", "automations:write", "outreach:send", "leads:delete", "workbooks:delete")
 	eq("AdminOnlyCaps", AdminOnlyCaps, "automations:write", "outreach:send", "leads:delete", "workbooks:delete")
-	eq("AllCaps", AllCaps, "leads:read", "leads:write", "sequences:enroll", "workbooks:write", "automations:write", "outreach:send", "leads:delete", "workbooks:delete")
+	eq("AllCaps", AllCaps, "records:read", "leads:read", "leads:write", "sequences:enroll", "workbooks:write", "automations:write", "outreach:send", "leads:delete", "workbooks:delete")
 	if len(WriteRoles) != 3 || WriteRoles[0] != "admin" || WriteRoles[1] != "member" || WriteRoles[2] != "editor" {
 		t.Fatalf("WriteRoles = %v", WriteRoles)
 	}

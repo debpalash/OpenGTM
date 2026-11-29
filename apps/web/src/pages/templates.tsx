@@ -1,3 +1,4 @@
+import { SectionDisclosure } from "@/components/section-disclosure"
 /**
  * Template Gallery — curated, importable workbook recipes.
  *
@@ -129,9 +130,6 @@ export default function TemplatesPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Template Gallery</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Curated workbook recipes — source lists, verify emails, personalize outreach, push to your CRM
-          </p>
         </div>
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -202,30 +200,13 @@ export default function TemplatesPage() {
 
       {/* Recipe Grid */}
       {!loading && recipes.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="rounded-lg border bg-card">
           {recipes.map(r => {
             const Icon = RECIPE_ICONS[r.icon] || LayoutTemplate
-            const catLabel = categories[r.category]?.label || r.category
             const catColor = categories[r.category]?.color || "text-muted-foreground"
             return (
-              <div
-                key={r.slug}
-                className="group rounded-xl border bg-card p-5 flex flex-col hover:border-primary/50 hover:shadow-md transition-all duration-200"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <Icon className="size-4 text-primary" />
-                  </div>
-                  <span className={`inline-flex items-center gap-1 text-xs font-medium ${catColor}`}>
-                    {catLabel}
-                  </span>
-                </div>
-
-                <h3 className="font-semibold text-sm mb-1.5">{r.name}</h3>
-                <p className="text-xs text-muted-foreground line-clamp-3 mb-3 flex-1">
-                  {r.description}
-                </p>
-
+              <SectionDisclosure key={r.slug} label={<><Icon aria-hidden="true" className={`size-4 shrink-0 ${catColor}`} /><span>{r.name}</span></>}>
+                <p className="mb-3 text-sm text-muted-foreground">{r.description}</p>
                 {/* Column mix */}
                 <div className="flex items-center gap-1 flex-wrap mb-4">
                   <span className="text-xs text-muted-foreground mr-1">
@@ -243,7 +224,7 @@ export default function TemplatesPage() {
                 <button
                   onClick={() => useTemplate(r.slug)}
                   disabled={!!usingSlug}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {usingSlug === r.slug ? (
                     <>
@@ -254,7 +235,7 @@ export default function TemplatesPage() {
                     "Use template"
                   )}
                 </button>
-              </div>
+              </SectionDisclosure>
             )
           })}
         </div>

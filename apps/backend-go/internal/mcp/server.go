@@ -36,6 +36,7 @@ func NewRegistry(reads []Tool, writes []WriteTool) Registry {
 // capabilities equal the 15-tool catalog.
 func BuildRegistry(d Deps) Registry {
 	reads := append(readTools(d), enrichTools(d)...)
+	reads = append(reads, companyTool(d))
 	var writes []WriteTool
 	for _, ws := range [][]WriteTool{leadWriteTools(d), workbookWriteTools(d), outreachWriteTools(d), automationWriteTools(d)} {
 		writes = append(writes, ws...)
@@ -52,7 +53,7 @@ func BuildRegistry(d Deps) Registry {
 func CheckRegistry(r Registry) error {
 	var problems []string
 	seen := map[string]bool{}
-	for _, s := range Specs {
+	for _, s := range publicSpecs {
 		seen[s.Name] = true
 		var capability string
 		_, isRead := r.Reads[s.Name]
@@ -139,7 +140,7 @@ func (s *Server) timeout() time.Duration {
 // `capability` key is removed.
 func (s *Server) List(c Ctx) []any {
 	out := []any{}
-	for _, t := range Specs {
+	for _, t := range publicSpecs {
 		if !c.Has(t.Capability) {
 			continue
 		}

@@ -1,0 +1,9 @@
+# Optional gateway for the native remote CLI. Terminate TLS at your reverse proxy
+# and forward its /mcp route to http://127.0.0.1:43130/message.
+services:
+  mcp:
+    environment:
+      OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK: "true"
+      MCP_REQUIRE_AUTH: "true"
+    ports:
+      - "127.0.0.1:${MCP_AGENT_PORT:-43130}:3100"

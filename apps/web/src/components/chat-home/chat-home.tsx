@@ -1,10 +1,11 @@
 /**
  * Empty-state chat: the entry point to everything OpenGTM does. Sky backdrop
- * and ink mascot from the sign-in page, the composer with action pills and
+ * and ink mascot from the sign-in page, the composer with
  * `/` commands, suggestion cards, and a way back into recent conversations.
  */
+import { useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUpRight, MessageSquare } from "lucide-react"
+import { ChevronDown, MessageSquare } from "lucide-react"
 import { useConversations, useStats } from "@/lib/hooks"
 import { ChatMascot } from "./chat-mascot"
 import { SUGGESTIONS, type ChatAction } from "./commands"
@@ -29,45 +30,41 @@ export function ChatSky() {
 export function ChatHome({ composer, onAction }: { composer: React.ReactNode; onAction: (action: ChatAction) => void }) {
   const { data: conversations } = useConversations()
   const { data: stats } = useStats()
+  const [showAll, setShowAll] = useState(false)
   const recent = (conversations ?? []).slice(0, 3)
 
   return (
     <div className="relative flex min-h-full flex-col items-center px-3 pt-[max(3vh,16px)] pb-16">
       <ChatMascot />
       <h1 className="mt-1 text-center text-[28px] leading-tight font-semibold tracking-tight text-foreground sm:text-[32px]">
-        {greeting()}. What should we go after?
+        {greeting()}
       </h1>
-      <p className="mt-2 mb-6 max-w-md text-center text-[15px] text-muted-foreground">
-        Find accounts, reach the right people and act on signals, all from here.
-        {stats && stats.total > 0 && (
-          <> You have <strong className="font-semibold text-foreground">{stats.total.toLocaleString()}</strong> leads,{" "}
-            <strong className="font-semibold text-foreground">{stats.enrichment.with_email.toLocaleString()}</strong> with email.</>
-        )}
-      </p>
+      {stats && stats.total > 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {stats.total.toLocaleString()} leads · {stats.enrichment.with_email.toLocaleString()} with email
+        </p>
+      )}
 
-      {composer}
+      <div className="mt-6 flex w-full justify-center">{composer}</div>
 
-      <section aria-label="Suggestions" className="mt-8 grid w-full max-w-3xl grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {SUGGESTIONS.map(s => (
-          <button key={s.title} type="button" onClick={() => onAction(s.action)} data-tone={s.tone}
-            className="gtm-chat-card group flex items-start gap-3 rounded-2xl p-3.5 text-left">
-            <span className="gtm-chat-card-icon flex size-9 shrink-0 items-center justify-center rounded-xl">
-              <s.icon className="size-[18px]" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1 text-[14px] font-semibold text-foreground">
-                {s.title}
-                <ArrowUpRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden="true" />
-              </span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{s.body}</span>
-            </span>
+      <section aria-label="Suggestions" className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2">
+        {(showAll ? SUGGESTIONS : SUGGESTIONS.slice(0, 3)).map(s => (
+          <button key={s.title} type="button" onClick={() => onAction(s.action)} title={s.body}
+            className="gtm-chat-card inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-foreground">
+            <s.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {s.title}
           </button>
         ))}
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}
+          className="gtm-chat-card inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm text-muted-foreground">
+          {showAll ? "Fewer prompts" : "More prompts"}
+          <ChevronDown aria-hidden="true" className={showAll ? "size-3.5 rotate-180" : "size-3.5"} />
+        </button>
       </section>
 
       {recent.length > 0 && (
         <section aria-label="Recent conversations" className="mt-8 w-full max-w-3xl">
-          <h2 className="mb-2 px-1 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">Jump back in</h2>
+          <h2 className="mb-2 px-1 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">Recent chats</h2>
           <div className="flex flex-col gap-1.5 sm:flex-row">
             {recent.map(c => (
               <Link key={c.id} to={`/chat?id=${c.id}`}

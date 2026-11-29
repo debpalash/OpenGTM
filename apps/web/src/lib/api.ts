@@ -2,6 +2,7 @@ import { validateDestinationCatalog } from "@/features/activation/destination-ca
 import { validateAnalytics } from "./analytics-contract"
 import { validateDestinationList } from "@/features/activation/destination-client"
 import { getToken, getActiveWorkspace } from "./auth"
+import { downloadData } from "./records"
 
 const API_BASE = ""
 
@@ -525,9 +526,11 @@ export async function enrichLead(
   }
 }
 
-export function exportCSVUrl(params: Record<string, string> = {}): string {
+export async function downloadLeadsCSV(params: Record<string, string> = {}) {
   const qs = new URLSearchParams(params).toString()
-  return `${API_BASE}/api/export/csv?${qs}`
+  const res = await fetch(`${API_BASE}/api/export/csv?${qs}`)
+  if (!res.ok) throw new Error(`Export failed (HTTP ${res.status}).`)
+  downloadData(await res.blob(), "leads.csv", "text/csv")
 }
 
 // ── Collection & Jobs ───────────────────────────────────────────
@@ -1071,6 +1074,8 @@ export interface Suppression {
 }
 
 export interface SmtpStatus {
+  footer?: string
+  port?: number
   configured: boolean
   host: string | null
   email: string | null
@@ -1337,7 +1342,7 @@ export const listSends = (id: string): Promise<{ sends: SeqSend[] }> =>
   apiGet(`${OUT}/sequences/${id}/sends`)
 
 export const getSmtpStatus = (): Promise<SmtpStatus> =>
-  apiGet(`${OUT}/smtp/status`)
+  apiGet(`${OUT}/smtp/status?include_sender=true`)
 
 export const updateSmtp = (
   b: Record<string, unknown>,

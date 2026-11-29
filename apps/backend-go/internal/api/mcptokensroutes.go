@@ -37,6 +37,7 @@ const (
 
 // allMCPCapabilities is services/mcp/auth.py:ALL_CAPABILITIES.
 var allMCPCapabilities = map[string]bool{
+	"records:read": true,
 	"leads:read": true, "leads:write": true, "sequences:enroll": true, "workbooks:write": true,
 	"automations:write": true, "outreach:send": true, "leads:delete": true, "workbooks:delete": true,
 }

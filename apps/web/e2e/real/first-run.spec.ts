@@ -165,6 +165,7 @@ async function journey(page: Page) {
   await settle(page)
   await shot(page, "overview-first-visit", "default")
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible()
+  await page.getByRole("button", { name: /Show all setup steps/ }).click()
   await page.getByRole("button", { name: "Load sample workbook" }).click()
   // Loading the sample completes step 3, and done steps carry no actions, so the way in is step 4's link.
   const open = page.getByRole("link", { name: "Run the sample workbook" })

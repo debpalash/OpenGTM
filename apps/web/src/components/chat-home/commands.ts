@@ -1,6 +1,5 @@
 /**
- * Everything the chat can start: slash commands, the action pills above the
- * composer and the suggestion cards on the empty state.
+ * Everything the chat can start: slash commands and the prompt suggestions on the empty state.
  *
  * A `prompt` action fills the composer (the first [placeholder] is selected so
  * the user can type over it); `run: true` sends it straight away. A `go`
@@ -66,24 +65,20 @@ export function matchCommands(query: string): SlashCommand[] {
   return [...starts, ...rest]
 }
 
-/** Pills above the composer: one per core job, each a slash command. */
-export const PILLS = ["find", "people", "research", "enrich", "signals", "audience", "outreach", "import"]
-  .map(name => SLASH_COMMANDS.find(c => c.name === name)!)
-
-export interface Suggestion { title: string; body: string; icon: LucideIcon; tone: string; action: ChatAction }
+export interface Suggestion { title: string; body: string; icon: LucideIcon; action: ChatAction }
 
 export const SUGGESTIONS: Suggestion[] = [
-  { title: "Build a target list", body: "50 IT staffing firms in Pune, with founders' emails", icon: Search, tone: "sky",
-    action: { kind: "prompt", text: "Build a list of 50 IT staffing firms in Pune and find their founders' emails", run: true } },
-  { title: "Who to call today", body: "Hot leads ranked by fit and recent activity", icon: Flame, tone: "amber",
-    action: { kind: "prompt", text: "Which hot leads should I contact today, and why?", run: true } },
-  { title: "Fill the gaps", body: "Enrich hot leads that have no email yet", icon: Sparkles, tone: "violet",
-    action: { kind: "prompt", text: "Find hot leads missing email and enrich them", run: true } },
-  { title: "Spot buying signals", body: "Hiring, funding and leadership changes", icon: Radar, tone: "emerald",
-    action: { kind: "prompt", text: "Which of my accounts show buying signals this month (hiring, funding, leadership changes)?", run: true } },
-  { title: "Research an account", body: "A sourced brief before your next call", icon: Building2, tone: "rose",
+  { title: "Research an account", body: "A sourced brief before your next call", icon: Building2,
     action: { kind: "prompt", text: "Research [company.com]: what they sell, who buys it, recent news and GTM team" } },
-  { title: "Start from a CSV", body: "Upload a list and enrich it in a workbook", icon: Upload, tone: "slate",
+  { title: "Prioritize leads", body: "Hot leads ranked by fit and recent activity", icon: Flame,
+    action: { kind: "prompt", text: "Which hot leads should I contact today, and why?", run: true } },
+  { title: "Enrich missing emails", body: "Enrich hot leads that have no email yet", icon: Sparkles,
+    action: { kind: "prompt", text: "Find hot leads missing email and enrich them", run: true } },
+  { title: "Spot buying signals", body: "Hiring, funding and leadership changes", icon: Radar,
+    action: { kind: "prompt", text: "Which of my accounts show buying signals this month (hiring, funding, leadership changes)?", run: true } },
+  { title: "Find Pune founders' emails", body: "50 IT staffing firms in Pune, with founders' emails", icon: Search,
+    action: { kind: "prompt", text: "Build a list of 50 IT staffing firms in Pune and find their founders' emails", run: true } },
+  { title: "Import CSV", body: "Upload a list and enrich it in a workbook", icon: Upload,
     action: { kind: "go", to: "/workbooks" } },
 ]
 

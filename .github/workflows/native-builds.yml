@@ -1,0 +1,70 @@
+name: Native app previews
+
+on:
+  push:
+    branches: ['release/native-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: mac
+            arch: arm64
+          - runner: ubuntu-24.04
+            target: linux
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.2'
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - run: npm ci
+      - run: npm run build:ui
+      - run: npm run build:server
+      - run: npx --no-install electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - if: runner.os == 'macOS'
+        name: Sign and verify the Mac preview
+        run: |
+          app="release/mac-arm64/OpenGTM.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          archive="release/OpenGTM-$(node -p "require('./package.json').version")-macOS-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/mac-preview.zip"
+          mv "$RUNNER_TEMP/mac-preview.zip" "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            apps/native/release/OpenGTM-*.zip
+            apps/native/release/OpenGTM-*.tar.gz
+          if-no-files-found: error
+      - if: runner.os == 'macOS'
+        run: |
+          npx --no-install cap sync ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
+          version=$(node -p "require('./package.json').version")
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/ios/Build/Products/Release-iphonesimulator/App.app" "release/OpenGTM-$version-iOS-Simulator.zip"
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ios-simulator
+          path: apps/native/release/*-iOS-Simulator.zip
+          if-no-files-found: error

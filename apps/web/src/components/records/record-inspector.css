@@ -550,3 +550,15 @@
   margin-left: auto;
   flex: none;
 }
+
+.company-mark[data-image="true"] { background: #fff; padding: 3px; }
+.company-mark img { width: 100%; height: 100%; object-fit: contain; }
+.company-profile { display: grid; gap: .65rem; padding-block: .5rem 1rem; font-size: .875rem; }
+.company-profile .profile-summary, .company-profile dt { color: var(--muted-foreground); }
+.company-profile details, .record-inspector-scroll details { padding-block: .4rem; }
+.company-profile summary, .record-inspector-scroll summary { cursor: pointer; font-weight: 500; }
+.company-profile dl { margin-block: .6rem; display: grid; gap: .5rem; }
+.company-profile dl > div { display: grid; grid-template-columns: minmax(6rem, 30%) 1fr; gap: .5rem; }
+.company-profile dd { overflow-wrap: anywhere; }
+.company-profile .profile-actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.company-profile ul { margin-block: .5rem; display: grid; gap: .45rem; }
