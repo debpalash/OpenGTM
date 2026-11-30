@@ -303,6 +303,8 @@ jobs:
           "::add-mask::$token"
           $env:OPENGTM_TEST_SERVER = $origin
           $env:OPENGTM_SETUP_TOKEN = $token
+          # A profile of its own: the default one would reopen This computer, its last connection.
+          $env:OPENGTM_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'remote-profile'
           Invoke-Smoke remote-setup
           $env:OPENGTM_SMOKE_EXPECT_SESSION = '1'
           Invoke-Smoke remote-verify
