@@ -117,6 +117,20 @@ func TestAPIDefaults(t *testing.T) {
 	}
 }
 
+func TestRefreshReuseGrace(t *testing.T) {
+	for in, want := range map[string]time.Duration{"": time.Minute, "0": 0, "600": 10 * time.Minute, "5": 5 * time.Second} {
+		c, err := loadAPI(apiEnv(map[string]string{"APP_ENV": "test", "REFRESH_TOKEN_REUSE_GRACE_SECONDS": in}))
+		if err != nil || c.RefreshReuseGrace != want {
+			t.Errorf("%q: got %v, %v want %v", in, c.RefreshReuseGrace, err, want)
+		}
+	}
+	for _, in := range []string{"-1", "601", "soon"} {
+		if _, err := loadAPI(apiEnv(map[string]string{"APP_ENV": "test", "REFRESH_TOKEN_REUSE_GRACE_SECONDS": in})); err == nil {
+			t.Errorf("%q: accepted", in)
+		}
+	}
+}
+
 func TestAPIConfigRedacted(t *testing.T) {
 	c, err := loadAPI(apiEnv(map[string]string{"APP_ENV": "test", "SECRET_KEY": "super-SECRET-key", "DATABASE_URL": "postgres://u:dbPASS-9@h/d"}))
 	if err != nil {

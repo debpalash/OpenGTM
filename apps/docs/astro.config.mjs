@@ -86,6 +86,10 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Desktop and mobile',
+          items: [{ autogenerate: { directory: 'desktop-mobile' } }],
+        },
+        {
           label: 'Concepts',
           items: [{ autogenerate: { directory: 'concepts' } }],
         },

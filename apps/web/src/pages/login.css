@@ -1,5 +1,7 @@
 .gtm-login-page { color-scheme: dark; color: #edf2fc; }
-.gtm-login-sky { min-height: 100dvh; }
+/* Insets are 0 unless the page draws under a status bar, notch or home indicator. */
+.gtm-login-page { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.gtm-login-sky { min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 body:has(.desktop-caption) .gtm-login-page { padding-top: 36px; }
 body:has(.desktop-caption) .gtm-login-sky { min-height: calc(100dvh - 36px); }
 .gtm-login-header { padding: .85rem clamp(1rem, 3vw, 3rem) 0; }

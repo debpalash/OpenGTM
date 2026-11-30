@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/push/devices/unregister",
+    "headers": {
+      "Authorization": "<redacted>"
+    },
+    "body": {
+      "token": "ann-phone"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "ok": true,
+      "removed": 2
+    }
+  }
+}

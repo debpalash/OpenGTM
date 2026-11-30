@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/auth"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/contract"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
@@ -25,8 +27,9 @@ var testSigner = auth.Signer{Secret: []byte("test-only-secret"), AccessTTL: time
 const pythonHash = "$2b$04$evf/l9TLJnVNly5eNvqVguqpHwFukwqC6CCZ2uDaJZDaRxNaw3o2a"
 
 type env struct {
-	h  http.Handler
-	st *identity.Store
+	h    http.Handler
+	st   *identity.Store
+	pool *pgxpool.Pool
 }
 
 func newEnv(t *testing.T) env {
@@ -35,7 +38,7 @@ func newEnv(t *testing.T) env {
 	st := identity.NewStore(pool)
 	r := httpx.NewRouter()
 	RegisterAuth(r, Deps{Pool: pool, Signer: testSigner, Identity: st})
-	return env{h: r.Handler(), st: st}
+	return env{h: r.Handler(), st: st, pool: pool}
 }
 
 func (e env) seed(t *testing.T, name, hash string, active bool, role string, admin bool) {
@@ -223,6 +226,16 @@ func TestRefreshKeepsSSOAmr(t *testing.T) {
 func TestRefreshKeepsSSOWorkspaceScope(t *testing.T) {
 	e := newEnv(t)
 	e.seedPW(t, "t9-ssows", "pw-1", true)
+	// The scope of a session is a workspace that exists; a token scoped to a deleted one is refused below.
+	pool := e.pool
+	if _, err := pool.Exec(context.Background(), `INSERT INTO workspaces (id, name, slug) VALUES ('ws-scope-1', 'ws-scope-1', 'ws-scope-1') ON CONFLICT DO NOTHING`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM workspaces WHERE id = 'ws-scope-1'`) })
+	gone, _ := testSigner.RefreshFor("t9-ssows", []string{"sso"}, "ws-scope-deleted")
+	if rec, _ := e.do("POST", "/auth/refresh", "application/json", `{"refresh_token":"`+gone+`"}`, nil); rec.Code != 401 {
+		t.Fatalf("refresh scoped to a workspace that no longer exists: %d %s", rec.Code, rec.Body.String())
+	}
 	tok, _ := testSigner.RefreshFor("t9-ssows", []string{"sso"}, "ws-scope-1")
 	rec, _ := e.do("POST", "/auth/refresh", "application/json", `{"refresh_token":"`+tok+`"}`, nil)
 	var m map[string]string

@@ -1,0 +1,62 @@
+---
+title: Install the mobile app
+description: Sideload the OpenGTM Android preview or run the iOS Simulator build, then connect it to your OpenGTM server over HTTPS.
+sidebar:
+  order: 2
+---
+
+The mobile apps show the OpenGTM workbench on a phone. They always connect to
+an OpenGTM server: there is no backend on the phone and no offline mode. The
+builds are previews and are not in an app store. Read the
+[support matrices](/desktop-mobile/support/) before you rely on one.
+
+## Download
+
+Open the [OpenGTM Mobile releases](https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Mobile&expanded=true)
+and take the newest one. Each release lists its files, their signing status and
+a `SHA256SUMS.txt`.
+
+| Device | File to download |
+| --- | --- |
+| Android 7.0 or later | The Android preview APK |
+| iOS Simulator on a Mac with Xcode | The iOS Simulator ZIP |
+
+## Android
+
+1. Download the preview APK on the phone, or copy it there.
+2. Open it and allow your browser or file manager to install apps when Android
+   asks.
+3. Open OpenGTM, choose **Connect to a server** and enter your server's HTTPS
+   origin.
+
+The APK is a release build signed with a development certificate, for sideload
+testing. A later build signed with a production certificate will not install
+over it: you will need to uninstall the preview first. The release also carries
+an unsigned Android App Bundle for maintainers who apply their own upload
+signature.
+
+## iOS
+
+The release contains a Simulator build only. On a Mac with Xcode, extract the
+ZIP, boot a simulator and install the app:
+
+```bash
+xcrun simctl install booted /path/to/App.app
+```
+
+There is no build for a physical iPhone or iPad. To run on a device, clone the
+repository, open `apps/native/ios/App/App.xcodeproj` in Xcode, select your
+signing team and build the App scheme.
+
+## What the server needs
+
+- **A reachable HTTPS address.** `localhost` on a phone is the phone itself.
+  Use the hostname your reverse proxy serves.
+- **CORS, if you restrict it.** Add the app's origin to the server's
+  comma-separated `CORS_ORIGINS`: `https://localhost` for Android and
+  `capacitor://localhost` for iOS.
+- **A proxy that passes** API requests, events and WebSocket upgrades.
+
+To set up a server, follow [Quickstart (Docker)](/getting-started/quickstart/#server),
+or install one from the desktop app with **Install on a server via SSH**
+([desktop install](/desktop-mobile/install-desktop/#choose-a-backend)).

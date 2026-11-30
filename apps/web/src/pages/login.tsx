@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { connection, managedLocal, showConnections } from "@/lib/native-connection"
 import { useLocation, useNavigate } from "react-router-dom"
 import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, ShieldCheck, User } from "lucide-react"
@@ -8,6 +8,7 @@ import { GlassSurface } from "@/features/connections/glass-surface"
 import { useDarkCaption } from "@/features/connections/use-dark-caption"
 import { LoginScene } from "@/components/login-scene/login-scene"
 import { useAuth } from "@/lib/auth-context"
+import { sessionEndNoticePending, takeSessionEndNotice } from "@/lib/session-end"
 import { cn } from "@/lib/utils"
 import "./login.css"
 
@@ -75,7 +76,11 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  // Shown once when the server ended this device's session: revoked from another device, or expired.
+  // Read while rendering and forgotten once shown: a render may run more than once.
+  const [notice, setNotice] = useState<string | null>(() => sessionEndNoticePending()
+    ? "Your session on this device ended. Sign in again to continue." : null)
+  useEffect(() => { takeSessionEndNotice() }, [])
   const [busy, setBusy] = useState(false)
   const [workspaceSlug, setWorkspaceSlug] = useState("")
   const [workspaceName, setWorkspaceName] = useState("")

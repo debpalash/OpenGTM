@@ -308,8 +308,8 @@ export default function AgentsPage() {
           </ToggleGroup>
         </div>
 
-        {/* Filter chips + new collection */}
-        <div className="flex items-center gap-2">
+        {/* Filter chips + new collection. Wraps at phone width, where one row does not fit. */}
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
             <FilterChip label="All" count={jobs?.length ?? 0} active={filter === "all"} onClick={() => setFilter("all")} />
             <FilterChip label="Running" count={runningCount} active={filter === "running"} onClick={() => setFilter("running")} variant="running" />

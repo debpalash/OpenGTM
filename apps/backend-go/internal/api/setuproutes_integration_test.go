@@ -126,6 +126,11 @@ func TestSetupHappyPath(t *testing.T) {
 	if u.Username != "Boss" || !u.IsAdmin || u.Role != "admin" || !u.Active {
 		t.Fatalf("user = %+v", u)
 	}
+	// The first admin is signed in to a device session like any other sign-in.
+	claims, err := testSigner.ParseAccess(tr["access_token"])
+	if err != nil || claims.SessionID == "" || count(t, e.pool, `SELECT count(*) FROM auth_sessions WHERE id = $1 AND user_id = $2 AND refresh_gen = 1`, claims.SessionID, u.ID) != 1 {
+		t.Fatalf("setup session: %+v %v", claims, err)
+	}
 	// Password stored as bcrypt and usable on /auth/token.
 	_, hash, err := e.st.PasswordHashByUsername(context.Background(), "Boss")
 	if err != nil || !strings.Contains(hash[:7], "$12$") || !auth.VerifyPassword(goodPW, hash) {

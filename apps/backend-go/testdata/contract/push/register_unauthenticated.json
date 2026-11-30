@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/push/devices",
+    "body": {
+      "platform": "android",
+      "token": "fcm-token-1",
+      "origin": "https://gtm.example.org",
+      "events": [
+        "run.completed",
+        "run.failed"
+      ],
+      "show_details": false
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "www-authenticate": "Bearer"
+    },
+    "body": {
+      "detail": "Not authenticated"
+    }
+  }
+}

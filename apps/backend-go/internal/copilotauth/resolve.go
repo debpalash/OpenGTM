@@ -115,6 +115,11 @@ func Resolve(r *http.Request, d Deps) (Resolved, *Err) {
 	if err != nil {
 		return Resolved{}, internal()
 	}
+	if ok, err := d.Identity.SessionAllows(ctx, claims, u.ID); err != nil {
+		return Resolved{}, internal()
+	} else if !ok {
+		return Resolved{}, unauthorized()
+	}
 
 	// An SSO session (sso_ws) acts in its own workspace only: the scope replaces the stored active
 	// workspace and any other workspace is refused, as identity.Workspace does.
