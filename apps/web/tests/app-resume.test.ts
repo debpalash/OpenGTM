@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { createResumeHandler, REFRESH_AFTER_AWAY_MS } from "../src/lib/app-resume"
-import { openEventStream, reconnectEventStreams } from "../src/lib/events"
+import { onEventStreamFailure, openEventStream, reconnectEventStreams } from "../src/lib/events"
 
 // Returning to the app: renew the session first, then reconnect streams and
 // refresh what is on screen.
@@ -162,6 +162,20 @@ test("a forced reconnect replaces an open stream using a fresh ticket", async ()
   expect(FakeEventSource.opened[1].closed).toBe(false)
   close()
   expect(FakeEventSource.opened[1].closed).toBe(true)
+})
+
+test("a stream that drops is reported, so an idle screen notices a lost connection", async () => {
+  let failures = 0
+  onEventStreamFailure(() => { failures++ })
+  try {
+    const close = openEventStream({ onMessage: () => {}, reconnectMs: 60_000 })
+    await settle()
+    FakeEventSource.opened[0].onopen?.()
+    expect(failures).toBe(0)
+    FakeEventSource.opened[0].onerror?.()
+    expect(failures).toBe(1)
+    close()
+  } finally { onEventStreamFailure(null) }
 })
 
 test("a stream waiting to retry reconnects at once, without a second connection from its timer", async () => {

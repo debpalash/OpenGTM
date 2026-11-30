@@ -17,6 +17,7 @@
 
 import { useSyncExternalStore } from "react"
 import { onlineManager, type QueryClient } from "@tanstack/react-query"
+import { onEventStreamFailure } from "../events"
 import { connection, nativeClient, profileKey } from "../native-connection"
 import { Connectivity } from "./connectivity"
 import { durableKV } from "./kv"
@@ -104,6 +105,10 @@ export function startOffline(queryClient: QueryClient): void {
   queryClient.getMutationCache().subscribe((event) => {
     if (event.type === "updated" && failedOnNetwork(event.action)) connectivity.suspectFailure()
   })
+  // A screen nobody touches makes no requests. Its live-update stream dropping
+  // is then the only sign of a lost connection, and a webview may go on
+  // reporting navigator.onLine as true.
+  onEventStreamFailure(() => connectivity.suspectFailure())
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void flushOfflineCache()

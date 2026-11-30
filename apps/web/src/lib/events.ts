@@ -28,6 +28,17 @@ async function ticketQuery(): Promise<string | null> {
   }
 }
 
+let streamFailed: (() => void) | null = null
+
+/**
+ * Register what runs when a stream drops or cannot be opened. An idle screen
+ * makes no requests, so a dead stream is often the first sign that the server
+ * is out of reach; lib/offline uses it to check.
+ */
+export function onEventStreamFailure(listener: (() => void) | null): void {
+  streamFailed = listener
+}
+
 const revivals = new Set<(force: boolean) => void>()
 
 /**
@@ -65,6 +76,7 @@ export function openEventStream(handlers: EventStreamHandlers, url = "/api/event
     try {
       es = new EventSource(backendUrl(`${url}${ticket ?? authQuery()}`))
     } catch {
+      streamFailed?.()
       handlers.onError?.()
       return
     }
@@ -78,6 +90,7 @@ export function openEventStream(handlers: EventStreamHandlers, url = "/api/event
       es?.close()
       es = null
       if (usedTicket && !opened && ++ticketFailures >= 2) preferLegacy = true
+      streamFailed?.()
       handlers.onError?.()
       if (!closed && handlers.reconnectMs !== undefined) {
         timer = setTimeout(() => void connect(), handlers.reconnectMs)
