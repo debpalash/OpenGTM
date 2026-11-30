@@ -32,5 +32,6 @@ rh_step "seed the demo workbook (compose demo profile)"   rh_seed_demo
 rh_step "read the seeded workbook back through the API"   rh_check_demo_workbook
 rh_step "UI index and bundle are served"                  rh_check_ui
 rh_step "/healthz"                                        rh_check_healthz
+rh_step "the API reports the CHANGELOG's release version"  rh_check_version
 rh_info "elapsed $((SECONDS - START))s"
 rh_finish

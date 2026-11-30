@@ -368,6 +368,16 @@ rh_check_healthz() {
   echo "GET /healthz -> 200 $body"
 }
 
+# rh_check_version: the running API reports the release this tree is (config.ReleaseVersion), and that is the
+# newest release heading of CHANGELOG.md. Asked on the API's own port: nginx answers /health itself.
+rh_check_version() {
+  local want got
+  want="$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' "$RH_ROOT/CHANGELOG.md" | head -n 1 | tr -d '\r')"
+  got="$(curl -s --max-time 10 "http://127.0.0.1:$RH_PORT_API/health" | rh_json "d['version']")" || { echo "GET /health on the API port failed"; return 1; }
+  [[ -n "$want" && "$got" == "$want" ]] || { echo "the API reports version '$got'; the newest CHANGELOG release is '$want'"; return 1; }
+  echo "GET /health reports version $got, the newest CHANGELOG release"
+}
+
 rh_check_ui() {
   local code body
   code="$(curl -s -o "$RH_WORK/index.html" -w '%{http_code}' --max-time 10 "$RH_BASE/")"
