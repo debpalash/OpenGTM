@@ -4,15 +4,18 @@ The Electron desktop app and Capacitor mobile apps ship the OpenGTM React workbe
 
 ## Downloads
 
-Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.20) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.20). Each release lists its artifacts, signing status and SHA-256 checksums.
+Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21). Each release lists its artifacts, signing status and SHA-256 checksums.
 
 | Client | Install and open |
 | --- | --- |
 | Windows x64 | Run the setup executable. For a local workspace, enable WSL 2 first. |
-| Apple silicon Mac | Extract the ZIP and move OpenGTM to Applications. This developer preview is unnotarized. |
-| Linux x64 | Extract the tarball and run the desktop executable from the extracted directory. |
-| Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. |
-| iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team. |
+| Mac | Extract the `macOS-arm64` ZIP on Apple silicon or the `macOS-x64` ZIP on an Intel Mac and move OpenGTM to Applications. This developer preview is unnotarized. |
+| Debian or Ubuntu x64 | Install the `.deb` with `sudo apt install ./OpenGTM-<version>-Linux-amd64.deb`, then open OpenGTM from the application menu. |
+| Other Linux x64 | Make the `.AppImage` executable with `chmod +x` and run it. It needs FUSE 2 (`libfuse2`). Or extract the tarball and run `opengtm-desktop` from the extracted directory. |
+| Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. Uninstall an earlier preview first because each preview has its own development certificate. |
+| iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team, or sign the unsigned archive from the mobile release. |
+
+The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates are in desktop releases after 0.1.21. Version 0.1.21 has the Windows installer, the Apple silicon ZIP and the Linux tarball.
 
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
 
@@ -29,7 +32,19 @@ The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 
 
 The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
 
-## Quick chat in development builds
+## Updates
+
+OpenGTM asks GitHub for the newest desktop release a few seconds after it opens and tells you once when there is one. **Workspace → Check for updates…** checks at any time. Clear **Check for updates on launch** in the same menu to stop the automatic check. The check requests the public release list from `api.github.com` and sends no account or workspace data.
+
+| Installation | What an update does |
+| --- | --- |
+| Windows installer | **Download update** fetches the new installer in the background. **Restart and install** then closes the windows, runs the installer and reopens OpenGTM. |
+| Linux AppImage | **Download update** fetches the new AppImage. **Restart and install** replaces the AppImage file and reopens it, so the file must be in a folder you can write to. |
+| Mac, `.deb` and tarball | **Open download page** opens the release. Install the new download in place of the current one. |
+
+Nothing is downloaded or installed until you choose it, and choosing **Later** keeps the offer in the Workspace menu. Jobs in the local Windows engine keep running while the app restarts. The download is compared with the SHA-512 digest published in the release before it can be installed. The preview installers are unsigned, so this check detects a corrupted or mismatched download and relies on the GitHub release for authenticity. A release published without update metadata is offered as a link on every platform.
+
+## Quick chat
 
 While signed in, open the chat bubble to ask a question from the current page. In a company record, **Ask Assistant** prepares first-call questions using saved company facts, with public sources and research dates when available. Edit the prompt and choose **Send** when ready. Select the company name to reopen its record, press **Escape** to minimize chat, or choose **Open full assistant** to continue in the same conversation.
 
@@ -47,6 +62,14 @@ The phone app reopens the server you last connected to and keeps you signed in a
 
 **Settings → Devices** lists the browsers, desktop windows and phones signed in to your account on that server, with when each was last active. **Sign out** on another device's row revokes it: that device returns to the sign-in page the next time it contacts the server, or when it next wakes, and removes its stored session. Use it for a phone you no longer have. This needs a server at schema 8 or later; on an older server the tab reports that the list is unavailable. Operators: see the [device sessions runbook](../../docs/go-port/runbooks/device-sessions.md).
 
+## Lose the connection in development builds
+
+When the server cannot be reached, a line under the toolbar says so and shows when the data on screen was last refreshed. The open workspace keeps showing what it had loaded. Desktop and mobile also keep the last-loaded companies, people, outreach sequences and runs on the device for the signed-in account and workspace: at most about 4 MB per workspace, for three workspaces and seven days. Signing out removes them.
+
+In a draft sequence, **Edit draft** stores your unsaved edits on the device as you type, in the browser as well. They are still there after a reload or after the app is closed. **Save changes** needs a connection. It first confirms your account and the draft's latest version. If a teammate changed the draft meanwhile, both versions are shown and you choose **Save my draft**, **Use workspace version** or **Copy my text**. Activating, sending and enrolling stay unavailable until you are back online. Signing out asks before removing unsaved drafts.
+
+Opening the phone app with no connection reopens the server and workspace you last used from the data kept on the device, under the same line. When the server answers again, the app confirms your session before anything is saved. If the session was ended meanwhile, you return to sign-in and the kept data is removed. Without a connection, kept data is shown for at most seven days after it was last loaded and never past the end of your session. On a phone, **Switch server** removes the kept data as **Sign out** does and asks first if there are unsaved drafts.
+
 ## Install a Linux server from desktop
 
 1. Choose **Workspace → New connection window → Install on a server via SSH**. Enter the SSH host, port, username and the workspace HTTPS URL. Choose a password or select a private key file. Encrypted private keys accept a passphrase.
@@ -60,7 +83,7 @@ The files live under `~/opengtm-desktop-server/app` and Docker uses the project 
 
 On **Overview**, select **Install Global 100 demo**. Open **Global 100 account research** for the ranked list, or **Records → Companies** for the company websites. The snapshot uses the first 100 companies in the [2026 Fortune Global 500 by revenue](https://fortune.com/ranking/global500/2026/). Each record includes a link to its source profile. **Remove demo workspace** on its Overview deletes the workspace and its edits. Reinstalling creates a fresh copy.
 
-Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. In the published preview, **Outreach brief → Review sequence** opens an editable opt-in sequence. In development builds, **Draft outreach** is on the company overview and also works for companies without a brief. Saving creates a draft with zero recipients. Company marks are bundled for offline use. **Website details** shows the latest readable page. **Domain registration and DNS** shows observed nameservers and dated registry information where available.
+Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. **Draft outreach** on the company overview opens an editable opt-in sequence and also works for companies without a brief. Saving creates a draft with zero recipients. Company marks are bundled for offline use. **Website details** shows the latest readable page. **Domain registration and DNS** shows observed nameservers and dated registry information where available.
 
 **Engage → Outreach → Account research introduction** contains an initial email and a follow-up after 72 hours. Enrollment starts empty. To try your own inbox, add a person with that address and their company, use **Verify email** on the person’s record, select the person in **Records → People**, and enroll them in the sequence. Supply the consent source. Set the sender, password and mailing address in **Settings → Email**, then start the sequence and check its sends log.
 
@@ -124,6 +147,24 @@ npm run package:win
 
 `npm run build:ui` followed by `npm run dev` launches Electron from source. Remote development only needs the UI. Local engine development also needs the runtime archive. The web build for native clients is written to `apps/native/web`.
 
+On Linux, `npx electron-builder --linux --x64 --publish never` writes the AppImage, `.deb`, tarball and `latest-linux.yml` to `release/` after `npm run build:ui` and `npm run build:server`. On a Mac, `--mac --arm64 --x64` writes one ZIP for each architecture.
+
+Release artifacts come from the [Native app previews workflow](../../.github/workflows/native-builds.yml). A push to a `release/native-*` branch or a manual run builds every platform and rehearses the release checks without creating a release. Pushing `desktop-v<version>` or `mobile-v<version>` also stages a draft pre-release with its checksums, using the notes in [`release-notes`](release-notes). A maintainer reviews and publishes the draft.
+
+### Publish a desktop release
+
+In-app updates read the release tagged `desktop-v<version>`, where the version is three plain numbers such as `desktop-v0.1.22`. Draft releases and other tags are ignored, so installed apps see a release only after the maintainer publishes the draft. Pre-releases are offered. The workflow attaches these files under the names the build gives them, with `SHA256SUMS.txt`:
+
+| Platform | Files |
+| --- | --- |
+| Windows | `OpenGTM-<version>-Windows-x64.exe`, `latest.yml` and `OpenGTM-<version>-Windows-x64.exe.blockmap` |
+| Linux | `OpenGTM-<version>-Linux-x86_64.AppImage`, `latest-linux.yml`, `OpenGTM-<version>-Linux-amd64.deb` and `OpenGTM-<version>-Linux-x64.tar.gz` |
+| Mac | `OpenGTM-<version>-macOS-arm64.zip` and `OpenGTM-<version>-macOS-x64.zip` |
+
+`latest.yml` and `latest-linux.yml` turn on download and install for that platform. The block map lets later updates download only the changed parts of the installer. Mac releases need no metadata file while Mac builds link to the release.
+
+Each metadata file names one installer with its size and SHA-512 digest, and the updater refuses a download that differs. `scripts/check-update-metadata.mjs` compares every `latest*.yml` with the files beside it in the packaging jobs and again over the gathered release files, so a file renamed or rebuilt after packaging fails the run. Replace release assets only by running the workflow again for the tag. Version 0.1.21 was released without the updater, so 0.1.21 installations are replaced by hand and later ones are offered each new release.
+
 For mobile, run `npm run sync:mobile` after changing the web app. Build Android with Android SDK and JDK 21 using `android\gradlew.bat -p android assembleDebug` on Windows. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS, open `ios/App/App.xcodeproj` in Xcode, select a simulator or signing team and build the App scheme.
 
 ## Verification
@@ -131,7 +172,10 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
-- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out and switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
+- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out, switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
+- `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
+- `node --test scripts/test-update-metadata.mjs` covers the release metadata check, including a renamed installer, a rebuilt one and a missing metadata file.
+- `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
 

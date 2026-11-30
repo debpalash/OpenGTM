@@ -28,12 +28,20 @@ const REFRESH_TTL_MS = 14 * 24 * 3600_000
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
 
-export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
+/**
+ * `refreshTtlMs` makes refresh tokens JWTs that expire, as the Go API's are
+ * (REFRESH_TOKEN_EXPIRE_MINUTES); without it they are opaque and never expire.
+ */
+export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: number) {
   let ahead = 0
   const now = () => Date.now() + ahead
   let serial = 0
   const access = new Map<string, { expires: number; sid: string }>()
   const sessions = new Map<string, DeviceSession>()
+  /** Refresh tokens that expire, mapped to the session generation they stand for. */
+  const expiring = new Map<string, { opaque: string; lapses: number }>()
+  /** GET answers that replace the a11y fixtures, by path. */
+  const answers = new Map<string, unknown>()
   const seen: Seen[] = []
   const streams = new Set<ServerResponse>()
   const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z")
@@ -54,17 +62,30 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     const expires = now() + accessTtlMs
     const token = `${part({ alg: "none" })}.${part({ sub: USER.username, exp: Math.floor(expires / 1000), sid: session.id, n: ++serial })}.e2e`
     access.set(token, { expires, sid: session.id })
-    return { access_token: token, refresh_token: `refresh-${session.id}-${session.gen}`, token_type: "bearer" }
+    const opaque = `refresh-${session.id}-${session.gen}`
+    if (refreshTtlMs === undefined) return { access_token: token, refresh_token: opaque, token_type: "bearer" }
+    const lapses = now() + refreshTtlMs
+    const renewal = `${part({ alg: "none" })}.${part({ sub: USER.username, type: "refresh", exp: Math.floor(lapses / 1000), n: ++serial })}.e2e`
+    expiring.set(renewal, { opaque, lapses })
+    return { access_token: token, refresh_token: renewal, token_type: "bearer" }
+  }
+
+  /** The session and generation a refresh token names; null when it is unknown or has expired. */
+  const parseRefresh = (token: unknown): { sid: string; gen: number } | null => {
+    if (typeof token !== "string") return null
+    const issued = expiring.get(token)
+    if (issued && issued.lapses <= now()) return null
+    const match = /^refresh-(session-\d+)-(\d+)$/.exec(issued?.opaque ?? token)
+    return match ? { sid: match[1], gen: Number(match[2]) } : null
   }
 
   /** The live session a refresh token belongs to; a replaced generation coming back revokes it. */
   const renew = (token: unknown): DeviceSession | null => {
-    const match = typeof token === "string" ? /^refresh-(session-\d+)-(\d+)$/.exec(token) : null
-    const session = match ? sessions.get(match[1]) : undefined
-    if (!match || !session || session.revoked) return null
-    const gen = Number(match[2])
-    if (gen === session.gen) session.gen++
-    else if (gen !== session.gen - 1) { session.revoked = true; return null }
+    const named = parseRefresh(token)
+    const session = named ? sessions.get(named.sid) : undefined
+    if (!named || !session || session.revoked) return null
+    if (named.gen === session.gen) session.gen++
+    else if (named.gen !== session.gen - 1) { session.revoked = true; return null }
     session.last_used_at = iso(now())
     session.expires_at = iso(now() + REFRESH_TTL_MS)
     return session
@@ -122,8 +143,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     if (path === "/auth/logout" && req.method === "POST") {
       let token: unknown
       try { token = JSON.parse(text).refresh_token } catch { /* the bearer may still name the session */ }
-      const named = typeof token === "string" ? /^refresh-(session-\d+)-\d+$/.exec(token)?.[1] : undefined
-      for (const id of [named, access.get(authorization?.replace(/^Bearer /, "") ?? "")?.sid]) {
+      for (const id of [parseRefresh(token)?.sid, access.get(authorization?.replace(/^Bearer /, "") ?? "")?.sid]) {
         const session = id ? sessions.get(id) : undefined
         if (session) session.revoked = true
       }
@@ -164,7 +184,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
       return void res.end()
     }
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
-    const fixture = req.method === "GET" ? fixtureFor(path) : undefined
+    const fixture = req.method === "GET" ? answers.get(path) ?? fixtureFor(path) : undefined
     send(200, fixture ?? defaultFor(path))
   })
 
@@ -174,6 +194,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
   return {
     origin,
     seen,
+    answers,
     /** Requests seen since `mark` (an earlier `seen.length`) matching method and path. */
     since: (mark: number, method: string, path: string) => seen.slice(mark).filter(r => r.method === method && r.path === path),
     /** Streams the server still believes are connected. */
