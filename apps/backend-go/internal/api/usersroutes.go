@@ -163,6 +163,15 @@ func (u userRoutes) resetPassword(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, "update")
 		return
 	}
+	// A new password ends that user's device sessions. An administrator changing their own keeps the one in use.
+	keep := ""
+	if p, _ := identity.PrincipalFrom(r.Context()); p.User.ID == int32(id) {
+		keep = p.Claims.SessionID
+	}
+	if _, err := u.d.Identity.RevokeOtherSessions(r.Context(), int32(id), keep, "", identity.RevokedPassword); err != nil {
+		u.fail(w, "revoke sessions")
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
 }
 

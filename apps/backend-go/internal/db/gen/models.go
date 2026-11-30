@@ -87,6 +87,23 @@ type AudienceSchedule struct {
 	UpdatedAt     pgtype.Timestamp
 }
 
+type AuthSession struct {
+	ID              string
+	UserID          int32
+	WorkspaceID     pgtype.Text
+	DeviceLabel     string
+	Platform        string
+	AuthMethod      string
+	RefreshGen      int32
+	RotatedAt       pgtype.Timestamptz
+	LegacyTokenHash pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	LastUsedAt      pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+	RevokedAt       pgtype.Timestamptz
+	RevokedReason   pgtype.Text
+}
+
 type CellTrace struct {
 	ID           int32
 	WorkbookID   string

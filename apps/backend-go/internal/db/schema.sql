@@ -960,6 +960,27 @@ CREATE TABLE public.audiences (
 ALTER TABLE ONLY public.audiences FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: auth_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_sessions (
+    id character varying(36) NOT NULL,
+    user_id integer NOT NULL,
+    workspace_id character varying(64),
+    device_label character varying(120) DEFAULT ''::character varying NOT NULL,
+    platform character varying(16) DEFAULT 'unknown'::character varying NOT NULL,
+    auth_method character varying(16) DEFAULT 'pwd'::character varying NOT NULL,
+    refresh_gen integer DEFAULT 0 NOT NULL,
+    rotated_at timestamp with time zone,
+    legacy_token_hash character varying(64),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_reason character varying(32)
+);
+
+--
 -- Name: cell_traces; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3764,6 +3785,13 @@ ALTER TABLE ONLY public.audiences
     ADD CONSTRAINT audiences_pkey PRIMARY KEY (id);
 
 --
+-- Name: auth_sessions auth_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_pkey PRIMARY KEY (id);
+
+--
 -- Name: cell_traces cell_traces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4761,6 +4789,12 @@ CREATE INDEX ix_audiences_workspace_id ON public.audiences USING btree (workspac
 --
 
 CREATE INDEX ix_audiences_workspace_updated ON public.audiences USING btree (workspace_id, updated_at);
+
+--
+-- Name: ix_auth_sessions_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_auth_sessions_user_id ON public.auth_sessions USING btree (user_id);
 
 --
 -- Name: ix_capres_ws_day; Type: INDEX; Schema: public; Owner: -
@@ -5861,6 +5895,12 @@ CREATE INDEX record_external_subject ON public.record_external_identities USING 
 CREATE INDEX record_observations_subject ON public.record_observations USING btree (workspace_id, record_type, record_id, id DESC);
 
 --
+-- Name: uq_auth_sessions_legacy_token_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_auth_sessions_legacy_token_hash ON public.auth_sessions USING btree (legacy_token_hash) WHERE (legacy_token_hash IS NOT NULL);
+
+--
 -- Name: uq_connector_runs_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6226,6 +6266,20 @@ ALTER TABLE ONLY public.audience_membership_events
 
 ALTER TABLE ONLY public.audience_membership_events
     ADD CONSTRAINT audience_membership_events_person_entity_id_fkey FOREIGN KEY (person_entity_id) REFERENCES public.person_entities(id);
+
+--
+-- Name: auth_sessions auth_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: auth_sessions auth_sessions_workspace_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE;
 
 --
 -- Name: chat_messages chat_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

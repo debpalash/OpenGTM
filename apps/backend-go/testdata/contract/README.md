@@ -11,6 +11,19 @@ values are stored as `"<redacted>"`; response headers are limited to
 `content-type`, `www-authenticate`, `allow`. Compare generated values with
 `IgnorePaths` / `IgnoreShapeOf` (e.g. `$.last_login`, `$.access_token`).
 
+## Fixtures recorded from Go
+
+`sessions/` (device sessions: `GET /auth/sessions`, `DELETE /auth/sessions/{id}`, `POST /auth/sessions/revoke-others`,
+`POST /auth/logout`, and the tokens of a revoked session) has no FastAPI counterpart: the routes exist only in Go. Its
+fixtures are recorded from the Go handlers by the test that asserts them, with the same redaction:
+
+```sh
+CONTRACT_RECORD=1 go test -tags integration -run TestSessionRoutesMatchFixtures ./internal/api   # needs TEST_DATABASE_URL
+```
+
+Review the diff as for any other fixture. Session ids and timestamps differ between recordings and are compared with
+`IgnoreShapeOf`.
+
 ## Record procedure
 
 Needs the Postgres test container on 127.0.0.1:55480 and a throwaway database. The seed script

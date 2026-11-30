@@ -52,7 +52,7 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `5`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `8`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
 verified for each migration. Schema 5 requires the stopped-writer procedure below.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an
@@ -82,6 +82,15 @@ There is no down migration. To roll back this upgrade, stop all new writers,
 restore the verified pre-upgrade backup, and restart the matching old application.
 Production staging and release acceptance remain tracked in
 [release readiness](https://github.com/debpalash/OpenGTM/issues/120).
+
+## Upgrading to schema 8
+
+Schema 8 adds `auth_sessions` ([device sessions](device-sessions.md)). It comes after the v4.0.0 server release, which
+ships schema 7. The migration only creates a table and two indexes, so there is nothing to back-fill and no
+stopped-writer procedure: run `opengtm-migrate`, then deploy the schema-8 binaries (they refuse to start on schema 7).
+A schema-7 binary keeps working against a schema-8 database during the rollout; the tokens it issues are handled as
+tokens from before the upgrade. Nobody is signed out. See "Tokens issued before the upgrade" in the device-sessions
+runbook for what happens to existing refresh tokens.
 
 ## Python during the canary
 
