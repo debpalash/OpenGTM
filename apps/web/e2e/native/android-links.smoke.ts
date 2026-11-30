@@ -59,8 +59,9 @@ async function appPage(port: number): Promise<AppPage> {
         const waiting = new Map<number, (answer: Answer) => void>()
         ws.onmessage = event => {
           const answer = JSON.parse(String(event.data)) as Answer
-          waiting.get(answer.id)?.(answer)
+          const settle = waiting.get(answer.id)
           waiting.delete(answer.id)
+          if (typeof settle === "function") settle(answer)
         }
         return {
           close: () => ws.close(),
@@ -183,7 +184,7 @@ try {
   // A link for another server never switches silently.
   view("opengtm://open?server=https%3A%2F%2Fother.example.org&path=%2Fagents%2F1")
   const other = await until<string>(page, DIALOG, "the prompt for another server")
-  if (!other.includes("https://other.example.org") || !other.includes(backend.origin)) throw new Error(`The prompt does not name both servers: ${other}`)
+  if (!/(?<![\w./-])https:\/\/other\.example\.org(?![\w.-])/.test(other) || !other.includes(backend.origin)) throw new Error(`The prompt does not name both servers: ${other}`)
   await press(page, '[role="dialog"]', "Cancel")
   await until(page, `!(${DIALOG})`, "the prompt to close")
   await expectPath(page, "/agents/7", "a link for another server waits for the user; cancelled, nothing changes")
