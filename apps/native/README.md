@@ -43,7 +43,9 @@ The phone must be able to reach the server by its HTTPS hostname. Loopback on a 
 
 The phone app reopens the server you last connected to and keeps you signed in after the app is closed or the phone has been asleep. Your session is kept in the iOS Keychain or in Android Keystore-encrypted storage, one entry per server, and is never synced to another device. It lasts as long as you open the app within the server's refresh-token lifetime (`REFRESH_TOKEN_EXPIRE_MINUTES`, 14 days by default). When you return to the app it renews the session, reconnects live updates and reloads the page you were on.
 
-**Sign out** removes the stored session and stays on the same server. **Switch server** also forgets the server, so reconnecting to it asks for your password again. iOS keeps Keychain items when an app is deleted. Sign out before removing the app from a device you share.
+**Sign out** ends the session on the server, removes it from the device and stays on the same server. **Switch server** also forgets the server, so reconnecting to it asks for your password again. iOS keeps Keychain items when an app is deleted. Sign out before removing the app from a device you share.
+
+**Settings → Devices** lists the browsers, desktop windows and phones signed in to your account on that server, with when each was last active. **Sign out** on another device's row revokes it: that device returns to the sign-in page the next time it contacts the server, or when it next wakes, and removes its stored session. Use it for a phone you no longer have. This needs a server at schema 8 or later; on an older server the tab reports that the list is unavailable. Operators: see the [device sessions runbook](../../docs/go-port/runbooks/device-sessions.md).
 
 ## Install a Linux server from desktop
 
@@ -129,7 +131,7 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
-- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out and switching server. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
+- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out and switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
 

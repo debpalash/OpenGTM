@@ -10,10 +10,11 @@ import {
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { queryClient } from "./query-client"
 import { managedLocal, nativeClient } from "./native-connection"
+import { deviceFields } from "./device"
 import {
   getToken,
   setToken,
-  clearToken,
+  signOut,
   getActiveWorkspace,
   setActiveWorkspace,
   onUnauthorized,
@@ -171,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (username: string, password: string) => {
-      const body = new URLSearchParams()
+      const body = new URLSearchParams(deviceFields())
       body.set("username", username)
       body.set("password", password)
       const res = await fetch("/auth/token", {
@@ -202,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         res = await fetch("/auth/setup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...account, setup_token: input.setupToken || undefined })
+          body: JSON.stringify({ ...account, setup_token: input.setupToken || undefined, ...deviceFields() })
         })
       }
       if (!res.ok) {
@@ -254,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(await confirmLeave("Sign out"))) return
       await queryClient.cancelQueries()
       queryClient.clear()
-      clearToken()
+      await signOut()
       setActiveWorkspace(null)
       setUser(null)
       setWorkspaces([])

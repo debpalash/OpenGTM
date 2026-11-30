@@ -29,7 +29,8 @@ import { queryClient, queryKeys } from "@/lib/query-client"
 import { NAVIGATION_AREAS, isNavigationActive, OPEN_COMMAND_MENU_EVENT, OPEN_SHORTCUTS_EVENT } from "./navigation"
 import { NavAreas, useAreaDisclosure } from "./nav-areas"
 import "./shell.css"
-import { connection, showConnections } from "@/lib/native-connection"
+import { connection } from "@/lib/native-connection"
+import { leaveServer } from "@/lib/auth"
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 
 const RECENT_LIMIT = 8
@@ -115,7 +116,7 @@ export function AppSidebar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side={isMobile ? "bottom" : "right"} sideOffset={6} className="min-w-60">
             {connection && <DropdownMenuItem onClick={async () => {
-              if (await confirmLeave("Switch server")) showConnections()
+              if (await confirmLeave("Switch server")) await leaveServer()
             }}><Monitor />Switch server</DropdownMenuItem>}
             <DropdownMenuGroup>
               <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
