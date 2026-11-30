@@ -74,10 +74,14 @@ answers 409.
 
 ## Upgrading from the Python stack
 
-**Do not treat `docker compose up` as a complete Python-to-Go upgrade.** The current schema 5 is
-incompatible with older Python and Go writers, and the complete upgrade and restore path has not yet
-passed the staging release gates in [#120](https://github.com/debpalash/OpenGTM/issues/120).
-Rehearse the cutover on an isolated copy before scheduling production work.
+**Do not treat `docker compose up` as a complete Python-to-Go upgrade.** The current schema is
+incompatible with Python and older Go writers. The supported procedure for a v3.0.0 installation is the
+README section "Upgrade an existing Python installation". `scripts/release/rehearse-upgrade.sh` rehearses it
+against a real v3.0.0 install on every push to `main`, and `rehearse-backup-restore.sh` the restore
+(`docs/operations/release-rehearsals.md` lists what each checks). Those run on CI hosts with a small seeded
+data set; no staging copy of a production installation has been upgraded
+([#120](https://github.com/debpalash/OpenGTM/issues/120)). Rehearse the cutover on an isolated copy of your own
+installation before scheduling production work.
 
 Before migrating, follow [15-cutover.md](15-cutover.md) for the exact Alembic precondition, stopping
 new work and draining workers, tenant/job backfills, and the collection ledger. Account separately for

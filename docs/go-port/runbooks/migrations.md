@@ -110,6 +110,10 @@ docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-
 docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-dir /v3data
 ```
 
+These are the migration steps only. The whole procedure for the v4.0.0 release (stopping v3.0.0, the backup, the
+two secrets a v3.0.0 `.env` lacks, starting the Go stack) is the README section "Upgrade an existing Python
+installation".
+
 ### The bridge (`internal/migrate/bridge/`)
 
 Runs only when `alembic_version` is exactly `3f4051627384`, in one transaction under the advisory lock. It is the

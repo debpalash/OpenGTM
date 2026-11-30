@@ -38,7 +38,7 @@
     <img src="docs/assets/opengtm-workbench-preview.png" alt="OpenGTM dashboard workbench with a compact company table, qualification scores and data completeness" width="1120" />
   </picture>
 </p>
-<p align="center"><em>Dashboard workbench · available in source builds from main · fictional demo data</em></p>
+<p align="center"><em>Dashboard workbench · v4.0.0 and later · fictional demo data</em></p>
 
 Give OpenGTM a market, a list, or a workbook. It finds companies and people,
 enriches rows through cost-ordered provider waterfalls, researches hard questions
@@ -53,8 +53,8 @@ third-party calls use keys you choose. A zero-key demo is included.
 The dashboard workbench runs on the native Go backend, with separate Companies
 and People, shared record history, Clay/CSV import mapping, and compact workspace
 navigation. Switch Light, Dark, System, and UI scale directly in the account menu.
-These recordings use fictional demo data. Build from `main` for this dashboard;
-published release tags may contain an earlier UI.
+These recordings use fictional demo data. The dashboard ships in v4.0.0 and
+later; v3.0.0 has the earlier UI.
 
 <details open>
 <summary><strong>Companies, People and connected employment</strong> · 11-second demo</summary>
@@ -143,13 +143,13 @@ of what is unavailable are in the
 
 ### On a server
 
-Use a reviewed Go tag or commit. The example starts from `main`; replace
-`OPENGTM_REF` with your tested revision and record the resolved commit. Point a
-domain at the host and provide a TLS reverse proxy such as Caddy. On Linux with
-Git and Docker Compose:
+Deploy a release tag, not `main`. The example pins `v4.0.0`, the first release of
+the Go runtime ([release notes](docs/releases/v4.0.0.md)); record the resolved
+commit. Point a domain at the host and provide a TLS reverse proxy such as Caddy.
+On Linux with Git and Docker Compose:
 
 ```bash
-OPENGTM_REF=main                 # replace with a tested Go tag or commit
+OPENGTM_REF=v4.0.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
 git clone https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 git checkout "$OPENGTM_REF"
@@ -188,18 +188,41 @@ explains the services and scaling.
 
 ### Upgrade an existing Python installation
 
-A v3.0.0 installation upgrades directly to the Go runtime; no intermediate release and no Python are needed. The
-upgrade is forward-only, so take and verify a database and data-directory backup first, keep the same `SECRET_KEY`
-(workspace secrets are copied still encrypted), and stop the Python services (let the Python worker drain). Then, from the new release
-checkout with the existing `.env` and volumes:
+A v3.0.0 installation upgrades directly to v4.0.0 (the Go runtime); no intermediate release and no Python are
+needed. The upgrade is forward-only: there is no schema downgrade, and rolling back means restoring the backup and
+running v3.0.0 again ([procedure](docs/operations/release-rehearsals.md#roll-back-a-failed-upgrade)). Keep the same
+`SECRET_KEY` (workspace secrets are copied still encrypted). Run every step from the existing installation
+directory, so the Compose project and its volumes stay the same.
 
 ```bash
+# 1. Still on v3.0.0: stop intake, let the Python worker finish, stop everything, back up.
+docker compose stop api scheduler
+docker compose exec -T postgres psql -U "${POSTGRES_USER:-yupcha}" -d "${POSTGRES_DB:-yupcha}" \
+  -Atc "SELECT count(*) FROM jobs WHERE status = 'processing'"   # repeat until 0, then:
+docker compose stop worker
+docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-yupcha}" -d "${POSTGRES_DB:-yupcha}" -Fc > opengtm-v3.0.0.dump
+docker compose exec -T postgres pg_restore --list < opengtm-v3.0.0.dump | head   # the archive must list tables
+cp .env opengtm-v3.0.0.env && cp -a data opengtm-v3.0.0-data                   # SECRET_KEY and the SQLite stores
+docker compose down                                                           # keeps the volumes
+
+# 2. Switch the checkout to v4.0.0 and add the two secrets the Go stack requires and v3.0.0 did not have.
+git fetch origin tag v4.0.0 && git checkout v4.0.0
+printf 'INTERNAL_SERVICE_TOKEN=%s\nBROWSER_SERVICE_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" >> .env
+
+# 3. Migrate the database, then copy the SQLite stores.
 docker compose up -d postgres
 docker compose run --rm migrate                      # bridges the v3.0.0 schema, then applies the Go migrations
-docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-dir /v3data --dry-run
-docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-dir /v3data
-docker compose up -d --build
+docker compose run --rm -v "$PWD/data:/v3data:ro" migrate import-v3 --data-dir /v3data --dry-run
+docker compose run --rm -v "$PWD/data:/v3data:ro" migrate import-v3 --data-dir /v3data
+
+# 4. Start the Go stack and normalise the suppression list once.
+docker compose up -d --build --remove-orphans
+docker compose run --rm --entrypoint /suppressnorm worker-go --dry-run   # then again without --dry-run
 ```
+
+A job the Python worker was still running when it stopped goes back to the queue and is run by the Go worker; a
+queued job with no workspace is marked failed with the reason. The Go API and worker refuse to start until
+`migrate` has run.
 
 `import-v3` copies the SQLite stores (workspaces and members, workspace secrets, provider keys, chat history,
 workbook functions, chat memories), never modifies them and can be re-run. Leads, outreach and signals of a default
@@ -207,9 +230,11 @@ install are in PostgreSQL and are upgraded in place by the migrator. If your v3.
 connected as a superuser, it kept them in `leads.db`/`outreach.db`/`signals.db`: `import-v3` then stops without
 writing anything; move them with v3.0.0's `scripts/migrate_sqlite_to_pg.py` first (or pass `--skip-unmigrated` to
 leave them behind).
-Sign in with your existing v3.0.0 account. `scripts/release/rehearse-upgrade.sh` rehearses exactly this on a throwaway
-v3.0.0 install. See the [migration guide](docs/go-port/runbooks/migrations.md) and the
-[cutover runbook](docs/go-port/runbooks/15-cutover.md).
+Sign in with your existing v3.0.0 account. `scripts/release/rehearse-upgrade.sh` rehearses steps 2 to 4 on a
+throwaway v3.0.0 install with queued work ([what it checks](docs/operations/release-rehearsals.md#rehearse-upgradesh));
+rehearse on a copy of your own installation before upgrading production. See the
+[4.0.0 release notes](docs/releases/v4.0.0.md) for the limitations, the
+[migration guide](docs/go-port/runbooks/migrations.md) and the [cutover runbook](docs/go-port/runbooks/15-cutover.md).
 
 ### Operate it
 
