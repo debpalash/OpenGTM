@@ -127,6 +127,7 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
+- The [Windows clean install workflow](../../.github/workflows/windows-clean-install.yml) installs a CI-built installer on a new GitHub-hosted Windows machine with WSL 2. `scripts/smoke-clean-install.cjs` drives the installed app through **This computer** and a server opened by address: first administrator, CSV import and export, restart, encrypted backup and restore, and an in-place upgrade from the previous release. It runs after every installer build. Run it only on a disposable machine.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
 

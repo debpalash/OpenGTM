@@ -119,6 +119,17 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  # Installs that installer on a new Windows machine and runs the desktop exit test against it.
+  windows-clean-install:
+    name: Windows clean install
+    needs: windows
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows-clean-install.yml
+    with:
+      installer: this-run
+
   desktop:
     name: Desktop (${{ matrix.target }} ${{ matrix.arch }})
     if: ${{ !startsWith(github.ref, 'refs/tags/mobile-v') }}
