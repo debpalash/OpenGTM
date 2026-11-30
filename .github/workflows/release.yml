@@ -109,11 +109,16 @@ jobs:
           set -euo pipefail
           base="https://github.com/debpalash/OpenGTM/blob/${TAG}"
           {
-            echo "Changes, upgrade notes and known limitations: [CHANGELOG.md](${base}/CHANGELOG.md)."
-            echo "Fresh install: [README, Self-host with Docker](${base}/README.md#self-host-with-docker)."
-            echo "Upgrade from v3.0.0 (Python): [README, Upgrade an existing Python installation](${base}/README.md#upgrade-an-existing-python-installation). Back up first; the upgrade is forward-only."
-            echo "Security policy and supported versions: [SECURITY.md](${base}/SECURITY.md)."
-            echo "Docs: https://opengtm.palash.dev"
+            echo "- Changes, upgrade notes and known limitations: [CHANGELOG.md](${base}/CHANGELOG.md)."
+            echo "- Fresh install: [README, Self-host with Docker](${base}/README.md#self-host-with-docker)."
+            echo "- Upgrade from v3.0.0 (Python): [README, Upgrade an existing Python installation](${base}/README.md#upgrade-an-existing-python-installation). Back up first; the upgrade is forward-only."
+            echo "- Security policy and supported versions: [SECURITY.md](${base}/SECURITY.md)."
+            if [ "$TAG" = "v4.0.0" ]; then
+              # SECURITY.md: 3.x gets security fixes for 90 days after v4.0.0 is PUBLISHED. This draft is written
+              # when the tag is built; the maintainer corrects the date if the release is published on a later day.
+              echo "- v3.0.0 (Python) end of security support: 90 days after this release is published. If published on $(date -u +%F), that is **$(date -u -d '+90 days' +%F)**."
+            fi
+            echo "- Docs: https://opengtm.palash.dev"
             echo
             echo "### Images (linux/amd64, linux/arm64)"
             echo

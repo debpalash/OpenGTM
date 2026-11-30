@@ -67,7 +67,10 @@ REHEARSAL_NO_BUILD=1 scripts/release/rehearse-smoke.sh            # also builds 
 
 ### `rehearse-install.sh`
 
-1. **Toolchain pin**: the Go version in the Dockerfiles equals the `toolchain` line of `go.mod` (the official
+1. **Installer**: `scripts/install.sh --no-start`, run in a scratch copy, writes a `.env` with the five generated
+   secrets, and `docker compose config` accepts that file. (The stack itself then runs on the rehearsal's own env
+   file, which has the same variables plus random ports and its own subnet. `install.ps1` is not exercised.)
+   **Toolchain pin**: the Go version in the Dockerfiles equals the `toolchain` line of `go.mod` (the official
    `golang` image never upgrades itself to it, so a stale pin would ship a standard library govulncheck does not
    scan). **Build or reuse the images**, check they are all one platform, and **start the default stack** from
    empty volumes (postgres, redis, `migrate`, `api-go`, `worker-go`, `scheduler-go`, `browser`, `nginx`).

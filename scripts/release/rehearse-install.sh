@@ -21,6 +21,23 @@ set -uo pipefail
 rh_init "Fresh-install rehearsal"
 START=$SECONDS
 
+# The rehearsal generates its own env file (random ports, its own subnet). What a user gets is the `.env`
+# scripts/install.sh writes: run the installer with --no-start in a scratch copy (it never touches this checkout)
+# and let Compose validate that file against the real docker-compose.yml.
+installer_env() {
+  local d="$RH_WORK/installer" k out
+  mkdir -p "$d/scripts" && cp "$RH_ROOT/docker-compose.yml" "$RH_ROOT/.env.example" "$d/" && cp "$RH_ROOT/scripts/install.sh" "$d/scripts/" || return 1
+  (cd "$d" && bash scripts/install.sh --no-start) >"$RH_WORK/installer.out" 2>&1 || { echo "scripts/install.sh --no-start failed:"; tail -n 10 "$RH_WORK/installer.out"; return 1; }
+  [[ -s "$d/.env" ]] || { echo "the installer wrote no .env"; return 1; }
+  for k in SECRET_KEY INTERNAL_SERVICE_TOKEN BROWSER_SERVICE_TOKEN POSTGRES_PASSWORD YUPCHA_RUNTIME_DB_PASSWORD; do
+    grep -Eq "^$k=[0-9a-f]{32,}$" "$d/.env" || { echo "the installer's .env has no generated $k of at least 32 characters"; return 1; }
+  done
+  out="$(cd "$RH_ROOT" && docker compose -p "$RH_PROJECT-installer" --env-file "$d/.env" -f docker-compose.yml config -q 2>&1)" \
+    || { echo "Compose rejects the .env scripts/install.sh generates: $(tail -n 3 <<<"$out")"; return 1; }
+  echo "scripts/install.sh --no-start wrote a .env with the five generated secrets; docker compose config accepts it"
+}
+
+rh_step "scripts/install.sh writes a .env Compose accepts"  installer_env
 rh_step "Dockerfile Go version matches go.mod's toolchain" rh_toolchain_pin
 rh_step "build or reuse the stack images"                 rh_build
 rh_step "images are built for one platform"               rh_image_arch
