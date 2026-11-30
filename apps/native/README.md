@@ -14,7 +14,7 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 | Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. |
 | iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team. |
 
-macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
+macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine. The Linux downloads listed above do not contain the engine archive. A Linux build that contains it can [run the local engine with Docker or Podman](#run-the-local-engine-on-linux).
 
 ## Start on Windows
 
@@ -28,6 +28,25 @@ Click the OpenGTM icon in the Windows notification area to bring your workspace 
 The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 16, Redis, browser service and llama.cpp with Qwen2.5-0.5B-Instruct. The bundled model supports local inference. Activities that fetch websites, send messages or call external providers still require their respective services and credentials. Workspace data is in `/var/lib/opengtm-desktop` inside the distribution. Startup logs are under `%LOCALAPPDATA%\OpenGTM`.
 
 The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
+
+## Run the local engine on Linux
+
+A Linux x64 or arm64 desktop build that contains the engine archive offers **This computer**. It runs the same archive the Windows app imports into WSL, as a container. macOS does not offer **This computer** yet.
+
+1. Install [Docker Engine](https://docs.docker.com/engine/install/) or [Podman](https://podman.io/docs/installation) and confirm that `docker version` or `podman info` succeeds for your account without `sudo`. Docker is used when both answer. Connecting to a server needs neither.
+2. Build the archive on the same CPU architecture with `npm run build:engine`, then start the desktop with `npm run build:ui` and `npm run dev`. `electron-builder --linux` copies the archive from `engine/dist` into the package when it is present.
+3. Choose **This computer**. On first use the app verifies the archive, imports it as the image `opengtm-desktop-runtime` and starts the container `opengtm-desktop-engine`. Allow about 2.3 GB for the image in addition to the 1.15 GB archive. Without a working container runtime the connection picker says what to install or start.
+4. Create your administrator and workspace. The API is published on `127.0.0.1:43123` only. PostgreSQL, Redis, the browser service and the model listen inside the container.
+
+Closing the window leaves the engine running. **Workspace → Stop local engine** drains it, and it stays stopped until you choose **This computer** again, including after a restart of the computer. Workspace data is in the volume `opengtm-desktop-data`, mounted at `/var/lib/opengtm-desktop`. Removing the container keeps the workspace. Removing the volume deletes it.
+
+`docker logs opengtm-desktop-engine` shows engine output, and each service writes a log in the volume. A failed start appends the container log to `engine-startup.log` in the `OpenGTM` directory under the desktop configuration directory, normally `~/.config/OpenGTM/OpenGTM`.
+
+Starting **This computer** with a newer archive imports it, waits for an idle engine, and replaces the container while keeping the volume. The previous image stays on disk. An older archive is refused once a newer one has run.
+
+From the checkout, `node apps/native/cli.mjs engine start|status|stop` controls the same engine without a window, `engine backup` and `engine restore` work as [described below](#back-up-or-restore-a-local-workspace), and `--profile local` reaches its MCP server.
+
+The browser service runs Chromium with its sandbox, using the browser service's seccomp profile. On Ubuntu 23.10 and later, AppArmor blocks the user namespaces the sandbox needs until you run `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The engine starts either way, and Chromium then fails to launch for activities that render pages.
 
 ## Quick chat in development builds
 
@@ -124,6 +143,8 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
+- `scripts/test-local-engine.mjs` checks backend selection, prerequisite messages and the container lifecycle against a simulated runtime. Run it with `node --test`.
+- `scripts/smoke-local-engine.mjs` drives a disposable engine through Docker or Podman: import, first start, setup, MCP, stop, restart, encrypted backup, restore onto empty storage and a package update. It uses its own container, volume, image and port `43923`, removes them afterwards and prints its measurements. `scripts/smoke-local-engine-ui.cjs` chooses **This computer** in the Linux desktop window with and without a container runtime. The [Linux engine workflow](../../.github/workflows/native-local-engine.yml) builds the archive for x64 and arm64 and runs all three.
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.

@@ -12,7 +12,7 @@ const engine = 'dev.opengtm.engine', pkg = 'dev.opengtm.package', components = '
 const owner = { [engine]: 'opengtm-desktop-v1' }
 
 // A stand-in container runtime that keeps images, volumes and one engine process in memory.
-function runtime({ installed = ['docker'], failure = {}, boots = true } = {}) {
+function runtime({ installed = ['docker'], failure = {}, boots = true, absent = name => 'Error: No such object: ' + name } = {}) {
   const world = { images: {}, containers: {}, volumes: {}, calls: [], jobs: 'f', spawned: [] }
   const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
   const fail = stderr => ({ code: 1, stdout: '', stderr })
@@ -24,7 +24,7 @@ function runtime({ installed = ['docker'], failure = {}, boots = true } = {}) {
     if (verb === 'version' || verb === 'info') return failure[cli] ? fail(failure[cli]) : ok('29.0.0')
     if (verb === 'inspect') {
       const found = (rest[1] === 'image' ? world.images : world.containers)[rest[2]]
-      return found ? ok(JSON.stringify([found])) : fail('Error: No such object: ' + rest[2])
+      return found ? ok(JSON.stringify([found])) : fail(absent(rest[2]))
     }
     if (verb === 'volume' && rest[0] === 'inspect') return world.volumes[rest[1]] ? ok(JSON.stringify([world.volumes[rest[1]]])) : fail('Error: No such volume')
     if (verb === 'volume') { world.volumes[rest.at(-1)] = { Labels: pairs(rest, '--label') }; return ok() }
@@ -123,6 +123,14 @@ test('first use verifies the archive, imports it and starts one loopback contain
     await backend.start(resources, resources)
     assert.equal(called(fake.world, 'run --detach').length, 2)
     assert.equal(called(fake.world, 'volume create').length, 1)
+  } finally { await done() }
+})
+
+test('Podman wording for a missing image or container counts as absent', async () => {
+  const fake = runtime({ installed: ['podman'], absent: name => `Error: ${name}: image not known` }), { resources, done } = await bundle()
+  try {
+    assert.equal(await linux(fake).start(resources, resources), 'http://127.0.0.1:43123')
+    assert.equal(called(fake.world, 'podman import').length, 1)
   } finally { await done() }
 })
 

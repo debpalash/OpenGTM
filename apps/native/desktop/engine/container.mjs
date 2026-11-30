@@ -93,7 +93,7 @@ export function createContainerBackend({ platform = process.platform, arch = pro
   async function inspect(kind, name) {
     const result = await run(await detect(), kind === 'volume' ? ['volume', 'inspect', name] : ['inspect', '--type', kind, name], { env: childEnv })
     if (result.code !== 0) {
-      if (!result.missing && /no such|not found|no container|unable to find|failed to find/i.test(result.stderr)) return null
+      if (!result.missing && /no such|not found|not known|unable to find|failed to find/i.test(result.stderr)) return null
       throw new Error(result.stderr.slice(-1500) || 'The container runtime reported an error.')
     }
     return JSON.parse(result.stdout)[0]
@@ -121,7 +121,7 @@ export function createContainerBackend({ platform = process.platform, arch = pro
   async function halt() {
     if (running(await inspect('container', container))) {
       try { await inside([control, 'stop'], { timeout: 180000 }) } catch { /* The stop below also asks the engine to drain. */ }
-      await docker(['stop', '--time', '120', container], { timeout: 180000 })
+      await docker(['stop', '-t', '120', container], { timeout: 180000 })
     }
   }
 
