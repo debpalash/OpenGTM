@@ -1,0 +1,13 @@
+Row ID,Company Name,Company Domain,Industry,City,Country,Employees
+acct-001,Aster Security,aster-security.example,Software,San Francisco,United States,420
+acct-002,Atlas Robotics,atlas-robotics.example,Industrial automation,Toronto,Canada,310
+acct-003,Beacon Cloud,beacon-cloud.example,Developer tools,Berlin,Germany,180
+acct-004,Cedar Systems,cedar-systems.example,Software,Austin,United States,95
+acct-005,Forma Health,forma-health.example,Healthcare,Boston,United States,640
+acct-006,Harbor AI,harbor-ai.example,Data and analytics,London,United Kingdom,75
+acct-007,Lumen Data,lumen-data.example,Data and analytics,Bengaluru,India,260
+acct-008,Mosaic Flow,mosaic-flow.example,Developer tools,Amsterdam,Netherlands,130
+acct-009,Northstar Labs,northstar-labs.example,Software,Seattle,United States,520
+acct-010,Orbit Analytics,orbit-analytics.example,Financial services,Singapore,Singapore,210
+acct-011,Sierra Energy,sierra-energy.example,Energy,Denver,United States,880
+acct-012,Vertex Research,vertex-research.example,Life sciences,Zurich,Switzerland,150
