@@ -16,6 +16,7 @@ on:
       - apps/native/cli.mjs
       - apps/native/scripts/build-engine.mjs
       - apps/native/scripts/smoke-local-engine.mjs
+      - apps/native/scripts/smoke-local-engine-wsl.mjs
       - apps/native/scripts/test-local-engine.mjs
       - .github/workflows/native-local-engine.yml
   workflow_dispatch:
@@ -93,6 +94,7 @@ jobs:
             apps/native/engine/dist/runtime.tar.gz
             apps/native/engine/dist/manifest.json
             apps/native/engine/dist/seccomp-chromium.json
+            apps/native/engine/dist/update-components.py
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -141,6 +143,38 @@ jobs:
             [ -s "$file" ] || continue
             { echo "### $(basename "$file" .json) (${{ matrix.arch }})"; echo '```json'; cat "$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
+
+  # Hosted Windows runners run WSL 2 distributions, windows-2025 as shipped. The same x64 archive goes through
+  # the Windows backend (apps/native/desktop/engine/wsl.mjs) in a disposable distribution.
+  windows:
+    name: Engine lifecycle on Windows (WSL 2)
+    needs: engine
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Fetch the x64 engine archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ github.run_id }}" --name engine-x64 --dir "$env:RUNNER_TEMP\engine"
+      - name: Engine lifecycle and package update through the WSL backend
+        working-directory: apps/native
+        run: |
+          wsl.exe --version
+          node scripts/smoke-local-engine-wsl.mjs "$env:RUNNER_TEMP\engine" | Tee-Object "$env:RUNNER_TEMP\wsl.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @('### Windows x64 with WSL 2', '```json', (Get-Content "$env:RUNNER_TEMP\wsl.json" -Raw), '```') | Add-Content $env:GITHUB_STEP_SUMMARY
 
   # macOS does not offer This computer yet. This job only gathers evidence for the same backend on Darwin:
   # the x64 archive under Colima on an Intel runner, because hosted Apple silicon runners cannot run a

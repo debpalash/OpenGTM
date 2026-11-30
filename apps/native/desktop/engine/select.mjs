@@ -16,5 +16,5 @@ export function chooseBackend({ platform = process.platform, arch = process.arch
 export function createBackend(options = {}) {
   const choice = chooseBackend(options)
   if (!choice.id) throw new Error(choice.reason)
-  return choice.id === 'wsl' ? createWslBackend() : createContainerBackend(options)
+  return choice.id === 'wsl' ? createWslBackend(options) : createContainerBackend(options)
 }

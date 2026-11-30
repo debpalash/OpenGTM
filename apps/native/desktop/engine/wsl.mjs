@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn as spawnChild } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { mkdir, open, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -9,17 +9,19 @@ import { readManifest, updatable, verifyArchive } from './package.mjs'
 
 // Windows backend: the archive is imported as a private WSL 2 distribution.
 const execute = promisify(execFile)
-export const distro = 'OpenGTM-Desktop'
 const control = '/opt/opengtm/engine.py'
 const python = '/usr/local/bin/python'
 
-export function createWslBackend() {
-  const wsl = join(process.env.SystemRoot || 'C:/Windows', 'System32', 'wsl.exe')
+export function createWslBackend({ env = process.env, run = execute, spawn = spawnChild } = {}) {
+  // Tests import a disposable distribution beside the real one. The desktop app never sets this.
+  const distro = env.OPENGTM_ENGINE_WSL_DISTRIBUTION || 'OpenGTM-Desktop'
+  if (!/^OpenGTM-[A-Za-z0-9][A-Za-z0-9-]{0,47}$/.test(distro)) throw new Error('Invalid local engine distribution name.')
+  const wsl = join(env.SystemRoot || 'C:/Windows', 'System32', 'wsl.exe')
   const args = ['--distribution', distro, '--user', 'root', '--exec']
   const endpoint = 'http://127.0.0.1:43123'
 
   async function call(argv, timeout = 30000) {
-    const result = await execute(wsl, argv, { windowsHide: true, timeout, encoding: 'buffer' })
+    const result = await run(wsl, argv, { windowsHide: true, timeout, encoding: 'buffer' })
     return result.stdout.toString(result.stdout.includes(0) ? 'utf16le' : 'utf8').trim()
   }
 
@@ -101,7 +103,7 @@ export function createWslBackend() {
 
   const pipes = { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true }
   return {
-    id: 'wsl', title: 'Windows desktop engine', endpoint, provision, start, program, action, owned: verifyOwner,
+    id: 'wsl', title: 'Windows desktop engine', distribution: distro, endpoint, provision, start, program, action, owned: verifyOwner,
     prerequisite: async () => null,
     maintenance: async name => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', python, '/opt/opengtm/maintenance.py', name], pipes),
     mcp: async () => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', control, 'mcp'], pipes)

@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createContainerBackend } from '../desktop/engine/container.mjs'
 import { chooseBackend } from '../desktop/engine/select.mjs'
+import { createWslBackend } from '../desktop/engine/wsl.mjs'
+import { backup, restore } from '../desktop/backup.mjs'
+import { spawn as spawnProcess } from 'node:child_process'
 
 const engine = 'dev.opengtm.engine', pkg = 'dev.opengtm.package', components = 'dev.opengtm.components'
 const owner = { [engine]: 'opengtm-desktop-v1' }
@@ -192,4 +195,45 @@ test('maintenance and agent access run against the workspace volume and the engi
     await backend.mcp()
     assert.equal(fake.world.spawned[1], 'docker exec --interactive opengtm-desktop-engine /opt/opengtm/engine.py mcp')
   } finally { await done() }
+})
+
+test('the Windows backend uses OpenGTM-Desktop unless a test names a disposable distribution', async () => {
+  // A stand-in wsl.exe with no distribution registered yet.
+  const calls = [], spawned = []
+  const run = async (_file, argv) => {
+    calls.push(argv)
+    return { stdout: Buffer.from(argv.includes('/etc/opengtm-engine') ? 'opengtm-desktop-v1' : argv.at(-1) === 'status' ? 'stopped' : '') }
+  }
+  const spawn = (_file, argv) => { spawned.push(argv); return new EventEmitter() }
+  assert.equal(createWslBackend({ env: {}, run, spawn }).distribution, 'OpenGTM-Desktop')
+  for (const name of ['Ubuntu', 'OpenGTM-', 'OpenGTM-Smoke 1', 'OpenGTM-Smoke;--unregister', 'opengtm-smoke'])
+    assert.throws(() => createWslBackend({ env: { OPENGTM_ENGINE_WSL_DISTRIBUTION: name } }), /Invalid local engine distribution name/)
+  const backend = createWslBackend({ env: { OPENGTM_ENGINE_WSL_DISTRIBUTION: 'OpenGTM-Smoke-1' }, run, spawn })
+  const { resources, done } = await bundle({ arch: process.arch })
+  try {
+    await backend.provision(resources, resources)
+    assert.deepEqual(calls.find(argv => argv[0] === '--import'),
+      ['--import', 'OpenGTM-Smoke-1', join(resources, 'runtime', 'OpenGTM-Smoke-1'), join(resources, 'runtime.tar.gz'), '--version', '2'])
+    assert.equal(await backend.action('status'), 'stopped')
+    await backend.maintenance('backup')
+    await backend.mcp()
+    const targets = [...calls, ...spawned].filter(argv => argv[0] !== '--list' && argv[0] !== '--import')
+      .map(argv => argv[argv.findIndex(arg => arg === '--distribution' || arg === '-d') + 1])
+    assert.ok(targets.length >= 5 && targets.every(name => name === 'OpenGTM-Smoke-1'), JSON.stringify(targets))
+    assert.ok(![...calls, ...spawned].flat().includes('OpenGTM-Desktop'))
+  } finally { await done() }
+})
+
+test('a restore the engine refuses reports the maintenance failure', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'opengtm-backup-')), file = join(directory, 'workspace.ogtm')
+  const node = script => async () => spawnProcess(process.execPath, ['-e', script], { stdio: ['pipe', 'pipe', 'inherit'] })
+  try {
+    // Larger than the pipe buffers, so the engine exits while the backup is still being sent to it.
+    await backup(file, 'correct horse battery', node('process.stdout.write(Buffer.alloc(8 << 20, 7))'))
+    await assert.rejects(restore(file, 'another passphrase', node('process.exit(0)')))
+    await assert.rejects(restore(file, 'correct horse battery', node('process.exit(1)')), /Engine maintenance failed \(1\)/)
+    const received = join(directory, 'received')
+    await restore(file, 'correct horse battery', node(`process.stdin.pipe(require('node:fs').createWriteStream(${JSON.stringify(received)}))`))
+    assert.deepEqual(await readFile(received), Buffer.alloc(8 << 20, 7))
+  } finally { await rm(directory, { recursive: true, force: true }) }
 })
