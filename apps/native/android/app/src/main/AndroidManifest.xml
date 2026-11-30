@@ -51,4 +51,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Requested at run time, and only after the user turns notifications on in settings. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Without it the WebView cannot see network changes and navigator.onLine stays true. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

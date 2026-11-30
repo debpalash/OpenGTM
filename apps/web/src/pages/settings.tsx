@@ -1,6 +1,7 @@
 import { SectionDisclosure } from "@/components/section-disclosure"
 import { copyText } from "@/lib/insecure-context"
 import { AgentAccess } from "@/features/settings/agent-access"
+import { Devices } from "@/features/settings/devices"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useConfirm } from "@/components/dialog-provider"
 import { ProviderSummary } from "@/features/settings/provider-summary"
@@ -33,7 +34,7 @@ import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider
 import { ProviderSettingsPanel } from "@/features/settings/provider-settings"
 import { PushSettings, usePushState } from "@/features/settings/push-settings"
 
-const SECTIONS = ["providers", "enrichment", "email", "agents", "pipeline", "integrations", "governance", "notifications"]
+const SECTIONS = ["providers", "enrichment", "email", "agents", "pipeline", "integrations", "governance", "devices", "notifications"]
 
 export default function SettingsPage() {
   const [params] = useSearchParams()
@@ -61,6 +62,7 @@ export default function SettingsPage() {
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="governance">Governance</TabsTrigger>
+          <TabsTrigger value="devices">Devices</TabsTrigger>
           {phoneNotifications && <TabsTrigger value="notifications">Notifications</TabsTrigger>}
         </TabsList>
 
@@ -74,6 +76,10 @@ export default function SettingsPage() {
 
         <TabsContent value="enrichment" className="mt-4 space-y-3">
           <EnrichmentProvidersTab />
+        </TabsContent>
+
+        <TabsContent value="devices" className="mt-4 space-y-3">
+          <Devices />
         </TabsContent>
 
         <TabsContent value="agents" className="mt-4 space-y-3">

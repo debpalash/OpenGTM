@@ -22,7 +22,7 @@ type ShellWindow = Window & { __deliver(plugin: string, event: string, data: unk
 let backend: Backend
 let other: Backend
 test.beforeEach(async ({ context }) => {
-  backend = await startBackend(undefined, ["android"])
+  backend = await startBackend(undefined, undefined, ["android"])
   other = await startBackend()
   await context.addInitScript(([key, token]) => {
     const state = (): Shell => ({

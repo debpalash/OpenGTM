@@ -184,6 +184,9 @@ func (h pushRoutes) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dev.UserID = c.User.ID
+	if p, ok := identity.PrincipalFrom(ctx); ok {
+		dev.SessionID = p.Claims.SessionID
+	}
 	var saved push.Device
 	if err := c.Tx(ctx, func(tx pgx.Tx) (err error) {
 		saved, err = push.Upsert(ctx, tx, c.WorkspaceID, dev)

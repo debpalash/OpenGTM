@@ -6,8 +6,10 @@ import { defaultFor, fixtureFor } from "../a11y/fixtures/routes"
  * A stand-in OpenGTM server on its own origin, speaking real HTTP: the browser
  * makes real cross-origin requests to it, with CORS preflights and Bearer tokens.
  * It implements the auth contract of apps/backend-go (/auth/token, /auth/refresh,
- * access tokens that expire) and answers /api/** from the a11y fixtures. It is
- * not the Go API: use e2e/real for that.
+ * /auth/logout, access tokens that expire, and device sessions: every sign-in is
+ * a session whose tokens stop working when it is revoked, see
+ * docs/go-port/runbooks/device-sessions.md) and answers /api/** from the a11y
+ * fixtures. It is not the Go API: use e2e/real for that.
  */
 
 export const USER = { username: "admin", password: "correct-horse-battery" }
@@ -15,28 +17,88 @@ const ACCESS_TTL_MS = 30 * 60_000 // ACCESS_TOKEN_EXPIRE_MINUTES default
 
 export interface Seen { method: string; path: string; origin: string | null; authorization: string | null; status: number }
 
+export interface DeviceSession {
+  id: string; device_label: string; platform: string; auth_method: string; workspace_id: null
+  created_at: string; last_used_at: string; expires_at: string
+  /** Generation of the newest refresh token. */
+  gen: number
+  revoked: boolean
+}
+const REFRESH_TTL_MS = 14 * 24 * 3600_000
+
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
 
-/** `pushPlatforms`: what the server has push credentials for. None by default, like a fresh install. */
-export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: string[] = []) {
+/**
+ * `refreshTtlMs` makes refresh tokens JWTs that expire, as the Go API's are
+ * (REFRESH_TOKEN_EXPIRE_MINUTES); without it they are opaque and never expire.
+ * `pushPlatforms`: what the server has push credentials for. None by default, like a fresh install.
+ */
+export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: number, pushPlatforms: string[] = []) {
   let ahead = 0
   const now = () => Date.now() + ahead
   let serial = 0
-  const issuer = Math.random().toString(36).slice(2)
-  const access = new Map<string, number>() // token -> expiry
-  const refresh = new Set<string>()
+  const access = new Map<string, { expires: number; sid: string }>()
+  const sessions = new Map<string, DeviceSession>()
+  /** Refresh tokens that expire, mapped to the session generation they stand for. */
+  const expiring = new Map<string, { opaque: string; lapses: number }>()
+  /** GET answers that replace the a11y fixtures, by path. */
+  const answers = new Map<string, unknown>()
   const seen: Seen[] = []
   const streams = new Set<ServerResponse>()
+  const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z")
+  // Keeps the tokens of two stand-in servers apart.
+  const issuer = Math.random().toString(36).slice(2)
   const devices = new Map<string, Record<string, unknown>>() // push token -> registration
 
-  const mint = () => {
+  const signIn = (label: string, platform: string): DeviceSession => {
+    const id = `session-${++serial}`
+    const session: DeviceSession = {
+      id, device_label: label, platform: ["web", "desktop", "ios", "android"].includes(platform) ? platform : "unknown",
+      auth_method: "pwd", workspace_id: null, created_at: iso(now()), last_used_at: iso(now()),
+      expires_at: iso(now() + REFRESH_TTL_MS), gen: 1, revoked: false
+    }
+    sessions.set(id, session)
+    return session
+  }
+
+  /** The access token of `session` and the refresh token of its newest generation. */
+  const mint = (session: DeviceSession) => {
     const expires = now() + accessTtlMs
-    // `iss` keeps the tokens of two stand-in servers apart.
-    const token = `${part({ alg: "none" })}.${part({ iss: issuer, sub: USER.username, exp: Math.floor(expires / 1000), n: ++serial })}.e2e`
-    access.set(token, expires)
-    const renewal = `refresh-${serial}`
-    refresh.add(renewal)
+    const token = `${part({ alg: "none" })}.${part({ iss: issuer, sub: USER.username, exp: Math.floor(expires / 1000), sid: session.id, n: ++serial })}.e2e`
+    access.set(token, { expires, sid: session.id })
+    const opaque = `refresh-${session.id}-${session.gen}`
+    if (refreshTtlMs === undefined) return { access_token: token, refresh_token: opaque, token_type: "bearer" }
+    const lapses = now() + refreshTtlMs
+    const renewal = `${part({ alg: "none" })}.${part({ sub: USER.username, type: "refresh", exp: Math.floor(lapses / 1000), n: ++serial })}.e2e`
+    expiring.set(renewal, { opaque, lapses })
     return { access_token: token, refresh_token: renewal, token_type: "bearer" }
+  }
+
+  /** The session and generation a refresh token names; null when it is unknown or has expired. */
+  const parseRefresh = (token: unknown): { sid: string; gen: number } | null => {
+    if (typeof token !== "string") return null
+    const issued = expiring.get(token)
+    if (issued && issued.lapses <= now()) return null
+    const match = /^refresh-(session-\d+)-(\d+)$/.exec(issued?.opaque ?? token)
+    return match ? { sid: match[1], gen: Number(match[2]) } : null
+  }
+
+  /** The live session a refresh token belongs to; a replaced generation coming back revokes it. */
+  const renew = (token: unknown): DeviceSession | null => {
+    const named = parseRefresh(token)
+    const session = named ? sessions.get(named.sid) : undefined
+    if (!named || !session || session.revoked) return null
+    if (named.gen === session.gen) session.gen++
+    else if (named.gen !== session.gen - 1) { session.revoked = true; return null }
+    session.last_used_at = iso(now())
+    session.expires_at = iso(now() + REFRESH_TTL_MS)
+    return session
+  }
+
+  const live = (bearer: string): DeviceSession | null => {
+    const issued = access.get(bearer)
+    const session = issued && issued.expires > now() ? sessions.get(issued.sid) : undefined
+    return session && !session.revoked ? session : null
   }
 
   const body = (req: IncomingMessage) => new Promise<string>(resolve => {
@@ -73,12 +135,25 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: s
     if (path === "/auth/token" && req.method === "POST") {
       const form = new URLSearchParams(text)
       return form.get("username") === USER.username && form.get("password") === USER.password
-        ? send(200, mint()) : send(401, { detail: "Incorrect username or password" })
+        ? send(200, mint(signIn(form.get("device_label") ?? "", form.get("device_platform") ?? "")))
+        : send(401, { detail: "Incorrect username or password" })
     }
     if (path === "/auth/refresh" && req.method === "POST") {
       let token: unknown
       try { token = JSON.parse(text).refresh_token } catch { /* 401 below */ }
-      return typeof token === "string" && refresh.has(token) ? send(200, mint()) : send(401, { detail: "Invalid refresh token" })
+      const session = renew(token)
+      return session ? send(200, mint(session)) : send(401, { detail: "Invalid refresh token" })
+    }
+    if (path === "/auth/logout" && req.method === "POST") {
+      let token: unknown
+      try { token = JSON.parse(text).refresh_token } catch { /* the bearer may still name the session */ }
+      for (const id of [parseRefresh(token)?.sid, access.get(authorization?.replace(/^Bearer /, "") ?? "")?.sid]) {
+        const session = id ? sessions.get(id) : undefined
+        if (session) session.revoked = true
+      }
+      seen.push({ method: "POST", path, origin, authorization, status: 204 })
+      res.writeHead(204, { "Cache-Control": "no-store" })
+      return void res.end()
     }
 
     // EventSource cannot send headers: a single-use ticket authenticates the stream.
@@ -92,8 +167,26 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: s
       return
     }
 
-    const bearer = authorization?.replace(/^Bearer /, "") ?? ""
-    if ((access.get(bearer) ?? 0) <= now()) return send(401, { detail: "Could not validate credentials" })
+    const current = live(authorization?.replace(/^Bearer /, "") ?? "")
+    if (!current) return send(401, { detail: "Could not validate credentials" })
+    if (path === "/auth/sessions" && req.method === "GET") {
+      const usable = [...sessions.values()].filter(session => !session.revoked)
+      return send(200, { sessions: [current, ...usable.filter(session => session !== current)]
+        .map(({ gen: _gen, revoked: _revoked, ...session }) => ({ ...session, current: session.id === current.id })) })
+    }
+    if (path === "/auth/sessions/revoke-others" && req.method === "POST") {
+      const others = [...sessions.values()].filter(session => !session.revoked && session !== current)
+      for (const session of others) session.revoked = true
+      return send(200, { revoked: others.length })
+    }
+    if (path.startsWith("/auth/sessions/") && req.method === "DELETE") {
+      const session = sessions.get(decodeURIComponent(path.slice("/auth/sessions/".length)))
+      if (!session || session.revoked) return send(404, { detail: "Session not found" })
+      session.revoked = true
+      seen.push({ method: "DELETE", path, origin, authorization, status: 204 })
+      res.writeHead(204)
+      return void res.end()
+    }
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
     // The push contract of apps/backend-go (internal/api/pushroutes.go).
     if (path === "/api/push/config") {
@@ -108,7 +201,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: s
     if (path === "/api/push/devices/unregister" && req.method === "POST") {
       return send(200, { ok: true, removed: devices.delete(String(JSON.parse(text).token)) ? 1 : 0 })
     }
-    const fixture = req.method === "GET" ? fixtureFor(path) : undefined
+    const fixture = req.method === "GET" ? answers.get(path) ?? fixtureFor(path) : undefined
     send(200, fixture ?? defaultFor(path))
   })
 
@@ -118,6 +211,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: s
   return {
     origin,
     seen,
+    answers,
     /** Requests seen since `mark` (an earlier `seen.length`) matching method and path. */
     since: (mark: number, method: string, path: string) => seen.slice(mark).filter(r => r.method === method && r.path === path),
     /** Streams the server still believes are connected. */
@@ -127,7 +221,22 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: s
     /** Let server time pass, so that issued access tokens expire. */
     advance(ms: number) { ahead += ms },
     /** End every session, as an administrator deactivating the account would. */
-    revoke() { access.clear(); refresh.clear() },
+    revoke() { for (const session of sessions.values()) session.revoked = true },
+    /** Every device session the server knows, revoked ones included. */
+    sessions: () => [...sessions.values()],
+    /** Another device of the same user signs in; returns its session and tokens. */
+    signInElsewhere(label: string, platform: string) {
+      const session = signIn(label, platform)
+      return { session, ...mint(session) }
+    },
+    /** End one session, as "Sign out" on its row in another device's list does. */
+    revokeSession(id: string) {
+      const session = sessions.get(id)
+      if (!session) throw new Error(`no session ${id}`)
+      session.revoked = true
+    },
+    /** Let a device be seen as unused for `ms`. */
+    idle(id: string, ms: number) { sessions.get(id)!.last_used_at = iso(now() - ms) },
     async stop() {
       for (const stream of streams) stream.destroy()
       server.closeAllConnections()

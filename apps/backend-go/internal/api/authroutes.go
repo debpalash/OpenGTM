@@ -17,8 +17,9 @@ const maxAuthBody = 1 << 20
 
 var wwwBearer = httpx.Header{Key: "WWW-Authenticate", Value: "Bearer"}
 
-// RegisterAuth registers /auth/token, /auth/refresh, /auth/me, the workspace SSO login routes
-// (/auth/sso/*, authsso.go) and the first-admin /auth/setup routes.
+// RegisterAuth registers /auth/token, /auth/refresh, /auth/logout, /auth/me, the device session routes
+// (/auth/sessions, authsessions.go), the workspace SSO login routes (/auth/sso/*, authsso.go) and the first-admin
+// /auth/setup routes.
 func RegisterAuth(r *httpx.Router, d Deps) {
 	a := authRoutes{d: d}
 	if d.Limiter != nil {
@@ -27,14 +28,18 @@ func RegisterAuth(r *httpx.Router, d Deps) {
 	}
 	var token http.Handler = http.HandlerFunc(a.token)
 	var refresh http.Handler = http.HandlerFunc(a.refresh)
+	var logout http.Handler = http.HandlerFunc(a.logout)
 	if d.Limiter != nil {
 		// Online password guessing (final security M2): per client IP (X-Real-IP only from a trusted proxy) on both
 		// routes, and per username on /auth/token (userLimit, checked before the bcrypt verify). 429 carries Retry-After.
 		token = d.Limiter.Limit(tokenIPRate)(token)
 		refresh = d.Limiter.Limit(refreshIPRate)(refresh)
+		logout = d.Limiter.Limit(refreshIPRate)(logout)
 	}
 	r.Handle("POST /auth/token", token)
 	r.Handle("POST /auth/refresh", refresh)
+	r.Handle("POST /auth/logout", logout)
+	registerSessions(r, d)
 	r.Handle("GET /auth/me", http.HandlerFunc(a.me), identity.Authenticate(d.Signer, d.Identity))
 	registerSSOLogin(r, d)
 	registerSetup(r, d)
@@ -70,16 +75,30 @@ func (a authRoutes) log() *slog.Logger {
 	return slog.Default()
 }
 
-func (a authRoutes) mint(w http.ResponseWriter, sub string, amr []string) (tokenResponse, bool) {
-	return a.mintFor(w, sub, amr, "")
+// device is how the client of a sign-in describes itself; both values are optional and only label the session.
+type device struct{ label, platform, userAgent string }
+
+// signIn records a device session for u and issues its access + refresh pair, scoped to the SSO workspace ws
+// (sso_ws) when ws is not "".
+func (a authRoutes) signIn(w http.ResponseWriter, r *http.Request, u identity.User, amr []string, ws, method string, dev device) (tokenResponse, bool) {
+	sess, err := a.d.Identity.CreateSession(r.Context(), identity.NewSession{
+		UserID: u.ID, Workspace: ws, DeviceLabel: dev.label, Platform: dev.platform, UserAgent: dev.userAgent,
+		AuthMethod: method, TTL: a.d.Signer.RefreshTTL, Refresh: true,
+	})
+	if err != nil {
+		a.log().Error("auth: create session failed")
+		httpx.Detail(w, http.StatusInternalServerError, "Internal Server Error")
+		return tokenResponse{}, false
+	}
+	return a.mintSession(w, u.Username, amr, sess)
 }
 
-// mintFor issues an access + refresh pair scoped to the SSO workspace ws (sso_ws); "" is unscoped.
-func (a authRoutes) mintFor(w http.ResponseWriter, sub string, amr []string, ws string) (tokenResponse, bool) {
-	acc, err := a.d.Signer.AccessFor(sub, amr, ws)
+// mintSession issues the access token of sess and the refresh token of its current generation.
+func (a authRoutes) mintSession(w http.ResponseWriter, sub string, amr []string, sess identity.Session) (tokenResponse, bool) {
+	acc, err := a.d.Signer.SessionAccess(sub, amr, sess.Workspace, sess.ID)
 	if err == nil {
 		var ref string
-		if ref, err = a.d.Signer.RefreshFor(sub, amr, ws); err == nil {
+		if ref, err = a.d.Signer.SessionRefresh(sub, amr, sess.Workspace, sess.ID, sess.RefreshGen); err == nil {
 			return tokenResponse{acc, "bearer", ref}, true
 		}
 	}
@@ -151,7 +170,9 @@ func (a authRoutes) token(w http.ResponseWriter, r *http.Request) {
 		bad()
 		return
 	}
-	resp, ok := a.mint(w, u.Username, []string{"pwd"})
+	// Optional: what the device calls itself in the user's devices list.
+	dev := device{r.PostForm.Get("device_label"), r.PostForm.Get("device_platform"), r.UserAgent()}
+	resp, ok := a.signIn(w, r, u, []string{"pwd"}, "", "pwd", dev)
 	if !ok {
 		return
 	}
@@ -211,11 +232,68 @@ func (a authRoutes) refresh(w http.ResponseWriter, r *http.Request) {
 	if len(amr) == 0 {
 		amr = []string{"pwd"}
 	}
-	// A workspace-scoped (SSO) session stays scoped across refreshes.
-	if resp, ok := a.mintFor(w, claims.Sub, amr, claims.Workspace); ok {
+	// A workspace-scoped (SSO) session stays scoped across refreshes: the scope is the session's.
+	grace := a.d.Config.RefreshReuseGrace
+	var sess identity.Session
+	if claims.SessionID != "" {
+		sess, err = a.d.Identity.RotateRefresh(r.Context(), claims.SessionID, u.ID, claims.Workspace, claims.Gen, a.d.Signer.RefreshTTL, grace)
+	} else {
+		// A refresh token from before device sessions: exchanged once for a session, then it is spent.
+		method := "pwd"
+		if claims.Workspace != "" {
+			method = "sso"
+		}
+		sess, err = a.d.Identity.AdoptLegacyRefresh(r.Context(), identity.LegacyTokenHash(tok), identity.NewSession{
+			UserID: u.ID, Workspace: claims.Workspace, UserAgent: r.UserAgent(), AuthMethod: method, TTL: a.d.Signer.RefreshTTL,
+		}, grace)
+	}
+	if errors.Is(err, identity.ErrSessionInvalid) {
+		invalid()
+		return
+	}
+	if err != nil {
+		a.log().Error("auth: refresh session failed")
+		httpx.Detail(w, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if resp, ok := a.mintSession(w, claims.Sub, amr, sess); ok {
 		noStore(w)
 		httpx.WriteJSON(w, http.StatusOK, resp)
 	}
+}
+
+// logout ends the caller's device session: POST /auth/logout with the refresh token in the body
+// ({"refresh_token": "..."}), the access token as a bearer, or both. It always answers 204 and says nothing about
+// the tokens: a client signs out locally whatever happens here, and a token that was already useless stays so.
+func (a authRoutes) logout(w http.ResponseWriter, r *http.Request) {
+	seen := map[string]bool{}
+	end := func(c auth.Claims, err error) {
+		if err != nil || c.Sub == "" || c.SessionID == "" || seen[c.SessionID] {
+			return
+		}
+		seen[c.SessionID] = true
+		u, err := a.d.Identity.ByUsername(r.Context(), c.Sub)
+		if err == nil {
+			_, err = a.d.Identity.RevokeSession(r.Context(), u.ID, c.SessionID, "", identity.RevokedSignOut)
+		}
+		if err != nil && !errors.Is(err, identity.ErrNotFound) {
+			a.log().Error("auth: sign-out failed")
+		}
+	}
+	if tok, ok := identity.BearerToken(r); ok {
+		end(a.d.Signer.ParseAccess(tok))
+	}
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	raw, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAuthBody))
+	if json.Unmarshal(raw, &body) == nil && body.RefreshToken != "" {
+		if c, err := a.d.Signer.ParseAny(body.RefreshToken); err != nil || c.Type == "refresh" {
+			end(c, err)
+		}
+	}
+	noStore(w)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a authRoutes) me(w http.ResponseWriter, r *http.Request) {

@@ -16,7 +16,8 @@ environment. Provider keys can also be set per workspace in
 | `SECRET_KEY` | insecure default | JWT signing key. Boot fails on the default outside dev |
 | `APP_ENV` | `dev` | `dev`, `test`, `local` tolerate the default key; anything else fails closed |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 30 | Access-token TTL |
-| `REFRESH_TOKEN_EXPIRE_MINUTES` | 20160 | Refresh-token TTL (14 days) |
+| `REFRESH_TOKEN_EXPIRE_MINUTES` | 20160 | Refresh-token TTL (14 days). Also how long a signed-in device stays signed in without being used |
+| `REFRESH_TOKEN_REUSE_GRACE_SECONDS` | 60 | Each refresh replaces the refresh token. The replaced one still works for this long (0 to 600), for a second tab or a retry on a bad connection. Presented later, it revokes that device's session |
 | `OPENGTM_SCIM_TOKEN_TTL_DAYS` | 90 | Workspace SCIM bearer-token TTL, clamped to 1-365 days |
 | `API_ADDR` | `:8000` | Listen address of the Go API |
 | `CORS_ORIGINS` | `*` | Allowed origins |

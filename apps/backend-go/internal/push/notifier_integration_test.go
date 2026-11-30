@@ -278,3 +278,32 @@ func TestUpsertMovesATokenToItsNewAccountAndCapsDevices(t *testing.T) {
 		t.Fatal("a row for another workspace was written")
 	}
 }
+
+// A phone that was signed out, revoked or left to expire is told nothing, even when it never unregistered.
+func TestDeliverSkipsDevicesWhoseSessionHasEnded(t *testing.T) {
+	f := setup(t)
+	ann := f.user("push-it-ann6")
+	f.workspace("push-it-g", ann)
+	session := func(id, expires, revoked string) {
+		t.Helper()
+		if _, err := f.pool.Exec(f.ctx, `INSERT INTO auth_sessions (id, user_id, expires_at, revoked_at)
+			VALUES ($1, $2, now() + $3::interval, CASE WHEN $4 = '' THEN NULL ELSE now() END)`, id, ann, expires, revoked); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session("push-it-live", "1 day", "")
+	session("push-it-revoked", "1 day", "revoked")
+	session("push-it-expired", "-1 minute", "")
+	for token, sid := range map[string]string{"live": "push-it-live", "revoked": "push-it-revoked", "expired": "push-it-expired", "unbound": ""} {
+		f.register("push-it-g", Device{UserID: ann, Platform: PlatformAndroid, Token: token, SessionID: sid, Events: Events})
+	}
+	p := &fakeProvider{}
+	n := New(f.pool, map[string]Provider{PlatformAndroid: p}, nil)
+	defer n.Close(f.ctx)
+	if sent, err := n.Deliver(f.ctx, "push-it-g", Event{Kind: EventRunCompleted}); err != nil || sent != 2 {
+		t.Fatalf("sent %d, err %v", sent, err)
+	}
+	if got := p.tokens(); !reflect.DeepEqual(got, []string{"live", "unbound"}) {
+		t.Fatalf("sends: %v", got)
+	}
+}
