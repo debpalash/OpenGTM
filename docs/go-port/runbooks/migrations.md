@@ -52,9 +52,12 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `5`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `8`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
-verified for each migration. Schema 5 requires the stopped-writer procedure below.
+verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6, 7 and 8
+are additive (new nullable columns; 8 adds the `push_devices` table, row-level security by
+workspace like every tenant table): binaries built for the previous schema keep working against
+them, so migrate first and then replace the binaries, with no stopped-writer window.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an
 Alembic database not yet adopted) and `schema version N is below required M; run opengtm-migrate`.
 

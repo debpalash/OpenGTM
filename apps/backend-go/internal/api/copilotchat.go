@@ -157,6 +157,7 @@ func (h *chatHandler) engine(ws string) *copilot.Engine {
 		Ambition: h.ab, AmbitionImportExecutor: ambitionimport.ExecutorFor(getenv),
 		Progress: progressBus(h.d),
 	}
+	e.DraftCreated = h.d.draftCreated()
 	h.tools.apply(e, ws)
 	return e
 }

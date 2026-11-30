@@ -47,6 +47,9 @@ type Engine struct {
 	URLCheck  func(rawURL string) error
 	// NewDraftID overrides the outreach draft id (tests).
 	NewDraftID func() string
+	// DraftCreated is told about each newly saved outreach draft after its transaction committed, never
+	// about an idempotent replay (nil: no one is told). It must not block.
+	DraftCreated func(workspaceID, draftID, personName, company string)
 }
 
 // ProgressEmitter is the leadgen progress bus (*leadprogress.Bus).

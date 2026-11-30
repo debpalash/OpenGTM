@@ -128,7 +128,9 @@ func (t *Turn) draftGroundedOutreach(ctx context.Context, a map[string]any) (str
 		allowRisky = pyTruthy(v)
 	}
 	var out string
+	var created *wbcrud.Obj
 	err = t.inTx(ctx, func(tx pgx.Tx) error {
+		created = nil
 		suppressed := map[string]bool{}
 		for _, e := range outreachdraft.Emails(source) {
 			s, err := outreachstore.IsSuppressed(ctx, tx, t.WS, e)
@@ -151,9 +153,16 @@ func (t *Turn) draftGroundedOutreach(ctx context.Context, a map[string]any) (str
 		if err != nil {
 			return err
 		}
+		if reused, _ := rec.Get("reused"); reused == false {
+			created = rec
+		}
 		out, err = objJSON(rec)
 		return err
 	})
+	if err == nil && created != nil && t.Engine != nil && t.Engine.DraftCreated != nil {
+		str := func(k string) string { v, _ := created.Get(k); s, _ := v.(string); return s }
+		t.Engine.DraftCreated(t.WS, str("draft_id"), str("person_name"), str("company"))
+	}
 	return out, err == nil, err
 }
 

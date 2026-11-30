@@ -1508,3 +1508,25 @@ legacy delivery fixture replay.
 ## Destination UTC insert correction — 2026-10-29
 
 `DestInsert` explicitly writes both naive timestamp columns with `now() AT TIME ZONE 'UTC'`, matching updates. Baseline defaults used the session timezone, which put new records 5:30 ahead under Asia/Kolkata and broke update ordering. `TestCreatedDestinationTimestampsAreUTCInEverySessionTimezone` reproduces and guards UTC, Asia/Kolkata and America/New_York against the actual write interval. Existing CRUD fixtures still pass. No migration is required; existing historical timestamps are not rewritten because their original session timezone is unknown.
+
+## Phone notifications and app links (Go only)
+
+`/api/push/config`, `PUT /api/push/devices`, `POST /api/push/devices/unregister` and the two
+`/.well-known/` association files have no FastAPI counterpart. The fixtures in `push/` are therefore
+written by the Go test that asserts them (`internal/api/pushroutes_integration_test.go`), not recorded:
+run that package's integration tests with `UPDATE_PUSH_FIXTURES=1` to rewrite them and review the diff as a
+contract change. The generated device `id` is stored as a fixed UUID and compared by shape.
+
+- `GET /api/push/config` (any member): `{"enabled", "platforms": ["android","ios"] as configured, "events"}`.
+  Always 200; `enabled` is false with no `PUSH_FCM_*` / `PUSH_APNS_*` credentials.
+- `PUT /api/push/devices` (any member; 30/minute): registers or updates the caller's device in the active
+  workspace, keyed by `(workspace, token)`. The row moves to the caller when another account registers the same
+  token. 409 `Push notifications are not configured on this server.` when the device's platform has no
+  provider; 422 for a bad body (the token is never echoed). An account keeps at most 20 devices per workspace;
+  the one that re-registered longest ago is dropped.
+- `POST /api/push/devices/unregister` (bearer only, no workspace): removes the caller's rows for the token in
+  every workspace the caller can reach; `{"ok": true, "removed": N}`, also when nothing was registered and
+  when push is not configured.
+- `GET /.well-known/assetlinks.json`, `GET /.well-known/apple-app-site-association`: public JSON when
+  `APP_LINKS_ANDROID_SHA256_FINGERPRINTS` / `APP_LINKS_IOS_APP_IDS` are set, else 404. `/.well-known` is
+  excluded from the embedded UI so index.html never answers there.
