@@ -6,6 +6,7 @@ $env:WSL_UTF8 = '1'
 $Distribution = 'OpenGTM-Desktop'
 $LocalEngine = 'http://127.0.0.1:43123'
 $Smoke = Join-Path $PSScriptRoot 'smoke-clean-install.cjs'
+. (Join-Path $PSScriptRoot 'clean-install-diagnostics.ps1')
 
 function Wait-Exit($Process, [int]$Minutes, [string]$What) {
   $null = $Process.Handle
@@ -19,7 +20,13 @@ function Wait-Exit($Process, [int]$Minutes, [string]$What) {
 # Runs the setup executable silently and returns its exit code. The engine CLI and the installer are started
 # without waiting on their descendants, because a started engine outlives the command that started it.
 function Install-OpenGTM([string]$Installer) {
-  $code = Wait-Exit (Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru) 20 "Installer $Installer"
+  $process = Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru
+  $null = $process.Handle
+  # A fresh install takes about a minute. Record what holds a slow one, then give it more time.
+  if (-not $process.WaitForExit(4 * 60000)) {
+    Show-Diagnostics "$(Split-Path $Installer -Leaf) still running after 4 minutes"
+  }
+  $code = Wait-Exit $process 4 "Installer $Installer"
   Write-Host "$(Split-Path $Installer -Leaf) /S exited $code"
   return $code
 }

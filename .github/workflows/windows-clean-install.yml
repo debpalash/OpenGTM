@@ -33,6 +33,7 @@ on:
     paths:
       - .github/workflows/windows-clean-install.yml
       - apps/native/scripts/clean-install.ps1
+      - apps/native/scripts/clean-install-diagnostics.ps1
       - apps/native/scripts/smoke-clean-install.cjs
 
 permissions:
@@ -414,11 +415,23 @@ jobs:
           Assert-EngineStatus ready
           "Engine components before the upgrade: $(Invoke-Distribution $Distribution /bin/cat /opt/opengtm/.components-version)"
 
+      # Temporary while the upgrade failure is diagnosed.
+      - name: Fetch Sysinternals Handle
+        run: |
+          $directory = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\handle"
+          curl.exe -fsSL --retry 3 -o "$directory\Handle.zip" https://download.sysinternals.com/files/Handle.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Handle' }
+          Expand-Archive "$directory\Handle.zip" "$directory\bin"
+          $signature = Get-AuthenticodeSignature "$directory\bin\handle64.exe"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft') { throw 'handle64.exe is not signed by Microsoft' }
+          "OPENGTM_HANDLE_EXE=$directory\bin\handle64.exe" >> $env:GITHUB_ENV
+
       - id: upgrade
         name: Install the new release over it with the app closed and the engine running
         if: ${{ !cancelled() && steps.previous.outcome == 'success' }}
         run: |
           . apps\native\scripts\clean-install.ps1
+          Show-Diagnostics 'before the upgrade'
           $code = Install-OpenGTM $env:OPENGTM_INSTALLER
           if ($code -ne 0) { throw "The installer exited $code over the previous release" }
           Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
