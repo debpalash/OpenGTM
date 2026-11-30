@@ -1,9 +1,10 @@
 import { useLayoutEffect } from "react"
+import { mobileSession } from "@/lib/mobile-session"
 
-/** Match the native window controls to a locally dark page. */
+/** Match the native window controls, or a phone's status bar, to a locally dark page. */
 export function useDarkCaption() {
   useLayoutEffect(() => {
-    if (!window.openGTMDesktop) return
+    if (!window.openGTMDesktop && !mobileSession()) return
     const root = document.documentElement
     root.setAttribute("data-dark-caption", "")
     return () => root.removeAttribute("data-dark-caption")

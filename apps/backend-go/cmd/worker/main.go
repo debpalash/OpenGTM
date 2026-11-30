@@ -486,6 +486,22 @@ func buildRunner(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) (runne
 	for typ, h := range sourcewbHandlers(pool, log, prog, emitter, sh.local, sourcewbOpts{collectDeps: cd}) {
 		handlers[typ] = h
 	}
+	// Phone notifications when a run ends (off unless PUSH_FCM_* / PUSH_APNS_* are set).
+	notifier, err := workerNotifier(cfg, pool, log)
+	if err != nil {
+		closeFn()
+		return nil, nil, err
+	}
+	if notifier != nil {
+		notifyCollectRuns(pool, notifier, handlers)
+		closeDeps := closeFn
+		closeFn = func() {
+			cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			notifier.Close(cctx)
+			closeDeps()
+		}
+	}
 	route := dispatch(handlers)
 	return func(ctx context.Context, c *queue.Claim) error {
 		if block > 0 {

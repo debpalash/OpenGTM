@@ -1,5 +1,6 @@
+import { ACTIVE_CONNECTION as ACTIVE, mobileSession } from "./mobile-session"
+
 export const nativeClient = import.meta.env.VITE_OPENGTM_NATIVE === "true"
-const ACTIVE = "opengtm.connection"
 const MANAGED = "opengtm.managed-engine"
 const SAVED = "opengtm.servers"
 
@@ -86,12 +87,35 @@ export async function connectTo(input: string, managed = false) {
   if (typeof status.setup_required !== "boolean") throw new Error("This server did not return an OpenGTM setup status.")
   localStorage.setItem(SAVED, JSON.stringify([origin, ...savedServers().filter(v => v !== origin)].slice(0, 20)))
   if (window.openGTMDesktop) localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed }))
+  // A phone reopens this server after the OS ends the app (see reopenConnection).
+  await mobileSession()?.rememberConnection(origin)
   sessionStorage.setItem(ACTIVE, origin)
   if (managed) sessionStorage.setItem(MANAGED, origin)
   else sessionStorage.removeItem(MANAGED)
   window.location.replace("/")
 }
 
+/**
+ * Reopen the server a phone was connected to when its webview was last alive.
+ * The desktop equivalent is `?resume`, which probes the server and may start
+ * the local engine first; a phone reopens its server without waiting on the network.
+ * Returns true when the page is reloading into that connection.
+ */
+export function reopenConnection(remembered: string): boolean {
+  if (connection) return false
+  try {
+    sessionStorage.setItem(ACTIVE, serverOrigin(remembered))
+  } catch { return false }
+  window.location.replace(window.location.href)
+  return true
+}
+
 export function showConnections() {
-  window.location.assign("/connections")
+  const mobile = mobileSession()
+  if (!mobile) return window.location.assign("/connections")
+  // Leaving a server on a phone signs this device out of it, notifications included.
+  void import("./push-runtime").then(push => push.pushSignOut()).catch(() => {}).then(() => mobile.forget()).finally(() => {
+    sessionStorage.removeItem(ACTIVE)
+    window.location.assign("/connections")
+  })
 }

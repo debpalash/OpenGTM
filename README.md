@@ -86,10 +86,10 @@ The preview keeps import and enrichment as separate actions.
 
 | Platform | Download | Where the backend runs |
 | --- | --- | --- |
-| Windows x64 | [Desktop installer](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.20) | On this computer with WSL 2, or on an HTTPS server |
-| macOS (Apple silicon) and Linux x64 | [Desktop archives](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.20) | On an HTTPS server |
-| Android | [Mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.20) | On an HTTPS server |
-| iOS Simulator | [Simulator build for Xcode](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.20) | On an HTTPS server |
+| Windows x64 | [Desktop installer](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) | On this computer with WSL 2, or on an HTTPS server |
+| macOS (Apple silicon) and Linux x64 | [Desktop archives](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) | On an HTTPS server |
+| Android | [Mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21) | On an HTTPS server |
+| iOS Simulator | [Simulator build for Xcode](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21) | On an HTTPS server |
 
 Open the desktop app and choose **This computer** on Windows, enter a server URL, or install a backend on your Linux server over SSH. On mobile, enter the server URL and sign in. The release notes list signing details and SHA-256 checksums. See the [native app guide](apps/native/README.md) for installation, backups, and agent access.
 

@@ -15,7 +15,7 @@ import (
 )
 
 // setupTables are the identity tables the first-admin flow reads and writes.
-var setupTables = []string{"users", "workspaces", "workspace_members", "user_active_workspace", "app_settings"}
+var setupTables = []string{"users", "workspaces", "workspace_members", "user_active_workspace", "app_settings", "auth_sessions"}
 
 // newIsolatedIdentityPool returns an app-role pool whose search_path starts with a throwaway schema
 // holding private, EMPTY copies of the identity tables (defaults, indexes and the foreign keys among

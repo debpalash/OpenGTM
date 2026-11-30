@@ -20,6 +20,7 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/identity"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/provcall"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/push"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/ratelimit"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/secrets"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/settings"
@@ -89,6 +90,11 @@ type Deps struct {
 	// with ChatStreams). Nil: the events route makes its own, sized by SSEMaxStreams.
 	SSEStreamSem chan struct{}
 
+	// Push sends opt-in phone notifications (nil: no provider configured, the feature is off). AppLinks are the
+	// phone apps allowed to open this server's https links (/.well-known association files).
+	Push     *push.Notifier
+	AppLinks config.AppLinkSettings
+
 	// SetupToken is the first-admin setup token (ResolveSetupToken at API start). Empty: setup needs no token.
 	SetupToken string
 }
@@ -134,6 +140,8 @@ func RegisterAll(r *httpx.Router, d Deps) {
 	RegisterUsers(r, d)
 	RegisterWorkspaces(r, d)
 	RegisterMCPTokens(r, d)
+	RegisterPush(r, d)
+	RegisterAppLinks(r, d)
 	RegisterSCIM(r, d)
 	RegisterSettings(r, d)
 	RegisterBilling(r, d)

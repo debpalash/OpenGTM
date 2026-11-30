@@ -21,6 +21,7 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/govidp"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/identity"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/secrets"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/tenancy"
 )
@@ -317,7 +318,14 @@ func (h *ssoLogin) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	// The session is scoped to this workspace (sso_ws): the workspace's IdP vouches for this
 	// workspace only, so the token is refused for any other one (identity.Authenticate/Workspace).
-	access, err := h.d.Signer.AccessFor(u.Username, []string{"sso"}, ws.ID)
+	// The browser gets an access token only, so the device session lasts as long as that token does.
+	sess, err := h.d.Identity.CreateSession(ctx, identity.NewSession{
+		UserID: uid, Workspace: ws.ID, Platform: "web", UserAgent: r.UserAgent(), AuthMethod: "sso", TTL: h.d.Signer.AccessTTL,
+	})
+	var access string
+	if err == nil {
+		access, err = h.d.Signer.SessionAccess(u.Username, []string{"sso"}, ws.ID, sess.ID)
+	}
 	if err == nil {
 		err = h.d.Identity.TouchLastLogin(ctx, uid)
 	}

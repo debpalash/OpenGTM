@@ -960,6 +960,27 @@ CREATE TABLE public.audiences (
 ALTER TABLE ONLY public.audiences FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: auth_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_sessions (
+    id character varying(36) NOT NULL,
+    user_id integer NOT NULL,
+    workspace_id character varying(64),
+    device_label character varying(120) DEFAULT ''::character varying NOT NULL,
+    platform character varying(16) DEFAULT 'unknown'::character varying NOT NULL,
+    auth_method character varying(16) DEFAULT 'pwd'::character varying NOT NULL,
+    refresh_gen integer DEFAULT 0 NOT NULL,
+    rotated_at timestamp with time zone,
+    legacy_token_hash character varying(64),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_reason character varying(32)
+);
+
+--
 -- Name: cell_traces; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2343,6 +2364,28 @@ CREATE SEQUENCE public.provider_stats_id_seq
 --
 
 ALTER SEQUENCE public.provider_stats_id_seq OWNED BY public.provider_stats.id;
+
+--
+-- Name: push_devices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_devices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    workspace_id character varying NOT NULL,
+    user_id integer NOT NULL,
+    session_id character varying(36),
+    platform text NOT NULL,
+    token text NOT NULL,
+    origin text DEFAULT ''::text NOT NULL,
+    events text[] DEFAULT '{}'::text[] NOT NULL,
+    show_details boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT push_devices_events_check CHECK ((events <@ ARRAY['run.completed'::text, 'run.failed'::text, 'draft.review'::text])),
+    CONSTRAINT push_devices_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text])))
+);
+
+ALTER TABLE ONLY public.push_devices FORCE ROW LEVEL SECURITY;
 
 --
 -- Name: record_external_identities; Type: TABLE; Schema: public; Owner: -
@@ -3764,6 +3807,13 @@ ALTER TABLE ONLY public.audiences
     ADD CONSTRAINT audiences_pkey PRIMARY KEY (id);
 
 --
+-- Name: auth_sessions auth_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_pkey PRIMARY KEY (id);
+
+--
 -- Name: cell_traces cell_traces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4091,6 +4141,20 @@ ALTER TABLE ONLY public.poll_budget_ledger
 
 ALTER TABLE ONLY public.provider_stats
     ADD CONSTRAINT provider_stats_pkey PRIMARY KEY (id);
+
+--
+-- Name: push_devices push_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_pkey PRIMARY KEY (id);
+
+--
+-- Name: push_devices push_devices_workspace_id_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_workspace_id_token_key UNIQUE (workspace_id, token);
 
 --
 -- Name: record_external_identities record_external_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4761,6 +4825,12 @@ CREATE INDEX ix_audiences_workspace_id ON public.audiences USING btree (workspac
 --
 
 CREATE INDEX ix_audiences_workspace_updated ON public.audiences USING btree (workspace_id, updated_at);
+
+--
+-- Name: ix_auth_sessions_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_auth_sessions_user_id ON public.auth_sessions USING btree (user_id);
 
 --
 -- Name: ix_capres_ws_day; Type: INDEX; Schema: public; Owner: -
@@ -5843,6 +5913,12 @@ CREATE UNIQUE INDEX outreach_person_enrollment ON public.outreach_enrollments US
 CREATE UNIQUE INDEX playbook_record_subject ON public.playbook_results USING btree (workspace_id, run_id, subject_key);
 
 --
+-- Name: push_devices_workspace_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX push_devices_workspace_user ON public.push_devices USING btree (workspace_id, user_id);
+
+--
 -- Name: record_company_name_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5859,6 +5935,12 @@ CREATE INDEX record_external_subject ON public.record_external_identities USING 
 --
 
 CREATE INDEX record_observations_subject ON public.record_observations USING btree (workspace_id, record_type, record_id, id DESC);
+
+--
+-- Name: uq_auth_sessions_legacy_token_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_auth_sessions_legacy_token_hash ON public.auth_sessions USING btree (legacy_token_hash) WHERE (legacy_token_hash IS NOT NULL);
 
 --
 -- Name: uq_connector_runs_active; Type: INDEX; Schema: public; Owner: -
@@ -6228,6 +6310,20 @@ ALTER TABLE ONLY public.audience_membership_events
     ADD CONSTRAINT audience_membership_events_person_entity_id_fkey FOREIGN KEY (person_entity_id) REFERENCES public.person_entities(id);
 
 --
+-- Name: auth_sessions auth_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: auth_sessions auth_sessions_workspace_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_sessions
+    ADD CONSTRAINT auth_sessions_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE;
+
+--
 -- Name: chat_messages chat_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6457,6 +6553,20 @@ ALTER TABLE ONLY public.playbook_runs
 
 ALTER TABLE ONLY public.playbook_runs
     ADD CONSTRAINT playbook_runs_playbook_id_fkey FOREIGN KEY (playbook_id) REFERENCES public.research_playbooks(id) ON DELETE CASCADE;
+
+--
+-- Name: push_devices push_devices_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.auth_sessions(id) ON DELETE CASCADE;
+
+--
+-- Name: push_devices push_devices_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: signals signals_company_entity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -6825,6 +6935,12 @@ ALTER TABLE public.playbook_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.poll_budget_ledger ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: push_devices; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.push_devices ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: record_external_identities; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -7189,6 +7305,12 @@ CREATE POLICY workspace_isolation ON public.playbook_runs USING (((workspace_id)
 --
 
 CREATE POLICY workspace_isolation ON public.poll_budget_ledger USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
+
+--
+-- Name: push_devices workspace_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY workspace_isolation ON public.push_devices USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
 
 --
 -- Name: record_external_identities workspace_isolation; Type: POLICY; Schema: public; Owner: -
