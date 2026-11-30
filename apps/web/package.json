@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test:a11y": "playwright test",
     "test:e2e-real": "playwright test -c e2e/real/playwright.config.ts",
+    "test:native": "node ../native/scripts/build-ui.mjs && playwright test -c e2e/native/playwright.config.ts",
     "preview": "vite preview",
     "portless:domain": "portless proxy start --tld sh",
     "portless:local": "portless proxy start --no-tls --port 1355 --tld sh",
@@ -24,7 +25,10 @@
     "script": "dev:app"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
     "@base-ui/react": "1.9.0",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
