@@ -85,6 +85,17 @@ jobs:
           docker image prune --all --force > /dev/null
           docker builder prune --all --force > /dev/null
           df -h /
+      - if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: engine-x64
+          path: |
+            apps/native/engine/dist/runtime.tar.gz
+            apps/native/engine/dist/manifest.json
+            apps/native/engine/dist/seccomp-chromium.json
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
       # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor unless this is set. The first run
       # records what a default host gives the browser sandbox. The following runs require the sandbox.
       - name: Engine lifecycle with Docker on a default host
@@ -130,3 +141,43 @@ jobs:
             [ -s "$file" ] || continue
             { echo "### $(basename "$file" .json) (${{ matrix.arch }})"; echo '```json'; cat "$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
+
+  # macOS does not offer This computer yet. This job only gathers evidence for the same backend on Darwin:
+  # the x64 archive under Colima on an Intel runner, because hosted Apple silicon runners cannot run a
+  # Linux virtual machine. It does not qualify Docker Desktop on Apple silicon and may fail without
+  # failing the workflow.
+  macos-experiment:
+    name: Container backend on macOS (experiment)
+    needs: engine
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Start a Docker-compatible runtime
+        run: |
+          brew install colima docker
+          colima start --cpu 3 --memory 8 --disk 40
+          docker version
+      - name: Fetch the x64 engine archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ github.run_id }}" --name engine-x64 --dir "$RUNNER_TEMP/engine"
+      - name: Engine lifecycle through the container backend
+        working-directory: apps/native
+        env:
+          OPENGTM_SMOKE_SANDBOX: report
+          OPENGTM_SMOKE_SKIP_UPDATE: '1'
+        run: |
+          set -o pipefail
+          node scripts/smoke-local-engine.mjs "$RUNNER_TEMP/engine" | tee "$RUNNER_TEMP/macos.json"
+          { echo '### macOS x64 with Colima'; echo '```json'; cat "$RUNNER_TEMP/macos.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
