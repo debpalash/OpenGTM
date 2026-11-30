@@ -17,6 +17,7 @@ jobs:
           - runner: macos-15
             target: mac
             arch: arm64
+            more: --x64
           - runner: ubuntu-24.04
             target: linux
             arch: x64
@@ -37,24 +38,38 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: apps/web
       - run: npm ci
+      - run: node --test scripts/test-updates.mjs
       - run: npm run build:ui
       - run: npm run build:server
-      - run: npx --no-install electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - run: npx --no-install electron-builder --${{ matrix.target }} --${{ matrix.arch }} ${{ matrix.more }} --publish never
       - if: runner.os == 'macOS'
-        name: Sign and verify the Mac preview
+        name: Sign and verify the Mac previews
         run: |
-          app="release/mac-arm64/OpenGTM.app"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          archive="release/OpenGTM-$(node -p "require('./package.json').version")-macOS-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/mac-preview.zip"
-          mv "$RUNNER_TEMP/mac-preview.zip" "$archive"
+          for arch in arm64 x64; do
+            app="release/mac-arm64/OpenGTM.app"
+            if [ "$arch" = x64 ]; then app="release/mac/OpenGTM.app"; fi
+            test "$(lipo -archs "$app/Contents/MacOS/OpenGTM")" = "${arch/x64/x86_64}"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            archive="release/OpenGTM-$(node -p "require('./package.json').version")-macOS-$arch.zip"
+            test -f "$archive"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/mac-preview.zip"
+            mv "$RUNNER_TEMP/mac-preview.zip" "$archive"
+          done
+          # The Mac archives are rebuilt after signing and Mac installs link to the release instead of updating in place.
+          rm -f release/latest-mac.yml
+      - if: runner.os == 'Linux'
+        name: Verify the Linux packages and update metadata
+        run: bash scripts/check-linux-packages.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-${{ matrix.target }}
           path: |
             apps/native/release/OpenGTM-*.zip
             apps/native/release/OpenGTM-*.tar.gz
+            apps/native/release/OpenGTM-*.AppImage
+            apps/native/release/OpenGTM-*.deb
+            apps/native/release/latest-linux.yml
           if-no-files-found: error
       - if: runner.os == 'macOS'
         run: |

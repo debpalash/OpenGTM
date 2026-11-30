@@ -6,6 +6,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { engineAction, setupLocalAdmin, startEngine } from './engine.mjs'
 import { installRemote } from './remote-install.mjs'
+import { createUpdater } from './updates.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const assets = resolve(here, '../web')
@@ -15,6 +16,7 @@ let tray
 let keepInTray = false
 let quitting = false
 let lastWindow
+let updates
 const quickChatShortcut = 'CommandOrControl+Shift+Space'
 const quickChatKeys = process.platform === 'darwin' ? '⌘⇧Space' : 'Ctrl+Shift+Space'
 const resources = app.isPackaged ? join(process.resourcesPath, 'engine') : resolve(here, '../engine/dist')
@@ -144,6 +146,7 @@ function installMenu() {
           }
         } }
       ] : []),
+      { type: 'separator' }, ...updates.menuItems(),
       { type: 'separator' }, { role: 'quit' }
     ] }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
   ]
@@ -280,8 +283,20 @@ else {
     if (process.platform === 'win32') tray.on('click', showWorkspace)
     keepInTray = existsSync(join(app.getPath('userData'), 'keep-in-tray'))
     if (existsSync(join(app.getPath('userData'), 'quick-chat-shortcut'))) enableQuickChatShortcut()
+    updates = createUpdater({
+      version: app.getVersion(), packaged: app.isPackaged, platform: process.platform, arch: process.arch,
+      appImage: Boolean(process.env.APPIMAGE), settings: app.getPath('userData'), dialog, shell,
+      fetch: (url, options) => net.fetch(url, options),
+      loadUpdater: async () => (await import('electron-updater')).default.autoUpdater,
+      window: () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find(win => win.isVisible()),
+      changed: installMenu,
+      progress: value => { for (const win of BrowserWindow.getAllWindows()) win.setProgressBar(value) },
+      // Let the last window close instead of hiding in the tray.
+      beforeInstall: () => { quitting = true }
+    })
     installMenu()
     windowForConnection(true)
+    setTimeout(() => { updates.checkOnLaunch().catch(error => console.error(error)) }, 5000)
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) windowForConnection(true) })
     app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   }).catch(error => { console.error(error); app.exit(1) })

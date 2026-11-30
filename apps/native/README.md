@@ -9,8 +9,9 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 | Client | Install and open |
 | --- | --- |
 | Windows x64 | Run the setup executable. For a local workspace, enable WSL 2 first. |
-| Apple silicon Mac | Extract the ZIP and move OpenGTM to Applications. This developer preview is unnotarized. |
-| Linux x64 | Extract the tarball and run the desktop executable from the extracted directory. |
+| Mac | Extract the `macOS-arm64` ZIP on Apple silicon or the `macOS-x64` ZIP on an Intel Mac and move OpenGTM to Applications. This developer preview is unnotarized. |
+| Debian or Ubuntu x64 | Install the `.deb` with `sudo apt install ./OpenGTM-<version>-Linux-amd64.deb`, then open OpenGTM from the application menu. |
+| Other Linux x64 | Make the `.AppImage` executable with `chmod +x` and run it. It needs FUSE 2 (`libfuse2`). Or extract the tarball and run `opengtm-desktop` from the extracted directory. |
 | Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. |
 | iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team. |
 
@@ -28,6 +29,18 @@ Click the OpenGTM icon in the Windows notification area to bring your workspace 
 The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 16, Redis, browser service and llama.cpp with Qwen2.5-0.5B-Instruct. The bundled model supports local inference. Activities that fetch websites, send messages or call external providers still require their respective services and credentials. Workspace data is in `/var/lib/opengtm-desktop` inside the distribution. Startup logs are under `%LOCALAPPDATA%\OpenGTM`.
 
 The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
+
+## Updates
+
+OpenGTM asks GitHub for the newest desktop release a few seconds after it opens and tells you once when there is one. **Workspace → Check for updates…** checks at any time. Clear **Check for updates on launch** in the same menu to stop the automatic check. The check requests the public release list from `api.github.com` and sends no account or workspace data.
+
+| Installation | What an update does |
+| --- | --- |
+| Windows installer | **Download update** fetches the new installer in the background. **Restart and install** then closes the windows, runs the installer and reopens OpenGTM. |
+| Linux AppImage | **Download update** fetches the new AppImage. **Restart and install** replaces the AppImage file and reopens it, so the file must be in a folder you can write to. |
+| Mac, `.deb` and tarball | **Open download page** opens the release. Install the new download in place of the current one. |
+
+Nothing is downloaded or installed until you choose it, and choosing **Later** keeps the offer in the Workspace menu. Jobs in the local Windows engine keep running while the app restarts. The download is compared with the SHA-512 digest published in the release before it can be installed. The preview installers are unsigned, so this check detects a corrupted or mismatched download and relies on the GitHub release for authenticity. A release published without update metadata is offered as a link on every platform.
 
 ## Quick chat in development builds
 
@@ -118,6 +131,20 @@ npm run package:win
 
 `npm run build:ui` followed by `npm run dev` launches Electron from source. Remote development only needs the UI. Local engine development also needs the runtime archive. The web build for native clients is written to `apps/native/web`.
 
+On Linux, `npx electron-builder --linux --x64 --publish never` writes the AppImage, `.deb`, tarball and `latest-linux.yml` to `release/` after `npm run build:ui` and `npm run build:server`. On a Mac, `--mac --arm64 --x64` writes one ZIP for each architecture.
+
+### Publish a desktop release
+
+In-app updates read the release tagged `desktop-v<version>`, where the version is three plain numbers such as `desktop-v0.1.21`. Draft releases and other tags are ignored. Pre-releases are offered. Upload these files under the names the build gives them. Renaming or rebuilding an installer after the build breaks its digest.
+
+| Platform | Files |
+| --- | --- |
+| Windows | `OpenGTM-<version>-Windows-x64.exe`, `latest.yml` and `OpenGTM-<version>-Windows-x64.exe.blockmap` |
+| Linux | `OpenGTM-<version>-Linux-x86_64.AppImage`, `latest-linux.yml`, `OpenGTM-<version>-Linux-amd64.deb` and `OpenGTM-<version>-Linux-x64.tar.gz` |
+| Mac | `OpenGTM-<version>-macOS-arm64.zip` and `OpenGTM-<version>-macOS-x64.zip` |
+
+`latest.yml` and `latest-linux.yml` turn on download and install for that platform. The block map is optional and lets later updates download only the changed parts of the installer. Mac releases need no metadata file while Mac builds link to the release.
+
 For mobile, run `npm run sync:mobile` after changing the web app. Build Android with Android SDK and JDK 21 using `android\gradlew.bat -p android assembleDebug` on Windows. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS, open `ios/App/App.xcodeproj` in Xcode, select a simulator or signing team and build the App scheme.
 
 ## Verification
@@ -125,6 +152,8 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
+- `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
+- `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
 
