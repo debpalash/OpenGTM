@@ -13,10 +13,15 @@ import { copyText } from "@/lib/insecure-context"
 //    Suppressions tabs; auto-paused banner + Resume; 400/403 detail surfaced.
 
 import { PageHeader } from "@/design-system/patterns/workbench"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { getActiveWorkspace } from "@/lib/auth"
+import { useAuth } from "@/lib/auth-context"
+import { draftScope, draftStore, useConnectivity } from "@/lib/offline"
+import { emailParagraph, plainDraftBody, type LocalDraft } from "@/lib/offline/outreach-drafts"
+import { refreshedLabel } from "@/lib/offline/query-persistence"
+import { SequenceDraftEditor } from "@/features/outreach/sequence-draft-editor"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { fetchSharedRecord } from "@/lib/records"
 import { factText, safeExternalURL } from "@/features/records/collection/facts"
 import { useLeaveConfirmation, useLeaveGuard } from "@/features/navigation/leave-guard-provider"
@@ -58,7 +63,15 @@ import {
 import type {
   DraftEvidenceSource, Sequence, SeqStep, SeqStats, Suppression,
 } from "@/lib/api"
-import { ApiError, saveSequenceDraft } from "@/lib/api"
+import { ApiError } from "@/lib/api"
+
+const OFFLINE_ACTIONS = "Activating, sending and enrolling need a connection. They are available again when you are back online."
+
+/** The device's unsaved-draft scope for the signed-in account and workspace. */
+function useDraftScope() {
+  const { user, activeWorkspaceId } = useAuth()
+  return useMemo(() => draftScope(user?.id ?? "", activeWorkspaceId ?? ""), [user?.id, activeWorkspaceId])
+}
 
 // Consent options (spec §4): consent_basis on the sequence, consent_source on enroll.
 const CONSENT_BASES = ["existing_customer", "opt_in", "event", "legitimate_interest", "other"]
@@ -89,6 +102,7 @@ export default function OutreachPage() {
   const smtp = useSmtpStatus()
   const { isOwner, canAdmin: confirmedAdmin, isLoading: roleLoading } = useRole()
   const { allowed: canAdmin } = useCanRole("admin")
+  const { online } = useConnectivity()
 
   const rows = sequences.data?.sequences ?? []
   const smtpStatus = smtp.data
@@ -147,6 +161,8 @@ export default function OutreachPage() {
             <Gate need="admin">
               <Button
                 variant="outline"
+                disabled={!online}
+                title={online ? undefined : "Creating a sequence needs a connection."}
                 onClick={() => { setBrief(undefined); setView("create") }}
               >
                 <Plus /> New Sequence
@@ -191,6 +207,7 @@ export default function OutreachPage() {
             </div>
             <SequenceList
               rows={rows}
+              unavailable={!online && !sequences.data}
               isLoading={sequences.isLoading}
               isError={sequences.isError}
               error={sequences.error}
@@ -406,9 +423,11 @@ function uniqueEvidence(rows: DraftEvidenceSource[]): DraftEvidenceSource[] {
 // ── List ──────────────────────────────────────────────────────────────────
 
 function SequenceList({
-  rows, isLoading, isError, error, onRetry, onOpen, onCreate,
+  rows, unavailable, isLoading, isError, error, onRetry, onOpen, onCreate,
 }: {
   rows: Sequence[]
+  /** Offline and never loaded on this device: not the same as having none. */
+  unavailable: boolean
   isLoading: boolean
   isError: boolean
   error: unknown
@@ -417,6 +436,9 @@ function SequenceList({
   onCreate: () => void
 }) {
   const { allowed: canAdmin } = useCanRole("admin")
+  const { online } = useConnectivity()
+  const scope = useDraftScope()
+  const unsaved = new Set(draftStore.list(scope).map((draft) => draft.sequenceId))
   const [confirmDelete, setConfirmDelete] = useState<Sequence | null>(null)
   const del = useDeleteSequence({
     onSuccess: () => {
@@ -427,6 +449,10 @@ function SequenceList({
 
   if (isLoading) return <Loading rows={4} />
   if (isError) return <ErrorState error={error} onRetry={onRetry} />
+  if (unavailable) {
+    return <Empty icon={Mail} title="Sequences are not available offline yet"
+      description="They were not loaded on this device before the connection was lost. They appear here once you are back online." />
+  }
   if (rows.length === 0) {
     return (
       <Empty
@@ -434,7 +460,7 @@ function SequenceList({
         title="No sequences yet"
         action={
           <Gate need="admin">
-            <Button size="sm" onClick={onCreate} className="gap-1">
+            <Button size="sm" onClick={onCreate} disabled={!online} className="gap-1">
               <Plus className="size-3.5" /> Create Sequence
             </Button>
           </Gate>
@@ -456,6 +482,7 @@ function SequenceList({
               <div className="flex items-center gap-2">
                 <span className="truncate text-sm font-medium">{seq.name}</span>
                 <StatusDot status={seq.status} />
+                {unsaved.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
                 {seq.auto_paused && (
                   <Badge variant="secondary" className="gap-1 text-xs text-amber-400">
                     <AlertTriangle className="size-2.5" /> auto-paused
@@ -485,7 +512,7 @@ function SequenceList({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive"
-                  disabled={!canAdmin}
+                  disabled={!canAdmin || !online}
                   onClick={(e) => { e.stopPropagation(); setConfirmDelete(seq) }}
                 >
                   Delete
@@ -541,23 +568,10 @@ function CompanySequenceCreator({ workspace, id, onCancel, onCreated }: {
   return <SequenceCreator brief={brief} onCreated={onCreated} onCancel={onCancel} />
 }
 
-function plainDraftBody(html: string): string | null {
-  if (!html.includes("<")) return html
-  if (!/^<p>(?:[^<&]|<br>|&(?:lt|gt|amp);)*<\/p>$/.test(html)) return null
-  return html.slice(3, -4).replaceAll("<br>", "\n").replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">").replaceAll("&amp;", "&")
-}
-
-function emailParagraph(text: string) {
-  return "<p>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-    .replace(/\r?\n/g, "<br>") + "</p>"
-}
-
 function SequenceCreator({
-  onCreated, onCancel: close, brief: initialBrief, existing,
+  onCreated, onCancel: close, brief: initialBrief,
 }: {
   brief?: AccountBrief
-  existing?: Sequence
   onCreated: (id: string) => void
   onCancel: () => void
 }) {
@@ -571,9 +585,8 @@ function SequenceCreator({
   const [windowStart, setWindowStart] = useState("9")
   const [windowEnd, setWindowEnd] = useState("17")
   const [tz, setTz] = useState("UTC")
-  const [steps, setSteps] = useState<SeqStep[]>(() => existing ? existing.steps.map(step => ({
-    ...step, body_html: plainDraftBody(step.body_html) ?? step.body_html
-  })) : [
+  const { online } = useConnectivity()
+  const [steps, setSteps] = useState<SeqStep[]>([
     { step_number: 0, subject: brief ? "Introduction to " + brief.name : "", body_html: brief?.draft || "", delay_hours: 0 },
   ])
 
@@ -585,13 +598,9 @@ function SequenceCreator({
       onCreated(id)
     },
   })
-  const saveChanges = useMutation({
-    mutationFn: (edited: SeqStep[]) => saveSequenceDraft(existing!.id, existing!.updated_at, edited),
-    onSuccess: ({ id }) => { releaseDraft(); toast.success("Draft updated"); onCreated(id) },
-  })
   const revision = JSON.stringify([name, description, steps, consentBasis, dailyLimit, windowStart, windowEnd, tz])
   const [initialRevision] = useState(revision)
-  const releaseDraft = useLeaveGuard({ dirty: initialRevision !== revision, busy: create.isPending || saveChanges.isPending })
+  const releaseDraft = useLeaveGuard({ dirty: initialRevision !== revision, busy: create.isPending })
   const { request } = useLeaveConfirmation()
   const onCancel = async () => {
     if (await request("Discard draft changes")) {
@@ -627,15 +636,6 @@ function SequenceCreator({
   const handleCreate = () => {
     if (steps.some((s) => !s.subject.trim() || !s.body_html.trim())) {
       return toast.error("All steps need a subject and body")
-    }
-    if (existing) {
-      saveChanges.mutate(steps.map((step, index) => {
-        const original = existing.steps[index].body_html
-        const plain = plainDraftBody(original)
-        const html = plain === step.body_html ? original : plain === null ? step.body_html : emailParagraph(step.body_html)
-        return { ...step, body_html: html }
-      }))
-      return
     }
     if (!name.trim()) return toast.error("Enter a sequence name")
     if (!brief && !consentBasis) return toast.error("Choose a consent basis")
@@ -689,7 +689,7 @@ function SequenceCreator({
                     <span>hrs after prev</span>
                   </div>
                 )}
-                {!existing && steps.length > 1 && (
+                {steps.length > 1 && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -718,28 +718,28 @@ function SequenceCreator({
             </div>
             <div className="space-y-1">
               <Label htmlFor={`step-body-${idx}`} className="text-xs text-muted-foreground">
-                {existing && plainDraftBody(existing.steps[idx].body_html) === null ? "Body (HTML)" : "Body"}
+                Body
               </Label>
               <Textarea
                 id={`step-body-${idx}`}
                 placeholder={"Hi {{name}},\n\nVariables: {{company}}, {{name}}, {{city}}, {{website}}"}
                 value={step.body_html}
                 onChange={(e) => updateStep(idx, "body_html", e.target.value)}
-                className={brief || existing ? "account-draft-body" : "min-h-[100px] font-mono text-xs"}
+                className={brief ? "account-draft-body" : "min-h-[100px] font-mono text-xs"}
               />
             </div>
           </CardContent>
         </Card>
       ))}
 
-      {!existing && <Button
+      <Button
         variant="outline"
         size="sm"
         onClick={addStep}
         className="h-8 w-full gap-1 border-dashed text-xs"
       >
         <Plus className="size-3" /> Add follow-up step
-      </Button>}
+      </Button>
     </div>
   )
 
@@ -828,16 +828,6 @@ function SequenceCreator({
       </div>
   )
 
-  if (existing) return <section className="account-draft-composer" aria-label="Edit sequence draft">
-    <h2 className="text-lg font-semibold">{existing.name}</h2>
-    {messageEditor}
-    {saveChanges.isError && <p role="alert">{saveChanges.error.message}</p>}
-    <div className="flex flex-wrap gap-2">
-      <Button onClick={handleCreate} disabled={saveChanges.isPending}>Save changes</Button>
-      <Button variant="ghost" onClick={onCancel} disabled={saveChanges.isPending}>Cancel</Button>
-    </div>
-  </section>
-
   return (
     <div className={brief ? "account-draft-composer" : "max-w-2xl space-y-3"}>
       {!brief?.companyId && <div className="flex items-center gap-2">
@@ -866,7 +856,7 @@ function SequenceCreator({
 
       <div className="flex items-center gap-2 pt-2">
         <Gate need="admin">
-          <Button onClick={handleCreate} disabled={create.isPending} className="gap-1">
+          <Button onClick={handleCreate} disabled={create.isPending || !online} className="gap-1">
             {create.isPending ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
@@ -877,6 +867,7 @@ function SequenceCreator({
         </Gate>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
+      {!online && <p className="text-xs text-muted-foreground" role="status">Creating a sequence needs a connection. Keep this page open and save when you are back online.</p>}
       {brief && <p className="text-xs text-muted-foreground">Enroll recipients and start delivery separately after saving.</p>}
     </div>
   )
@@ -900,8 +891,11 @@ const STAT_CARDS: { key: keyof SeqStats | "total"; label: string }[] = [
 
 function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) {
   const seqQuery = useSequence(id)
+  const listed = useSequences().data?.sequences.find((row) => row.id === id)
   const { canAdmin } = useRole()
-  const [editingDraft, setEditingDraft] = useState<Sequence | null>(null)
+  const { online } = useConnectivity()
+  const scope = useDraftScope()
+  const [editing, setEditing] = useState<{ sequence: Sequence; restored: LocalDraft | null } | null>(null)
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [consentSource, setConsentSource] = useState("existing_customer")
@@ -943,7 +937,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   })
 
   if (seqQuery.isLoading) return <Loading rows={3} />
-  if (seqQuery.isError) {
+  if (seqQuery.isError && !(seqQuery.data ?? listed)) {
     if (seqQuery.error instanceof ApiError && seqQuery.error.status === 404) {
       toast.error("Sequence not found")
       onBack()
@@ -951,14 +945,23 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
     }
     return <ErrorState error={seqQuery.error} onRetry={() => seqQuery.refetch()} />
   }
-  if (!seqQuery.data) return null
+  // Without a connection the list's copy stands in for a detail that was never opened.
+  const seq: (Sequence & { stats?: SeqStats }) | undefined = seqQuery.data ?? listed
+  if (!seq) {
+    return online ? null : <div className="space-y-2">
+      <p role="status" className="text-sm text-muted-foreground">
+        This sequence was not loaded on this device before the connection was lost. It opens once you are back online.
+      </p>
+      <Button variant="outline" onClick={onBack}>Back to outreach</Button>
+    </div>
+  }
 
-  const seq = seqQuery.data
   const stats = seq.stats ?? ({} as SeqStats)
   const isActive = seq.status === "active"
-  if (editingDraft && canAdmin) return <SequenceCreator existing={editingDraft}
-    onCancel={() => { setEditingDraft(null); void seqQuery.refetch() }}
-    onCreated={() => { setEditingDraft(null); void seqQuery.refetch() }} />
+  const stored = draftStore.load(scope, seq.id)
+  if (editing && canAdmin) return <SequenceDraftEditor sequence={editing.sequence} restored={editing.restored} scope={scope}
+    onClose={() => { setEditing(null); if (online) void seqQuery.refetch() }}
+    onSaved={() => { setEditing(null); void seqQuery.refetch() }} />
 
   const statValue = (k: keyof SeqStats | "total"): number => {
     if (k === "sent") return Number(stats.sent ?? stats.emails_sent ?? 0)
@@ -978,13 +981,15 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
           <StatusDot status={seq.status} />
         </div>
         <div className="flex items-center gap-2">
-          {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button size="sm" variant="outline" onClick={() => setEditingDraft(seq)}>Edit draft</Button>}
+          {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button size="sm" variant="outline"
+            onClick={() => setEditing({ sequence: seq, restored: stored })}>Edit draft</Button>}
           <Gate need="admin">
             <Button
               size="sm"
               variant={isActive ? "destructive" : "default"}
               onClick={() => (isActive ? pause.mutate(seq.id) : start.mutate(seq.id))}
-              disabled={start.isPending || pause.isPending || (!isActive && !seq.consent_basis?.trim())}
+              disabled={!online || start.isPending || pause.isPending || (!isActive && !seq.consent_basis?.trim())}
+              aria-describedby={online ? undefined : "outreach-offline-reason"}
               className="h-7 gap-1 text-xs"
             >
               {isActive ? (
@@ -999,7 +1004,8 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
               size="sm"
               variant="outline"
               onClick={() => execute.mutate(seq.id)}
-              disabled={execute.isPending || !isActive}
+              disabled={!online || execute.isPending || !isActive}
+              aria-describedby={online ? undefined : "outreach-offline-reason"}
               className="h-7 gap-1 text-xs"
             >
               {execute.isPending ? (
@@ -1013,9 +1019,16 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
         </div>
       </div>
 
+      {!online && <p id="outreach-offline-reason" role="status" className="sequence-draft-note">{OFFLINE_ACTIONS}</p>}
+
+      {stored && canAdmin && <div className="sequence-draft-note" role="status">
+        <p>You have unsaved edits to this draft on this device, last changed {refreshedLabel(stored.savedAt, Date.now())}. They have not been sent to the workspace.</p>
+        <Button variant="outline" onClick={() => setEditing({ sequence: seq, restored: stored })}>Resume editing</Button>
+      </div>}
+
       {/* Auto-paused banner (spec §1.1) */}
       {seq.auto_paused && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-xs text-amber-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-[var(--gtm-warning-surface)] px-3 py-2 text-xs text-[var(--gtm-warning)]">
           <span className="flex items-center gap-2">
             <AlertTriangle className="size-3.5" />
             Auto-paused after delivery issues ({seq.bounce_count} bounces ·{" "}
@@ -1026,7 +1039,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
               size="sm"
               variant="outline"
               onClick={() => resume.mutate({ id: seq.id, body: { status: "active" } })}
-              disabled={resume.isPending}
+              disabled={!online || resume.isPending}
               className="h-6 gap-1 text-xs"
             >
               <Play className="size-3" /> Resume
@@ -1038,7 +1051,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {!isActive && !seq.consent_basis?.trim() && canAdmin &&
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor="activation-basis">Consent basis for activation</Label>
-          <Select value="" disabled={updateBasis.isPending} onValueChange={value => {
+          <Select value="" disabled={!online || updateBasis.isPending} onValueChange={value => {
             if (value) updateBasis.mutate({ id: seq.id, body: { consent_basis: value } })
           }}>
             <SelectTrigger id="activation-basis"><SelectValue placeholder="Choose a basis" /></SelectTrigger>
@@ -1068,6 +1081,8 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
           size="sm"
           variant="outline"
           onClick={() => setPickerOpen(true)}
+          disabled={!online}
+          aria-describedby={online ? undefined : "outreach-offline-reason"}
           className="h-7 gap-1 text-xs"
         >
           <Users className="size-3" /> Pick leads…
@@ -1135,7 +1150,7 @@ function SmtpStartHint({ force }: { force?: boolean }) {
   const smtp = useSmtpStatus()
   if (!force && smtp.data?.configured !== false) return null
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-300">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-[var(--gtm-warning-surface)] px-3 py-2 text-xs text-[var(--gtm-warning)]">
       <span className="flex items-center gap-2">
         <AlertCircle className="size-3.5" /> SMTP is not configured — activating will fail until you set it up.
       </span>
