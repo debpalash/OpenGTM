@@ -158,6 +158,41 @@ test('a manual check reports the newest version and links other platforms to the
   }
 })
 
+test('a release list with drafts, other families and a desktop release without metadata offers a link', async t => {
+  // What the API returns once 0.1.21 is published as it was built, before releases carried update metadata,
+  // while the next desktop release is still a draft. Anonymous requests never see drafts. A token would.
+  const published = release('desktop-v0.1.21', ['OpenGTM-0.1.21-Windows-x64.exe', 'OpenGTM-0.1.21-macOS-arm64.zip', 'OpenGTM-0.1.21-Linux-x64.tar.gz', 'SHA256SUMS.txt'])
+  const staged = release('desktop-v0.1.22', ['OpenGTM-0.1.22-Windows-x64.exe', 'latest.yml', 'latest-linux.yml'], { draft: true })
+  const releases = [
+    staged, release('mobile-v0.1.22', ['latest.yml']), release('mobile-v0.1.21'), release('v3.0.0', ['latest.yml'], { prerelease: false }),
+    published, release('v2.9.0', [], { prerelease: false })
+  ]
+  assert.deepEqual(newestDesktopRelease(releases, '0.1.20'), { version: '0.1.21', tag: 'desktop-v0.1.21', assets: published.assets.map(asset => asset.name) })
+  assert.equal(newestDesktopRelease(releases, '0.1.21'), null)
+  assert.equal(newestDesktopRelease([staged, release('mobile-v9.0.0', ['latest.yml']), release('v9.0.0', ['latest.yml'])], '0.1.20'), null)
+
+  for (const target of [windows, { platform: 'linux', arch: 'x64', packaged: true, appImage: true }]) {
+    const { updates, log, label } = await desktop(t, { target, answers: [0], releases })
+    await updates.check(true)
+    assert.equal(log.dialogs[0].message, 'OpenGTM 0.1.21 is available')
+    assert.deepEqual(log.dialogs[0].buttons, ['Open download page', 'Later'])
+    assert.deepEqual(log.opened, [page])
+    assert.equal(log.feeds.length, 0)
+    assert.equal(log.downloads, 0)
+    assert.equal(label(), 'Get OpenGTM 0.1.21…')
+  }
+
+  // Publishing the draft turns the same list into an installable update.
+  const { updates, log } = await desktop(t, { releases: [{ ...staged, draft: false }, ...releases.slice(1)], served: '0.1.22' })
+  await updates.check(true)
+  assert.deepEqual(log.dialogs[0].buttons, ['Download update', 'View release', 'Later'])
+  assert.equal(log.dialogs[0].message, 'OpenGTM 0.1.22 is available')
+
+  const upToDate = await desktop(t, { releases: [staged, release('mobile-v9.0.0'), release('v9.0.0'), release('desktop-v0.1.20')] })
+  await upToDate.updates.check(true)
+  assert.equal(upToDate.log.dialogs[0].message, 'OpenGTM is up to date')
+})
+
 test('downloading and restarting each wait for the person to agree', async t => {
   const { updates, log, label } = await desktop(t, { answers: [0, 1] })
   await updates.check(true)

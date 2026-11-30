@@ -15,6 +15,8 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 | Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. Uninstall an earlier preview first because each preview has its own development certificate. |
 | iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team, or sign the unsigned archive from the mobile release. |
 
+The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates are in desktop releases after 0.1.21. Version 0.1.21 has the Windows installer, the Apple silicon ZIP and the Linux tarball.
+
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
 
 ## Start on Windows
@@ -133,9 +135,11 @@ npm run package:win
 
 On Linux, `npx electron-builder --linux --x64 --publish never` writes the AppImage, `.deb`, tarball and `latest-linux.yml` to `release/` after `npm run build:ui` and `npm run build:server`. On a Mac, `--mac --arm64 --x64` writes one ZIP for each architecture.
 
+Release artifacts come from the [Native app previews workflow](../../.github/workflows/native-builds.yml). A push to a `release/native-*` branch or a manual run builds every platform and rehearses the release checks without creating a release. Pushing `desktop-v<version>` or `mobile-v<version>` also stages a draft pre-release with its checksums, using the notes in [`release-notes`](release-notes). A maintainer reviews and publishes the draft.
+
 ### Publish a desktop release
 
-In-app updates read the release tagged `desktop-v<version>`, where the version is three plain numbers such as `desktop-v0.1.21`. Draft releases and other tags are ignored. Pre-releases are offered. Upload these files under the names the build gives them. Renaming or rebuilding an installer after the build breaks its digest.
+In-app updates read the release tagged `desktop-v<version>`, where the version is three plain numbers such as `desktop-v0.1.22`. Draft releases and other tags are ignored, so installed apps see a release only after the maintainer publishes the draft. Pre-releases are offered. The workflow attaches these files under the names the build gives them, with `SHA256SUMS.txt`:
 
 | Platform | Files |
 | --- | --- |
@@ -143,9 +147,9 @@ In-app updates read the release tagged `desktop-v<version>`, where the version i
 | Linux | `OpenGTM-<version>-Linux-x86_64.AppImage`, `latest-linux.yml`, `OpenGTM-<version>-Linux-amd64.deb` and `OpenGTM-<version>-Linux-x64.tar.gz` |
 | Mac | `OpenGTM-<version>-macOS-arm64.zip` and `OpenGTM-<version>-macOS-x64.zip` |
 
-`latest.yml` and `latest-linux.yml` turn on download and install for that platform. The block map is optional and lets later updates download only the changed parts of the installer. Mac releases need no metadata file while Mac builds link to the release.
+`latest.yml` and `latest-linux.yml` turn on download and install for that platform. The block map lets later updates download only the changed parts of the installer. Mac releases need no metadata file while Mac builds link to the release.
 
-Release artifacts come from the [Native app previews workflow](../../.github/workflows/native-builds.yml). A push to a `release/native-*` branch builds every platform. Pushing `desktop-v<version>` or `mobile-v<version>` also stages a draft pre-release with its checksums, using the notes in [`release-notes`](release-notes). A maintainer reviews and publishes the draft.
+Each metadata file names one installer with its size and SHA-512 digest, and the updater refuses a download that differs. `scripts/check-update-metadata.mjs` compares every `latest*.yml` with the files beside it in the packaging jobs and again over the gathered release files, so a file renamed or rebuilt after packaging fails the run. Replace release assets only by running the workflow again for the tag. Version 0.1.21 was released without the updater, so 0.1.21 installations are replaced by hand and later ones are offered each new release.
 
 For mobile, run `npm run sync:mobile` after changing the web app. Build Android with Android SDK and JDK 21 using `android\gradlew.bat -p android assembleDebug` on Windows. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS, open `ios/App/App.xcodeproj` in Xcode, select a simulator or signing team and build the App scheme.
 
@@ -155,6 +159,7 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
 - `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
+- `node --test scripts/test-update-metadata.mjs` covers the release metadata check, including a renamed installer, a rebuilt one and a missing metadata file.
 - `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.

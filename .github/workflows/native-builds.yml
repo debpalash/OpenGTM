@@ -1,8 +1,10 @@
 name: Native app previews
 
 # Builds every desktop and mobile preview from a clean runner. Pushes to release/native-* and manual runs build
-# all artifacts. A desktop-v<version> or mobile-v<version> tag builds that family and stages a draft pre-release
-# with SHA256SUMS.txt for a maintainer to review and publish. Nothing here uses production signing credentials:
+# all artifacts and rehearse the release checks. A desktop-v<version> or mobile-v<version> tag builds that family
+# and stages a draft pre-release with SHA256SUMS.txt for a maintainer to review and publish. A desktop release
+# also carries latest.yml and latest-linux.yml, which installed apps read to update themselves once the draft is
+# published. Nothing here uses production signing credentials:
 # the Windows installer is unsigned, the Mac bundle is ad-hoc signed, the Android APK carries a throwaway
 # development certificate and the iOS builds are unsigned.
 on:
@@ -112,10 +114,16 @@ jobs:
           $manifest = Get-Content (Join-Path $target 'resources\engine\manifest.json') | ConvertFrom-Json
           $runtime = Get-FileHash (Join-Path $target 'resources\engine\runtime.tar.gz') -Algorithm SHA256
           if ($runtime.Hash.ToLower() -ne $manifest.sha256) { throw 'The installed runtime does not match its manifest' }
+      # In-app updates download the installer named in latest.yml and compare it with the digest there.
+      - name: Check the update metadata against the installer
+        run: node scripts/check-update-metadata.mjs release --version (node -p "require('./package.json').version") --require latest.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows
-          path: apps/native/release/OpenGTM-*-Windows-x64.exe
+          path: |
+            apps/native/release/OpenGTM-*-Windows-x64.exe
+            apps/native/release/OpenGTM-*-Windows-x64.exe.blockmap
+            apps/native/release/latest.yml
           compression-level: 0
           if-no-files-found: error
 
@@ -152,7 +160,7 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: apps/web
       - run: npm ci
-      - run: node --test scripts/test-updates.mjs
+      - run: node --test scripts/test-updates.mjs scripts/test-update-metadata.mjs
       - run: npm run build:ui
       - run: npm run build:server
       - run: npx --no-install electron-builder --${{ matrix.target }} --${{ matrix.arch }} ${{ matrix.more }} --publish never
@@ -175,6 +183,9 @@ jobs:
       - if: runner.os == 'Linux'
         name: Verify the Linux packages and update metadata
         run: bash scripts/check-linux-packages.sh
+      - if: runner.os == 'Linux'
+        name: Check the Linux update metadata against the packages
+        run: node scripts/check-update-metadata.mjs release --version "$(node -p "require('./package.json').version")" --require latest-linux.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}
@@ -287,11 +298,16 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  # A desktop-v* tag stages the desktop release and a mobile-v* tag the mobile one. Both stay drafts.
+  # A desktop-v* tag stages the desktop release and a mobile-v* tag the mobile one. Both stay drafts. Branch and
+  # manual runs gather and check the files of both families the same way and create no release.
   publish:
-    name: Stage the draft pre-release
+    name: ${{ startsWith(github.ref, 'refs/tags/') && 'Stage the draft pre-release' || 'Rehearse the release' }} (${{ matrix.family }})
     needs: [windows, desktop, android, ios]
-    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !cancelled() && !failure() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(startsWith(github.ref, 'refs/tags/desktop-v') && '["desktop"]' || startsWith(github.ref, 'refs/tags/mobile-v') && '["mobile"]' || '["desktop","mobile"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -304,17 +320,25 @@ jobs:
         name: Read the release family and version from the tag
         env:
           TAG: ${{ github.ref_name }}
+          TAGGED: ${{ startsWith(github.ref, 'refs/tags/') }}
+          FAMILY: ${{ matrix.family }}
         run: |
-          family=${TAG%%-v*}
-          version=${TAG#*-v}
           packaged=$(node -p "require('./apps/native/package.json').version")
+          family=$FAMILY
+          version=$packaged
+          if [ "$TAGGED" = true ]; then
+            family=${TAG%%-v*}
+            version=${TAG#*-v}
+          fi
           if [ "$version" != "$packaged" ]; then
             echo "Tag $TAG does not match apps/native version $packaged" >&2
             exit 1
           fi
+          metadata=
           case "$family" in
             desktop) title="OpenGTM Desktop $version (preview)"
-                     expected="Windows-x64.exe macOS-arm64.zip Linux-x64.tar.gz" ;;
+                     expected="Windows-x64.exe Windows-x64.exe.blockmap macOS-arm64.zip macOS-x64.zip Linux-x86_64.AppImage Linux-amd64.deb Linux-x64.tar.gz"
+                     metadata="latest.yml latest-linux.yml" ;;
             mobile)  title="OpenGTM Mobile $version (preview)"
                      expected="Android-preview.apk Android-unsigned.aab iOS-Simulator.zip iOS-unsigned.xcarchive.zip" ;;
             *) echo "Unexpected tag $TAG" >&2; exit 1 ;;
@@ -324,6 +348,7 @@ jobs:
             echo "version=$version"
             echo "title=$title"
             echo "expected=$expected"
+            echo "metadata=$metadata"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -335,13 +360,28 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
           EXPECTED: ${{ steps.release.outputs.expected }}
+          METADATA: ${{ steps.release.outputs.metadata }}
         run: |
+          ls -l
           for suffix in $EXPECTED; do
             test -s "OpenGTM-$VERSION-$suffix" || { echo "Missing OpenGTM-$VERSION-$suffix" >&2; exit 1; }
           done
-          sha256sum OpenGTM-* > SHA256SUMS.txt
+          # Installed apps download the file named in each latest*.yml and refuse it unless its size and SHA-512
+          # match, so the metadata is compared with the exact files that are about to be attached.
+          required=()
+          for name in $METADATA; do required+=(--require "$name"); done
+          node ../apps/native/scripts/check-update-metadata.mjs . --version "$VERSION" "${required[@]}"
+          # Only the files checked above are listed and staged, and only staged files are attached to the release.
+          files=()
+          for suffix in $EXPECTED; do files+=("OpenGTM-$VERSION-$suffix"); done
+          sha256sum "${files[@]}" $METADATA > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          mkdir ../staged
+          mv "${files[@]}" $METADATA SHA256SUMS.txt ../staged/
+          ls -l ../staged
+          if [ -n "$(ls -A)" ]; then echo "Left out of the release:"; ls -l; fi
       - name: Create or refresh the draft pre-release
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -354,7 +394,7 @@ jobs:
               echo "Release $TAG is already published. Its assets are left unchanged." >&2
               exit 1
             fi
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" staged/* --clobber
           else
-            gh release create "$TAG" dist/* --draft --prerelease --verify-tag --title "$TITLE" --notes-file "$NOTES"
+            gh release create "$TAG" staged/* --draft --prerelease --verify-tag --title "$TITLE" --notes-file "$NOTES"
           fi
