@@ -371,7 +371,10 @@ runtime_rls() {
   rt() { dc exec -T -e "PGPASSWORD=$pw" postgres psql -h 127.0.0.1 -U yupcha_runtime -d yupcha -v ON_ERROR_STOP=1 -At -c "$1" | tail -n 1; }
   flags="$(rh_psql "SELECT rolsuper::text || '|' || rolbypassrls::text FROM pg_roles WHERE rolname = 'yupcha_runtime'")"
   [[ "$flags" == "false|false" ]] || { echo "yupcha_runtime is superuser/bypassrls: $flags"; return 1; }
-  for t in leads workbooks workbook_rows jobs llm_usage_daily outreach_sequences; do
+  # `jobs` is not in this list on purpose: the queue is one table the worker claims from across workspaces, so it
+  # carries no row-level security; routes and handlers scope it with an explicit workspace predicate (the
+  # cancellation step above goes through one).
+  for t in leads workbooks workbook_rows llm_usage_daily outreach_sequences outreach_enrollments signals workspace_settings chat_conversations; do
     all="$(rh_psql "SELECT count(*) FROM $t")"
     n="$(rt "SELECT count(*) FROM $t")" || { echo "runtime role cannot query $t"; return 1; }
     [[ "$n" == "0" ]] || { echo "$t: the runtime role sees $n rows with no workspace set"; return 1; }
@@ -380,6 +383,8 @@ runtime_rls() {
     n="$(rt "SELECT set_config('app.workspace_id', '$ACME', false); SELECT count(*) FROM $t")"
     echo "$t: owner sees $all rows; runtime role sees 0 unscoped, $n scoped to its workspace, 0 of others"
   done
+  # Informational, for review at each release: tables that carry a workspace_id but are not under forced RLS.
+  echo "tables with a workspace_id column and no forced row-level security: $(rh_psql "SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none') FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'public' AND c.relkind = 'r' AND NOT c.relforcerowsecurity AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'workspace_id' AND NOT a.attisdropped)")"
 }
 
 rh_step "build or reuse the stack images"                                  rh_build

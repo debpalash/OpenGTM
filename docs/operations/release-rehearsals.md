@@ -158,8 +158,11 @@ Then, in order:
 9. **Internal accounting.** The LLM usage v3 recorded reads back for its workspace and is zero for another.
 10. **Tenant isolation.** The v3 member, with the v3 password, lists only their workspace and gets 403/404 on four
     routes with another workspace's id (the admin can read the same data, so the refusal is about membership). As
-    the runtime database role (not a superuser, no `BYPASSRLS`), six upgraded tables return no row without a
-    workspace set and no foreign row with one.
+    the runtime database role (not a superuser, no `BYPASSRLS`), nine tenant tables return no row without a
+    workspace set and no foreign row with one. The job queue (`jobs`) is not one of them: it is a single table
+    the worker claims from across workspaces and has no row-level security, so code scopes it with an explicit
+    workspace predicate. The step prints every table that has a `workspace_id` column but no forced row-level
+    security, for review.
 
 What it does not do: run a v3 worker (so the drain itself, waiting for `processing` to reach zero, is the
 operator's step and only its aftermath is rehearsed), decrypt the workspace secret (decryption of v3 ciphertext
@@ -185,6 +188,7 @@ failing check does not stop the run: one run reports every failure.
 | Audiences and destinations | an audience refresh picks up the leads; a webhook destination delivers every member to the simulator and the run records it |
 | Outreach | SMTP reports unconfigured; a sequence is created; of two leads one is enrolled and the one with a suppressed address is skipped; a forged unsubscribe token gets a 4xx; nothing is sent |
 | MCP | a read-only workspace token; over stdio with the README's command: `initialize`, `tools/list`, `find_leads` returns the lead created through REST, `create_lead` is refused, a forged token gets nothing; over SSE with `docker compose --profile mcp up`: `GET /sse`, `POST /message` with and without the token |
+| Browser service | inside its container, `GET /v1/health` answers 401 without the service token and reports the browser `ready` with it (no page is fetched: that would need the public web) |
 | End state | every service is still running and no job failed |
 
 ### Live-provider validation

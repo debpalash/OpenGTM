@@ -348,6 +348,26 @@ mcp_sse() {
   echo "compose mcp profile: GET /sse answers, POST /message tools/list works with the token and is refused without one"
 }
 
+# The internal browser service: its authenticated health endpoint reports the browser state; no token, no answer.
+# Asked from inside its own container (it publishes no port and browser_net has no route in from the host).
+browser_service() {
+  local tok out
+  tok="$(grep '^BROWSER_SERVICE_TOKEN=' "$RH_ENV" | cut -d= -f2)"
+  out="$(dc exec -T browser python -c '
+import sys, urllib.error, urllib.request
+url = "http://127.0.0.1:8090/v1/health"
+print(urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer " + sys.argv[1]}), timeout=15).read().decode())
+try:
+    urllib.request.urlopen(url, timeout=15)
+    print("NOAUTH 200")
+except urllib.error.HTTPError as e:
+    print("NOAUTH", e.code)
+' "$tok" 2>&1)" || { echo "GET /v1/health inside the browser container failed: $(tail -n 5 <<<"$out")"; return 1; }
+  grep -q '^NOAUTH 401$' <<<"$out" || { echo "GET /v1/health without the token was not refused with 401: $out"; return 1; }
+  head -n 1 <<<"$out" | grep -q '"ready"' || { echo "the browser is not reported ready: $(head -n 1 <<<"$out" | cut -c1-300)"; return 1; }
+  echo "GET /v1/health with the service token: $(head -n 1 <<<"$out" | cut -c1-260); without it: 401"
+}
+
 final_state() {
   local bad
   bad="$(dc ps -a --format '{{.Service}}|{{.State}}|{{.Health}}' | awk -F'|' '$1!="migrate" && ($2!="running" || $3=="unhealthy")')"
@@ -381,6 +401,7 @@ rh_step "outreach: sequence, suppression, enrolment"              outreach
 rh_step "MCP: create a read-only workspace token"                 mcp_token
 rh_step "MCP: stdio transport (README command)"                   mcp_stdio
 rh_step "MCP: SSE transport (compose mcp profile)"                mcp_sse
+rh_step "browser service: authenticated health, browser ready"    browser_service
 rh_step "final state: services up, no failed job"                 final_state
 rh_info "elapsed $((SECONDS - START))s"
 rh_finish
