@@ -17,7 +17,9 @@
     "sync:mobile": "npm run build:ui && cap sync"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
     "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
     "ssh2": "1.17.0"

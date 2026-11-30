@@ -87,16 +87,47 @@
 /* Workbench shell: quiet chrome, predictable targets, one navigation rhythm.
  * No CSS zoom: sizes are real pixels from tokens.css, and the user's UI scale
  * changes the root font-size. */
-.gtm-dashboard,
-.gtm-dashboard #main-content {
+.gtm-dashboard {
   height: 100dvh;
 }
+.gtm-dashboard #main-content {
+  height: calc(100dvh - var(--gtm-safe-block));
+}
 .gtm-dashboard [data-slot="sidebar-wrapper"] {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--gtm-safe-block));
 }
 .gtm-dashboard [data-slot="sidebar-container"] {
   height: 100dvh;
 }
+
+/* viewport-fit=cover lets the page draw under the status bar, notch and home
+ * indicator, so surfaces anchored to a screen edge keep their content inside the
+ * safe area. Every inset is 0 in an ordinary browser window. */
+.gtm-dashboard {
+  --gtm-safe-block: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.gtm-dashboard [data-slot="sidebar-container"] {
+  top: env(safe-area-inset-top, 0px);
+  height: calc(100dvh - var(--gtm-safe-block));
+}
+.gtm-dashboard [data-slot="sidebar-container"][data-side="left"] { margin-left: env(safe-area-inset-left, 0px); }
+.gtm-dashboard [data-slot="sidebar-container"][data-side="right"] { margin-right: env(safe-area-inset-right, 0px); }
+.gtm-dashboard [data-collapsible="offcanvas"] > [data-slot="sidebar-container"] { margin-inline: 0; }
+[data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+  top: env(safe-area-inset-top, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  height: auto;
+}
+[data-slot="sheet-content"][data-side="left"] { left: env(safe-area-inset-left, 0px); }
+[data-slot="sheet-content"][data-side="right"] { right: env(safe-area-inset-right, 0px); }
+[data-slot="sheet-content"][data-side="bottom"] { bottom: env(safe-area-inset-bottom, 0px); }
+/* The phone navigation drawer runs edge to edge and pads its content instead. */
+[data-slot="sidebar"][data-mobile="true"] {
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+[data-slot="sidebar"][data-mobile="true"][data-side="left"] { padding-left: env(safe-area-inset-left, 0px); }
+[data-slot="sidebar"][data-mobile="true"][data-side="right"] { padding-right: env(safe-area-inset-right, 0px); }
 [data-slot="sidebar-inner"].gtm-material-sidebar { background-image:none; }
 [data-slot="sidebar-content"] { padding:10px 10px 8px; }
 [data-sidebar="group"] { padding:2px 0; }

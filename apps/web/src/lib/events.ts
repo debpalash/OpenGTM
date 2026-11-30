@@ -28,6 +28,17 @@ async function ticketQuery(): Promise<string | null> {
   }
 }
 
+const revivals = new Set<(force: boolean) => void>()
+
+/**
+ * Reopen streams after the app was suspended. Streams waiting to retry reconnect
+ * now; with `force`, open ones are replaced too, because a socket can still look
+ * open after the device slept. A stream that gave up stays closed.
+ */
+export function reconnectEventStreams(force = false): void {
+  for (const revive of [...revivals]) revive(force)
+}
+
 export interface EventStreamHandlers {
   onMessage: (event: MessageEvent<string>) => void
   onOpen?: () => void
@@ -41,9 +52,13 @@ export function openEventStream(handlers: EventStreamHandlers, url = "/api/event
   let closed = false
   let es: EventSource | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  let connecting = false
 
   const connect = async () => {
+    timer = null
+    connecting = true
     const ticket = await ticketQuery()
+    connecting = false
     if (closed) return
     const usedTicket = ticket !== null
     let opened = false
@@ -70,9 +85,19 @@ export function openEventStream(handlers: EventStreamHandlers, url = "/api/event
     }
   }
 
+  const revive = (force: boolean) => {
+    if (closed || connecting || (es ? !force : timer === null)) return
+    if (timer) clearTimeout(timer)
+    es?.close()
+    es = null
+    void connect()
+  }
+  revivals.add(revive)
+
   void connect()
   return () => {
     closed = true
+    revivals.delete(revive)
     if (timer) clearTimeout(timer)
     es?.close()
   }
