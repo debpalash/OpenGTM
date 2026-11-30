@@ -173,7 +173,24 @@
 @keyframes gtm-nav-open { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .gtm-nav-chevron { transition:none; } }
 
+/* Offline line: informative, not alarming. Wraps on a phone. */
+.gtm-offline-bar {
+  display:flex; align-items:flex-start; gap:8px; flex:none;
+  padding:8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  border-bottom:1px solid var(--sidebar-border); background:var(--muted); color:var(--muted-foreground);
+  font-size:.8125rem; line-height:1.4;
+}
+.gtm-offline-bar svg { width:16px; height:16px; flex:none; margin-top:1px; }
+.gtm-offline-bar p { flex:1; min-width:0; margin:0; }
+.gtm-offline-bar strong { color:var(--foreground); font-weight:600; }
+.gtm-offline-bar button {
+  flex:none; margin:-6px -8px -6px 0; padding:6px 8px; min-height:32px; border-radius:var(--gtm-radius-control);
+  color:var(--foreground); font-weight:500; text-decoration:underline; text-underline-offset:3px;
+}
+.gtm-offline-bar button:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+
 @media (pointer: coarse) {
+  .gtm-offline-bar button { min-height:44px; margin-block:-12px; }
   [data-sidebar="menu-button"], [data-sidebar="menu-sub-button"], [data-sidebar="group-label"] button,
   .gtm-topbar [data-sidebar="trigger"], .gtm-topbar .gtm-notification-trigger { min-height:44px; }
   .gtm-topbar [data-sidebar="trigger"], .gtm-topbar .gtm-notification-trigger { min-width:44px; }

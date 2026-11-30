@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "./lib/query-client"
 import { installFetchInterceptor } from "./lib/auth"
+import { startOffline } from "./lib/offline"
 import App from "./App"
 import { ThemeProvider } from "./design-system/theme/theme-provider"
 import "./index.css"
@@ -17,6 +18,8 @@ window.addEventListener("vite:preloadError", () => { reloadForNewBuild() })
 // Attach Authorization + X-Workspace-Id to every API request, and funnel 401s
 // through the auth context's logout handler. Must run before any fetch fires.
 installFetchInterceptor()
+// Connectivity, the offline read cache and paused-query handling.
+startOffline(queryClient)
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

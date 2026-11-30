@@ -22,6 +22,7 @@ import { useNotifications } from "@/lib/notifications"
 import LoginPage from "@/pages/login"
 import SetupPage from "@/pages/setup"
 import { LeaveGuardProvider } from "@/features/navigation/leave-guard-provider"
+import { OfflineIndicator } from "@/components/offline-indicator"
 
 // Pages
 const OverviewPage = lazy(() => import("@/pages/overview"))
@@ -178,6 +179,7 @@ function AppContent() {
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch h-screen overflow-hidden flex flex-col" data-sky={isChatHome || undefined}>
       <PageHeader title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)} />
+      <OfflineIndicator />
       <div className="flex-1 min-h-0 overflow-y-auto relative">
         {/* Keyed by top-level section: switching sections plays the page
             transition; navigation within a section does not remount. */}

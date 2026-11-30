@@ -9,6 +9,11 @@ import {
 } from "react"
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { queryClient } from "./query-client"
+import { useConfirm } from "@/components/dialog-provider"
+import {
+  clearOfflineData, closeOfflineScope, connectivity, draftStore, offlineServer,
+  openOfflineScope, recallIdentity, rememberIdentity
+} from "./offline"
 import { managedLocal, nativeClient } from "./native-connection"
 import {
   getToken,
@@ -70,7 +75,11 @@ export function useAuth(): AuthState {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { request: confirmLeave, cancel: cancelLeave } = useLeaveConfirmation()
+  const confirm = useConfirm()
   const changingContext = useRef(false)
+  // Set while the shell is open on a remembered identity that the server has
+  // not confirmed yet (the app started without a connection).
+  const unverified = useRef(false)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [workspaces, setWorkspaces] = useState<AuthWorkspace[]>([])
@@ -85,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // before any data query fires.
   const loadWorkspaces = useCallback(async () => {
     const res = await fetch("/api/workspaces")
-    if (!res.ok) return
+    if (!res.ok) return null
     const data = await res.json()
     const list: AuthWorkspace[] = data.workspaces ?? []
     setWorkspaces(list)
@@ -110,7 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }).catch(() => {})
       }
     }
+    return list
   }, [])
+  const refreshWorkspaces = useCallback(async () => { await loadWorkspaces() }, [loadWorkspaces])
 
   const loadUser = useCallback(async () => {
     if (!getToken()) {
@@ -124,10 +135,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
         return
       }
-      setUser(await res.json())
-      await loadWorkspaces()
+      const me: AuthUser = await res.json()
+      const remembered = recallIdentity<AuthUser, AuthWorkspace>()
+      if (unverified.current && remembered && remembered.user.id !== me.id) {
+        // The session belongs to someone other than the account whose cached
+        // workspace was on screen. Nothing from it may be shown or applied.
+        closeOfflineScope()
+        queryClient.clear()
+      }
+      unverified.current = false
+      setUser(me)
+      const list = await loadWorkspaces()
+      const workspace = getActiveWorkspace()
+      if (list && workspace) {
+        rememberIdentity({ user: me, workspaces: list })
+        await openOfflineScope(me.id, workspace)
+      }
     } catch {
-      setUser(null)
+      // The server could not be reached. A native shell reopens the workspace
+      // this account last used from its device cache; the identity is checked
+      // again on reconnect, before anything is saved.
+      const remembered = recallIdentity<AuthUser, AuthWorkspace>()
+      const workspace = getActiveWorkspace()
+      if (remembered && workspace && remembered.workspaces.some((item) => item.id === workspace)) {
+        unverified.current = true
+        connectivity.suspectFailure()
+        await openOfflineScope(remembered.user.id, workspace)
+        setWorkspaces(remembered.workspaces)
+        setActiveId(workspace)
+        setUser(remembered.user)
+      } else setUser(null)
     } finally {
       setLoading(false)
     }
@@ -149,6 +186,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelLeave()
       // Revoked sessions cannot wait for a discard decision. Clear private data
       // immediately; explicit user sign-out uses the leave guard below.
+      // Unsaved drafts stay for the same account to finish after signing in.
+      unverified.current = false
+      void clearOfflineData({ drafts: false })
       queryClient.clear()
       setUser(null)
       setWorkspaces([])
@@ -168,6 +208,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
       .catch(() => setSetupRequired(false))
   }, [loadUser, cancelLeave])
+
+  // Back in contact after an offline start: confirm who is signed in.
+  useEffect(() => connectivity.subscribe(() => {
+    if (connectivity.getSnapshot().online && unverified.current) void loadUser()
+  }), [loadUser])
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -236,6 +281,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (sameDesktopLogin(event.oldValue, event.newValue)) return
       cancelLeave()
       void queryClient.cancelQueries()
+      closeOfflineScope()
       queryClient.clear()
       setUser(null)
       setWorkspaces([])
@@ -252,7 +298,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changingContext.current = true
     try {
       if (!(await confirmLeave("Sign out"))) return
+      // Signing out removes everything this device keeps for the account.
+      const drafts = user ? draftStore.count(offlineServer, user.id) : 0
+      if (drafts && !(await confirm({
+        title: "Sign out and remove unsaved drafts?",
+        description: `${drafts === 1 ? "1 outreach draft has" : `${drafts} outreach drafts have`} edits saved only on this device. Signing out removes them. Open Outreach first to save or copy them.`,
+        confirmLabel: "Sign out and remove",
+        cancelLabel: "Stay signed in",
+        destructive: true
+      }))) return
       await queryClient.cancelQueries()
+      unverified.current = false
+      await clearOfflineData({ drafts: true, userId: user?.id })
       queryClient.clear()
       clearToken()
       setActiveWorkspace(null)
@@ -262,7 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       changingContext.current = false
     }
-  }, [confirmLeave])
+  }, [confirmLeave, confirm, user])
 
   const switchWorkspace = useCallback(
     async (id: string) => {
@@ -283,16 +340,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Query keys are not yet workspace-scoped. Never reuse the previous
         // workspace's records, selection sources, or in-flight query results.
         await queryClient.cancelQueries()
+        closeOfflineScope()
         queryClient.clear()
         setActiveWorkspace(id)
         setActiveId(id)
+        if (user) void openOfflineScope(user.id, id)
         await loadWorkspaces()
         return true
       } finally {
         changingContext.current = false
       }
     },
-    [loadWorkspaces, confirmLeave]
+    [loadWorkspaces, confirmLeave, user]
   )
 
   return (
@@ -308,7 +367,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         completeSetup,
         logout,
         switchWorkspace,
-        refreshWorkspaces: loadWorkspaces
+        refreshWorkspaces
       }}
     >
       {children}
