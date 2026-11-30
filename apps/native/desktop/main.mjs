@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { engineAction, setupLocalAdmin, startEngine } from './engine.mjs'
+import { engineAction, localEngineSupported, setupLocalAdmin, startEngine } from './engine.mjs'
 import { installRemote } from './remote-install.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -17,6 +17,7 @@ let quitting = false
 let lastWindow
 const quickChatShortcut = 'CommandOrControl+Shift+Space'
 const quickChatKeys = process.platform === 'darwin' ? '⌘⇧Space' : 'Ctrl+Shift+Space'
+const localEngine = localEngineSupported()
 const resources = app.isPackaged ? join(process.resourcesPath, 'engine') : resolve(here, '../engine/dist')
 protocol.registerSchemesAsPrivileged([{ scheme: 'opengtm-app', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true
@@ -31,7 +32,8 @@ function windowForConnection(resume = false) {
     }),
     autoHideMenuBar: true,
     backgroundColor: '#fafafa', webPreferences: { preload: join(here, 'preload.cjs'),
-      additionalArguments: process.platform === 'win32' && existsSync(agentCli) ? ['--opengtm-agent-cli=' + agentCli] : [],
+      additionalArguments: [...(localEngine ? ['--opengtm-local-engine'] : []),
+        ...(process.platform === 'win32' && existsSync(agentCli) ? ['--opengtm-agent-cli=' + agentCli] : [])],
       sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false }
   })
   if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
@@ -129,8 +131,8 @@ function installMenu() {
     { label: 'Workspace', submenu: [
       { label: 'New connection window', accelerator: 'CmdOrCtrl+N', click: windowForConnection },
       { label: 'Quick chat', click: openQuickChat }, shortcutSetting(),
-      ...(process.platform === 'win32' ? [
-        traySetting(),
+      ...(process.platform === 'win32' ? [traySetting()] : []),
+      ...(localEngine ? [
         { label: 'Copy local setup token', click: async () => {
           try {
             clipboard.writeText(await engineAction('setup-token'))

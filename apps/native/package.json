@@ -12,6 +12,7 @@
     "dev": "electron .",
     "build:engine": "node scripts/build-engine.mjs",
     "build:cli": "bun build cli.mjs --compile --target=bun-windows-x64 --outfile=engine/dist/opengtm.exe",
+    "build:cli:linux": "bun build cli.mjs --compile --target=bun-linux-x64 --outfile=engine/dist/opengtm",
     "build:server": "node scripts/build-server-bundle.mjs",
     "package:win": "node scripts/check-engine.mjs && npm run build:server && npm run build:ui && npm run build:cli && electron-builder --win nsis --x64",
     "sync:mobile": "npm run build:ui && cap sync"
@@ -77,6 +78,18 @@
       "artifactName": "OpenGTM-${version}-macOS-${arch}.${ext}"
     },
     "linux": {
+      "extraResources": [
+        {
+          "from": "engine/dist",
+          "to": "engine",
+          "filter": [
+            "runtime.tar.gz",
+            "manifest.json",
+            "seccomp-chromium.json",
+            "opengtm"
+          ]
+        }
+      ],
       "target": "tar.gz",
       "category": "Office",
       "icon": "build/icon.png",
