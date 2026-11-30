@@ -75,6 +75,18 @@ Enter the origin of the server, for example `https://gtm.example.org`, then sign
 
 The phone must be able to reach the server by its HTTPS hostname. Loopback on a phone refers to the phone itself. To offer a hosted account entry, set `VITE_OPENGTM_CLOUD_URL` to your deployed OpenGTM HTTPS origin **when building the UI**. The service operator supplies the deployment, domain and accounts.
 
+The phone app reopens the server you last connected to and keeps you signed in after the app is closed or the phone has been asleep. Your session is kept in the iOS Keychain or in Android Keystore-encrypted storage, one entry per server, and is never synced to another device. It lasts as long as you open the app within the server's refresh-token lifetime (`REFRESH_TOKEN_EXPIRE_MINUTES`, 14 days by default). When you return to the app it renews the session, reconnects live updates and reloads the page you were on.
+
+**Sign out** removes the stored session and stays on the same server. **Switch server** also forgets the server, so reconnecting to it asks for your password again. iOS keeps Keychain items when an app is deleted. Sign out before removing the app from a device you share.
+
+## Lose the connection in development builds
+
+When the server cannot be reached, a line under the toolbar says so and shows when the data on screen was last refreshed. The open workspace keeps showing what it had loaded. Desktop and mobile also keep the last-loaded companies, people, outreach sequences and runs on the device for the signed-in account and workspace: at most about 4 MB per workspace, for three workspaces and seven days. Signing out removes them.
+
+In a draft sequence, **Edit draft** stores your unsaved edits on the device as you type, in the browser as well. They are still there after a reload or after the app is closed. **Save changes** needs a connection. It first confirms your account and the draft's latest version. If a teammate changed the draft meanwhile, both versions are shown and you choose **Save my draft**, **Use workspace version** or **Copy my text**. Activating, sending and enrolling stay unavailable until you are back online. Signing out asks before removing unsaved drafts.
+
+Opening the phone app with no connection reopens the server and workspace you last used from the data kept on the device, under the same line. When the server answers again, the app confirms your session before anything is saved. If the session was ended meanwhile, you return to sign-in and the kept data is removed. Without a connection, kept data is shown for at most seven days after it was last loaded and never past the end of your session. On a phone, **Switch server** removes the kept data as **Sign out** does and asks first if there are unsaved drafts.
+
 ## Install a Linux server from desktop
 
 1. Choose **Workspace → New connection window → Install on a server via SSH**. Enter the SSH host, port, username and the workspace HTTPS URL. Choose a password or select a private key file. Encrypted private keys accept a passphrase.
@@ -177,6 +189,7 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
+- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out and switching server. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
 - `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
 - `node --test scripts/test-update-metadata.mjs` covers the release metadata check, including a renamed installer, a rebuilt one and a missing metadata file.
 - `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.

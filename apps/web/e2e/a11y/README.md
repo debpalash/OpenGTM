@@ -6,7 +6,9 @@ Deterministic a11y check that needs no Go backend or database. It serves the bui
 `node_modules/axe-core/axe.min.js`) on each route.
 
 Matrix: 19 routes in light and dark at 1440x1000, plus `/companies`, `/chat`,
-`/workbooks/<id>`, `/settings` at 390x844 (46 cases). `dialogs.spec.ts` covers the in-app
+`/workbooks/<id>`, `/settings`, `/agents`, `/outreach` at 390x844 (50 cases), and `/login` at
+390x844. The connection picker exists only in the native build; `e2e/native` (`bun run test:native`)
+covers it and the phone sign-in journey. `dialogs.spec.ts` covers the in-app
 confirm dialog (focus in, Escape cancels, focus returns, no native dialog). Theme is set through
 `localStorage["theme"]` before load; animations use `reducedMotion: "reduce"`.
 

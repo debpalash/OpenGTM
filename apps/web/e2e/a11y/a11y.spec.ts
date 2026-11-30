@@ -21,7 +21,7 @@ const desktopRoutes = [
   "/audiences", "/signals", "/outreach", "/analytics", "/settings", "/sources", "/automations",
   "/agents", "/watches", "/campaigns", "/templates", "/search", "/notifications"
 ]
-const mobileRoutes = ["/companies", "/chat", `/workbooks/${workbookId}`, "/settings"]
+const mobileRoutes = ["/companies", "/chat", `/workbooks/${workbookId}`, "/settings", "/agents", "/outreach"]
 
 const cases = [
   ...desktopRoutes.flatMap((route) => (["light", "dark"] as Theme[]).map((theme) => ({ route, theme, size: DESKTOP }))),
@@ -157,6 +157,26 @@ test("/analytics | no legacy rows | the legacy scope is not offered", async ({ p
   await page.goto("/analytics")
   await expect(page.getByText("Verified emails", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: /legacy leads/i })).toHaveCount(0)
+})
+
+// The sign-in page is always dark, so one theme covers it. The connection picker exists only in the
+// native build: e2e/native audits it, and both pages again inside a notched phone's safe area.
+test("/login | 390x844", async ({ page }) => {
+  await page.setViewportSize(MOBILE)
+  await installMocks(page, "light")
+  await page.addInitScript(() => localStorage.removeItem("yupcha_token"))
+  await page.goto("/login")
+  await expect(page.getByRole("heading", { name: "Sign in to OpenGTM" })).toBeVisible()
+  await page.waitForLoadState("networkidle")
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  for (const control of [page.getByLabel("Username"), page.getByLabel("Password", { exact: true }), page.getByRole("button", { name: "Sign in" })]) {
+    const box = (await control.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(MOBILE.width)
+  }
+  const gated = (await runAxe(page)).filter((v) => v.impact && GATED.has(v.impact))
+  expect(gated, "serious/critical a11y violations on /login at phone width").toEqual([])
 })
 
 test("the login page contacts no other origin", async ({ page }) => {

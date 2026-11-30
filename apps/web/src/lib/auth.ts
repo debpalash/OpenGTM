@@ -8,12 +8,13 @@
 
 import { randomId } from "./insecure-context"
 import { rememberNextStep } from "@/lib/notify"
-import { backendUrl, connection, profileKey } from "./native-connection"
+import { backendUrl, connection, profileKey, reopenConnection } from "./native-connection"
+import { mobileSession, startMobileSession, type SessionVault, type StoredSession } from "./mobile-session"
 
 export const TOKEN_KEY = profileKey("yupcha_token")
 const WS_KEY = profileKey("yupcha_workspace_id")
 const desktop = connection ? window.openGTMDesktop : undefined
-interface DesktopSession { token: string; refresh?: string; loginId: string }
+type DesktopSession = StoredSession
 let cachedSession: { stored: string; session: DesktopSession | null } | undefined
 // Each tab keeps the workspace it actually displays. localStorage remembers the
 // preference for new tabs; another tab must not redirect this tab's API headers.
@@ -69,25 +70,73 @@ function readDesktopSession(): DesktopSession | null {
   return session
 }
 
+const desktopVault: SessionVault = {
+  read: readDesktopSession,
+  write: saveDesktopSession,
+  clear() {
+    cachedSession = undefined
+    localStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+// A native shell keeps the session, refresh token included, in the OS credential
+// store: the desktop keyring, or the mobile Keychain / Keystore once main.tsx has
+// loaded it. A browser tab, and a shell without either, keeps the access token only.
+function vault(): SessionVault | undefined {
+  if (!connection) return undefined
+  return desktop ? desktopVault : mobileSession()
+}
+
+/**
+ * Load the mobile session before the first render. Resolves true when the page
+ * is reloading into the server this device was last connected to.
+ */
+export async function restoreNativeSession(): Promise<boolean> {
+  const remembered = await startMobileSession(connection, TOKEN_KEY)
+  return remembered !== null && reopenConnection(remembered)
+}
+
 export function getToken(): string | null {
-  if (desktop) return readDesktopSession()?.token ?? null
+  const kept = vault()
+  if (kept) return kept.read()?.token ?? null
   return (connection ? sessionStorage : localStorage).getItem(TOKEN_KEY)
 }
 
 export function setToken(token: string, refresh?: string): void {
-  if (desktop) saveDesktopSession({ token, refresh, loginId: randomId() })
+  const kept = vault()
+  if (kept) kept.write({ token, refresh, loginId: randomId() })
   else (connection ? sessionStorage : localStorage).setItem(TOKEN_KEY, token)
 }
 
-function needsRenewal(token: string): boolean {
+/** When a JWT expires (epoch ms), or null when it cannot be read. */
+function expiry(token: string): number | null {
   try {
     const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
-    return JSON.parse(atob(payload)).exp * 1000 <= Date.now() + 30_000
-  } catch { return false }
+    const exp = JSON.parse(atob(payload)).exp
+    return typeof exp === "number" ? exp * 1000 : null
+  } catch { return null }
+}
+
+function needsRenewal(token: string): boolean {
+  const expires = expiry(token)
+  return expires !== null && expires <= Date.now() + 30_000
+}
+
+/**
+ * Whether the stored session has ended by its own dates: the refresh token,
+ * or the access token when there is none, is past its expiry. The server need
+ * not be asked, so a device without a connection can stop showing kept data.
+ */
+export function sessionLapsed(): boolean {
+  const session = vault()?.read()
+  const last = session?.refresh ?? session?.token ?? getToken()
+  const expires = last ? expiry(last) : null
+  return expires !== null && expires <= Date.now()
 }
 
 let pendingRenewal: { token: string; promise: Promise<string> } | undefined
-async function renewSession(current: DesktopSession): Promise<string> {
+async function renewSession(kept: SessionVault, current: StoredSession): Promise<string> {
   if (pendingRenewal?.token === current.token) return pendingRenewal.promise
   const renew = async () => {
     const response = await fetch("/auth/refresh", {
@@ -95,14 +144,14 @@ async function renewSession(current: DesktopSession): Promise<string> {
       body: JSON.stringify({ refresh_token: current.refresh })
     })
     const data = response.ok ? await response.json() : null
-    const latest = readDesktopSession()
+    const latest = kept.read()
     if (latest?.loginId !== current.loginId) throw new Error("Sign-in changed.")
     if (latest.token !== current.token) return latest.token
     if (!data || typeof data.access_token !== "string") {
       if (response.status === 401) { clearToken(); unauthorizedHandler?.() }
       throw new Error("Could not renew the session.")
     }
-    saveDesktopSession({ ...current, token: data.access_token, refresh: data.refresh_token ?? current.refresh })
+    kept.write({ ...current, token: data.access_token, refresh: data.refresh_token ?? current.refresh })
     return data.access_token as string
   }
   const promise = renew()
@@ -112,10 +161,20 @@ async function renewSession(current: DesktopSession): Promise<string> {
   }
 }
 
+/**
+ * Renew an access token that has expired or is about to, as when a phone wakes
+ * after the token's lifetime. A no-op in the browser, which holds no refresh token.
+ */
+export async function renewSessionIfNeeded(): Promise<void> {
+  const kept = vault()
+  const current = kept?.read()
+  if (kept && current?.refresh && needsRenewal(current.token)) await renewSession(kept, current)
+}
+
 export function clearToken(): void {
-  cachedSession = undefined
-  if (!connection || desktop) localStorage.removeItem(TOKEN_KEY)
-  if (connection) sessionStorage.removeItem(TOKEN_KEY)
+  const kept = vault()
+  if (kept) kept.clear()
+  else (connection ? sessionStorage : localStorage).removeItem(TOKEN_KEY)
 }
 
 export function getActiveWorkspace(): string | null {
@@ -192,10 +251,11 @@ export function installFetchInterceptor(): void {
       init.headers ?? (input instanceof Request ? input.headers : undefined)
     )
     let token = getToken()
-    if (token && desktop && needsRenewal(token)) {
-      const current = readDesktopSession()
+    const kept = token ? vault() : undefined
+    if (token && kept && needsRenewal(token)) {
+      const current = kept.read()
       if (current?.refresh && (!headers.has("Authorization") || headers.get("Authorization") === `Bearer ${token}`)) {
-        token = await renewSession(current)
+        token = await renewSession(kept, current)
         headers.set("Authorization", `Bearer ${token}`)
       }
     }
