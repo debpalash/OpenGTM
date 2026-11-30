@@ -1,0 +1,132 @@
+name: Desktop local engine on Linux
+
+# Builds the desktop engine archive on Linux x64 and arm64 and drives it through the container backend
+# (apps/native/desktop/engine/container.mjs) with the runner's Docker and Podman: import, first start, setup,
+# agent access, stop, warm start, backup, restore and a package update. Separate from ci.yml and
+# native-builds.yml because the archive build takes far longer than a pull request check should.
+
+on:
+  pull_request:
+    paths:
+      - apps/native/desktop/engine.mjs
+      - apps/native/desktop/engine/**
+      - apps/native/desktop/backup.mjs
+      - apps/native/desktop/setup.py
+      - apps/native/engine/**
+      - apps/native/cli.mjs
+      - apps/native/scripts/build-engine.mjs
+      - apps/native/scripts/smoke-local-engine.mjs
+      - apps/native/scripts/test-local-engine.mjs
+      - .github/workflows/native-local-engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-local-engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend selection and lifecycle tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --test apps/native/scripts/test-local-engine.mjs
+
+  engine:
+    name: Engine lifecycle (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Compose requires these to read the file. The build does not use their values.
+      POSTGRES_PASSWORD: build-only
+      YUPCHA_RUNTIME_DB_PASSWORD: build-only
+      SECRET_KEY: build-only
+      INTERNAL_SERVICE_TOKEN: build-only
+      BROWSER_SERVICE_TOKEN: build-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Free disk space for the engine images
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build the engine archive
+        run: |
+          cp .env.example .env
+          node apps/native/scripts/build-engine.mjs
+          cat apps/native/engine/dist/manifest.json
+          test "$(node -p "require('./apps/native/engine/dist/manifest.json').arch")" = "${{ matrix.arch }}"
+          docker image prune --all --force > /dev/null
+          docker builder prune --all --force > /dev/null
+          df -h /
+      # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor unless this is set. The first run
+      # records what a default host gives the browser sandbox. The following runs require the sandbox.
+      - name: Engine lifecycle with Docker on a default host
+        working-directory: apps/native
+        env:
+          OPENGTM_SMOKE_SANDBOX: report
+          OPENGTM_SMOKE_SKIP_UPDATE: '1'
+        run: node scripts/smoke-local-engine.mjs | tee "$RUNNER_TEMP/docker-default.json"
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Engine lifecycle and package update with Docker
+        working-directory: apps/native
+        run: node scripts/smoke-local-engine.mjs | tee "$RUNNER_TEMP/docker.json"
+      - if: matrix.arch == 'x64'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.2'
+      - name: This computer in the desktop window, then the CLI
+        if: matrix.arch == 'x64'
+        working-directory: apps/native
+        run: |
+          (cd ../web && bun install --frozen-lockfile)
+          npm ci
+          npm run build:ui
+          xvfb-run --auto-servernum node scripts/smoke-local-engine-ui.cjs
+          test "$(node cli.mjs engine status)" = ready
+          node cli.mjs engine stop
+          test "$(node cli.mjs engine status)" = stopped
+          docker rm opengtm-desktop-engine && docker volume rm opengtm-desktop-data
+      - name: Engine lifecycle with rootless Podman
+        if: matrix.arch == 'x64'
+        working-directory: apps/native
+        env:
+          OPENGTM_CONTAINER_CLI: podman
+          OPENGTM_SMOKE_SKIP_UPDATE: '1'
+        run: |
+          docker system prune --all --force --volumes > /dev/null
+          podman --version
+          node scripts/smoke-local-engine.mjs | tee "$RUNNER_TEMP/podman.json"
+      - name: Report measurements
+        if: always()
+        run: |
+          for file in "$RUNNER_TEMP"/docker-default.json "$RUNNER_TEMP"/docker.json "$RUNNER_TEMP"/podman.json; do
+            [ -s "$file" ] || continue
+            { echo "### $(basename "$file" .json) (${{ matrix.arch }})"; echo '```json'; cat "$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
