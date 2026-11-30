@@ -22,12 +22,6 @@ DUMP="$RH_WORK/yupcha.dump"
 EXPECT_MASK="${SAVED_KEY:0:8}••••${SAVED_KEY: -4}"
 RH_SECRET_NOTE="the restored stack reuses SECRET_KEY from the original .env; with another SECRET_KEY the saved key reads back as an undecryptable '••••••••'"
 
-# Row count of every table in public, one "table=count" line each, sorted.
-rh_counts() {
-  rh_psql "SELECT table_name || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
-           FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
-}
-
 save_provider_key() {
   local body; body="$(python3 -I -c 'import json,sys; print(json.dumps({"api_key":sys.argv[1]}))' "$SAVED_KEY")"
   rh_api "/api/settings/providers/$PROVIDER" -X PUT -H 'Content-Type: application/json' -d "$body" >/dev/null || return 1
