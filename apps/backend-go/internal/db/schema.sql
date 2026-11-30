@@ -960,6 +960,30 @@ CREATE TABLE public.audiences (
 ALTER TABLE ONLY public.audiences FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: auth_pairings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_pairings (
+    id character varying(36) NOT NULL,
+    user_id integer NOT NULL,
+    created_session_id character varying(36) NOT NULL,
+    workspace_id character varying(64),
+    amr json DEFAULT '[]'::json NOT NULL,
+    code_hash character varying(64) NOT NULL,
+    claim_hash character varying(64),
+    verification_code character varying(8),
+    device_label character varying(120) DEFAULT ''::character varying NOT NULL,
+    platform character varying(16) DEFAULT 'unknown'::character varying NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    claimed_at timestamp with time zone,
+    decided_at timestamp with time zone,
+    used_at timestamp with time zone,
+    session_id character varying(36)
+);
+
+--
 -- Name: auth_sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3785,6 +3809,13 @@ ALTER TABLE ONLY public.audiences
     ADD CONSTRAINT audiences_pkey PRIMARY KEY (id);
 
 --
+-- Name: auth_pairings auth_pairings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_pairings
+    ADD CONSTRAINT auth_pairings_pkey PRIMARY KEY (id);
+
+--
 -- Name: auth_sessions auth_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4789,6 +4820,12 @@ CREATE INDEX ix_audiences_workspace_id ON public.audiences USING btree (workspac
 --
 
 CREATE INDEX ix_audiences_workspace_updated ON public.audiences USING btree (workspace_id, updated_at);
+
+--
+-- Name: ix_auth_pairings_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_auth_pairings_user_id ON public.auth_pairings USING btree (user_id);
 
 --
 -- Name: ix_auth_sessions_user_id; Type: INDEX; Schema: public; Owner: -
@@ -5895,6 +5932,18 @@ CREATE INDEX record_external_subject ON public.record_external_identities USING 
 CREATE INDEX record_observations_subject ON public.record_observations USING btree (workspace_id, record_type, record_id, id DESC);
 
 --
+-- Name: uq_auth_pairings_claim_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_auth_pairings_claim_hash ON public.auth_pairings USING btree (claim_hash) WHERE (claim_hash IS NOT NULL);
+
+--
+-- Name: uq_auth_pairings_code_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_auth_pairings_code_hash ON public.auth_pairings USING btree (code_hash);
+
+--
 -- Name: uq_auth_sessions_legacy_token_hash; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6266,6 +6315,34 @@ ALTER TABLE ONLY public.audience_membership_events
 
 ALTER TABLE ONLY public.audience_membership_events
     ADD CONSTRAINT audience_membership_events_person_entity_id_fkey FOREIGN KEY (person_entity_id) REFERENCES public.person_entities(id);
+
+--
+-- Name: auth_pairings auth_pairings_created_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_pairings
+    ADD CONSTRAINT auth_pairings_created_session_id_fkey FOREIGN KEY (created_session_id) REFERENCES public.auth_sessions(id) ON DELETE CASCADE;
+
+--
+-- Name: auth_pairings auth_pairings_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_pairings
+    ADD CONSTRAINT auth_pairings_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.auth_sessions(id) ON DELETE SET NULL;
+
+--
+-- Name: auth_pairings auth_pairings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_pairings
+    ADD CONSTRAINT auth_pairings_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: auth_pairings auth_pairings_workspace_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_pairings
+    ADD CONSTRAINT auth_pairings_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE;
 
 --
 -- Name: auth_sessions auth_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": {
+      "code": "<redacted>",
+      "device_label": "Pixel 9",
+      "device_platform": "android"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/auth/pairing/claim"
+  },
+  "response": {
+    "body": {
+      "detail": "Pairing code was already used"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 409
+  }
+}

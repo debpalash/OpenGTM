@@ -52,7 +52,7 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `8`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `9`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
 verified for each migration. Schema 5 requires the stopped-writer procedure below.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an

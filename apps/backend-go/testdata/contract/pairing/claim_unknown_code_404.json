@@ -1,0 +1,21 @@
+{
+  "request": {
+    "body": {
+      "code": "<redacted>"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/auth/pairing/claim"
+  },
+  "response": {
+    "body": {
+      "detail": "Pairing code is not valid"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 404
+  }
+}

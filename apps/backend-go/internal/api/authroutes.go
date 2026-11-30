@@ -40,6 +40,7 @@ func RegisterAuth(r *httpx.Router, d Deps) {
 	r.Handle("POST /auth/refresh", refresh)
 	r.Handle("POST /auth/logout", logout)
 	registerSessions(r, d)
+	registerPairing(r, d)
 	r.Handle("GET /auth/me", http.HandlerFunc(a.me), identity.Authenticate(d.Signer, d.Identity))
 	registerSSOLogin(r, d)
 	registerSetup(r, d)
