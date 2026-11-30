@@ -139,10 +139,13 @@ EOF
 }
 
 # dc: docker compose scoped to this rehearsal (project, env file, override). Always runs from the repo root so
-# the relative build contexts and the nginx bind mount resolve.
+# the relative build contexts and the nginx bind mount resolve. RH_EXTRA_OVERRIDE, when set, is one more override
+# file layered last (rehearse-smoke.sh: rehearsal.smoke.compose.yml).
 dc() {
+  local extra=()
+  [[ -n "${RH_EXTRA_OVERRIDE:-}" ]] && extra=(-f "$RH_EXTRA_OVERRIDE")
   (cd "$RH_ROOT" && docker compose -p "$RH_PROJECT" --env-file "$RH_ENV" \
-    -f docker-compose.yml -f "$RH_OVERRIDE" "$@")
+    -f docker-compose.yml -f "$RH_OVERRIDE" ${extra[@]+"${extra[@]}"} "$@")
 }
 
 # Teardown: stops and removes this project's containers, networks and volumes (down -v is scoped by -p, so it

@@ -121,6 +121,32 @@ interrupted_v3() {
   echo "recorded the row count of $(wc -l <"$RH_WORK/counts.v3") v3 tables"
 }
 
+# The `.env` a v3.0.0 install has (the variables v3.0.0's scripts/install.sh wrote) lacks two secrets the Go stack
+# requires. Compose must say so instead of starting half a stack, and the documented fix (README, "Upgrade an
+# existing Python installation", step 2) must be enough.
+v3_env_needs_two_secrets() {
+  local v3env="$RH_WORK/env.v3" out
+  grep -Ev '^(INTERNAL_SERVICE_TOKEN|BROWSER_SERVICE_TOKEN|APP_ENV)=' "$RH_ENV" >"$v3env"
+  if out="$(cd "$RH_ROOT" && docker compose -p "$RH_PROJECT" --env-file "$v3env" -f docker-compose.yml -f "$RH_OVERRIDE" config -q 2>&1)"; then
+    echo "Compose accepted a v3.0.0 .env without INTERNAL_SERVICE_TOKEN and BROWSER_SERVICE_TOKEN"; return 1
+  fi
+  grep -q "INTERNAL_SERVICE_TOKEN\|BROWSER_SERVICE_TOKEN" <<<"$out" || { echo "Compose failed for another reason: $(tail -n 3 <<<"$out")"; return 1; }
+  echo "with a v3.0.0 .env, Compose stops with: $(tail -n 1 <<<"$out" | cut -c1-150)"
+  printf 'INTERNAL_SERVICE_TOKEN=%s\nBROWSER_SERVICE_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" >>"$v3env"
+  out="$(cd "$RH_ROOT" && docker compose -p "$RH_PROJECT" --env-file "$v3env" -f docker-compose.yml -f "$RH_OVERRIDE" config -q 2>&1)" \
+    || { echo "still refused after adding the two secrets as documented: $(tail -n 3 <<<"$out")"; return 1; }
+  echo "after appending the two generated secrets (README step 2) the configuration is accepted"
+}
+
+# After an upgrade from Python the suppression list is normalised once (docs/go-port/runbooks/docker-compose.md).
+suppressnorm_runs() {
+  local out
+  out="$(dc run --rm --no-deps --entrypoint /suppressnorm worker-go --dry-run 2>&1)" || { echo "suppressnorm --dry-run failed: $(tail -n 5 <<<"$out")"; return 1; }
+  echo "--dry-run: $(grep -v 'Container \|Network \|Volume ' <<<"$out" | tail -n 2 | tr '\n' ' ' | cut -c1-220)"
+  out="$(dc run --rm --no-deps --entrypoint /suppressnorm worker-go 2>&1)" || { echo "suppressnorm failed: $(tail -n 5 <<<"$out")"; return 1; }
+  echo "run: $(grep -v 'Container \|Network \|Volume ' <<<"$out" | tail -n 1 | cut -c1-220)"
+}
+
 # Startup schema check: the Go binaries must refuse a database the Go migrator has not adopted. They connect as
 # v3's own application role here, because the Go runtime login does not exist before `migrate` provisions it.
 go_refuses_unmigrated() {
@@ -287,13 +313,14 @@ verify_through_go_api() {
 # no other, never echo it, and the stored value must still be the ciphertext v3 wrote (same SECRET_KEY decrypts it).
 workspace_secret() {
   local body src other
-  body="$(rh_api /api/settings/workspace-integrations -H "X-Workspace-Id: $ACME")" || return 1
+  # This route takes the workspace from ?workspace_id= (as in v3.0.0), not from X-Workspace-Id.
+  body="$(rh_api "/api/settings/workspace-integrations?workspace_id=$ACME")" || return 1
   has "$body" "$V3_WS_SECRET" && { echo "workspace secret returned in clear text"; return 1; }
-  src="$(rh_json "[f['source'] for i in d['integrations'] if i['id']=='hubspot' for f in i['fields'] if f['key']=='HUBSPOT_TOKEN'][0]" <<<"$body")"
-  [[ "$src" == "workspace" ]] || { echo "HUBSPOT_TOKEN source in $ACME is '$src', expected 'workspace': $(head -c 400 <<<"$body")"; return 1; }
-  body="$(rh_api /api/settings/workspace-integrations -H "X-Workspace-Id: $MAIN")" || return 1
-  other="$(rh_json "[f['source'] for i in d['integrations'] if i['id']=='hubspot' for f in i['fields'] if f['key']=='HUBSPOT_TOKEN'][0]" <<<"$body")"
-  [[ "$other" == "unset" ]] || { echo "HUBSPOT_TOKEN source in the main workspace is '$other', expected 'unset'"; return 1; }
+  src="$(rh_json "d['workspace_id'] + '|' + [f['source'] for i in d['integrations'] if i['id']=='hubspot' for f in i['fields'] if f['key']=='HUBSPOT_TOKEN'][0]" <<<"$body")"
+  [[ "$src" == "$ACME|workspace" ]] || { echo "HUBSPOT_TOKEN in $ACME reads '$src', expected source 'workspace': $(head -c 400 <<<"$body")"; return 1; }
+  body="$(rh_api "/api/settings/workspace-integrations?workspace_id=$MAIN")" || return 1
+  other="$(rh_json "d['workspace_id'] + '|' + [f['source'] for i in d['integrations'] if i['id']=='hubspot' for f in i['fields'] if f['key']=='HUBSPOT_TOKEN'][0]" <<<"$body")"
+  [[ "$other" == "$MAIN|unset" ]] || { echo "HUBSPOT_TOKEN in the main workspace reads '$other', expected source 'unset'"; return 1; }
   [[ "$(rh_psql "SELECT count(*) FROM workspace_settings s WHERE s.workspace_id = '$ACME' AND s::text LIKE '%enc:v1:%'")" -ge 1 ]] \
     || { echo "no enc:v1: ciphertext in workspace_settings for $ACME"; return 1; }
   [[ "$(rh_psql "SELECT count(*) FROM workspace_settings s WHERE s::text LIKE '%$V3_WS_SECRET%'")" == "0" ]] || { echo "the secret is stored in clear text"; return 1; }
@@ -359,6 +386,7 @@ rh_step "build or reuse the stack images"                                  rh_bu
 rh_step "build a Python-era database with $PY_REF's own Alembic"           legacy_database
 rh_step "seed it through $PY_REF's own API and code"                       seed_v3
 rh_step "leave the queue as an interrupted v3 would"                       interrupted_v3
+rh_step "a v3.0.0 .env needs the two new secrets, as documented"           v3_env_needs_two_secrets
 rh_step "Go API and worker refuse the un-migrated database"                go_refuses_unmigrated
 rh_step "Go migrator bridges and adopts the database, re-queues the jobs"  go_migrator_bridges
 rh_step "import-v3 --dry-run writes nothing and reports"                   import_dry
@@ -370,6 +398,7 @@ rh_step "cancel one queued v3 run through the Go API"                      cance
 rh_step "start the whole stack"                                            rh_up
 rh_step "stack becomes healthy"                                            rh_wait_healthy
 rh_step "the other queued v3 run completes on the Go worker"               queued_run_recovered
+rh_step "suppressnorm runs on the upgraded database"                       suppressnorm_runs
 rh_step "every seeded item is visible through the Go API"                  verify_through_go_api
 rh_step "the encrypted workspace secret belongs to its workspace only"     workspace_secret
 rh_step "v3 usage accounting reads back per workspace"                     accounting

@@ -3,14 +3,16 @@
 # Dockerfiles, exercise authentication, REST, CSV-shaped import, a workbook enrichment run, the SSE event stream,
 # audiences, destinations, outreach and the MCP server (stdio and SSE). Nothing leaves the Compose network: the
 # only "provider" is the repository's deterministic provider simulator (apps/backend-go/cmd/providersim, Compose
-# profile `bench`), which the http enrichment column and the webhook destination call.
+# profile `bench`). An email waterfall column reaches it through a fixture connector manifest
+# (scripts/release/fixtures/providersim_email.yaml), and the webhook destination delivers to it.
 #
 #   scripts/release/rehearse-smoke.sh
 #
 # The stack runs with APP_ENV=bench, which is not a development value: the production startup checks apply
-# (https OUTREACH_PUBLIC_BASE_URL, real secrets), and EGRESS_ALLOW_HOSTS=providersim lets the http column and the
-# webhook delivery reach the simulator's private address. After first-run setup a failing check does not stop
-# the run, so one run reports every failure; the result is FAIL if any check failed.
+# (https OUTREACH_PUBLIC_BASE_URL, real secrets), and EGRESS_ALLOW_HOSTS=providersim lets provider manifests and
+# webhook deliveries reach the simulator's private address (the http column never honours an allow-list, so it is
+# not used here). After first-run setup a failing check does not stop the run, so one run reports every failure;
+# the result is FAIL if any check failed.
 #
 # Not covered here, by design: real provider, SMTP, CRM and LLM traffic (see "Live-provider validation" in
 # docs/operations/release-rehearsals.md). Environment: see rehearse-install.sh.
@@ -21,10 +23,17 @@ rh_init "Fixture smoke tests"
 START=$SECONDS
 SIM="http://providersim:8099"
 RH_WS="" OTHER_WS="" WB="" LEAD1=0 LEAD2=0 AUD="" DEST="" SEQ="" MCP_TOKEN="" SSE_TICKET="" SSE_PID=""
+RH_EXTRA_OVERRIDE="$RH_ROOT/scripts/release/rehearsal.smoke.compose.yml"
+# The connector directory the API and the worker read: the built-in manifests plus the fixture connector that
+# calls the simulator. World-readable, because the containers run as the distroless non-root user.
+MANIFESTS="$RH_WORK/manifests"
+cp -r "$RH_ROOT/apps/backend-go/internal/manifest/builtin/manifests" "$MANIFESTS"
+cp "$RH_ROOT/scripts/release/fixtures/providersim_email.yaml" "$MANIFESTS/providersim_email.yaml"
+chmod -R a+rX "$MANIFESTS"
 cat >>"$RH_ENV" <<EOF
 OUTREACH_PUBLIC_BASE_URL=https://outreach.rehearsal.invalid
 CORS_ORIGINS=$RH_BASE
-REHEARSAL_EGRESS_ALLOW_HOSTS=providersim
+REHEARSAL_MANIFESTS_DIR=$MANIFESTS
 EOF
 sed -i 's/^APP_ENV=.*/APP_ENV=bench/' "$RH_ENV"
 
@@ -76,17 +85,18 @@ create_workbook() {
   body="$(j '{"name":"Smoke workbook","columns_config":[
     {"id":"company","name":"Company","type":"lead_field","lead_field":"company"},
     {"id":"website","name":"Website","type":"lead_field","lead_field":"website"},
+    {"id":"email","name":"Email","type":"lead_field","lead_field":"email"},
     {"id":"calc_len","name":"Name length","type":"formula","formula":"len({company})"},
-    {"id":"sim_email","name":"Simulated email","type":"http","http_url":"'"$SIM"'/email-finder","http_method":"POST",
-     "http_body":{"first_name":"smoke","last_name":"fixture","domain":"{website}"},"http_extract":"email"}]}')" || return 1
+    {"id":"sim_email","name":"Simulated email","type":"waterfall","waterfall":["providersim_email"],"target_field":"email"}]}')" || return 1
   rh_req POST /api/workbooks/ "$body" >/dev/null; rh_want "200 201" "POST /api/workbooks/" || return 1
   WB="$(rh_out "d['id']")"
   [[ -n "$WB" ]] || { echo "no workbook id"; return 1; }
-  echo "workbook $WB created with a formula column and an http column that calls the provider simulator"
+  echo "workbook $WB created with a formula column and an email waterfall whose only provider is the simulator connector"
 }
 
 import_rows() {
-  local body='{"rows":[{"Company":"Globex","Website":"globex.example.com"},{"Company":"Initech","Website":"initech.example.com"},{"Company":"Umbrella Corp","Website":"umbrella.example.com"}]}'
+  # Three different registrable domains: the import de-duplicates rows by domain.
+  local body='{"rows":[{"Company":"Globex","Website":"https://globex.test"},{"Company":"Initech","Website":"https://initech.test"},{"Company":"Umbrella Corp","Website":"https://umbrella-corp.test"}]}'
   rh_req POST "/api/workbooks/$WB/import/preview" "$body" >/dev/null; rh_want 200 "POST import/preview" || return 1
   echo "preview: $(head -c 300 "$RH_WORK/req.out")"
   rh_req POST "/api/workbooks/$WB/import" "$body" >/dev/null; rh_want 200 "POST import" || return 1
@@ -135,8 +145,8 @@ run_enrichment() {
   python3 -I - "$RH_WORK/req.out" <<'PY' || return 1
 import json, sys
 d = json.load(open(sys.argv[1]))
-want = {"Globex": ("6", "smoke.fixture@globex.example.com"), "Initech": ("7", "smoke.fixture@initech.example.com"),
-        "Umbrella Corp": ("13", "smoke.fixture@umbrella.example.com")}
+want = {"Globex": ("6", "smoke.fixture@globex.test"), "Initech": ("7", "smoke.fixture@initech.test"),
+        "Umbrella Corp": ("13", "smoke.fixture@umbrella-corp.test")}
 bad = []
 for r in d["rows"]:
     data = r.get("data") or r
@@ -155,7 +165,7 @@ if bad or len(d["rows"]) != 3:
     print("unexpected cell values (company, formula, status, http, status):", bad)
     print(json.dumps(d["rows"])[:1200])
     sys.exit(1)
-print("formula and http cells of all 3 rows hold the expected values (persisted, read back through the API)")
+print("formula and provider cells of all 3 rows hold the expected values (persisted, read back through the API)")
 PY
   local sim_after; sim_after="$(sim_calls)"
   ((sim_after - sim_before >= 3)) || { echo "the simulator saw $((sim_after - sim_before)) calls, expected at least 3"; return 1; }
@@ -213,7 +223,7 @@ audience_and_destination() {
   rh_req POST "/api/audiences/$AUD/refresh" '{}' >/dev/null; rh_want "200 202" "POST audience refresh" || return 1
   rh_drain "$before" 120 || return 1
   rh_req GET "/api/audiences/$AUD/members" >/dev/null; rh_want 200 "GET audience members" || return 1
-  local members; members="$(rh_out "len(d.get('members', d.get('items', [])))")"
+  local members; members="$(rh_out "len(d if isinstance(d, list) else d.get('members', d.get('items', [])))")"
   [[ "$members" -ge 2 ]] || { echo "audience has $members members, expected at least 2: $(head -c 400 "$RH_WORK/req.out")"; return 1; }
   # The refresh emits the membership; a destination sync delivers it (start one if the refresh did not).
   if [[ "$(rh_psql "SELECT count(*) FROM jobs WHERE id > $before AND type = 'audience_destination_sync'")" == "0" ]]; then

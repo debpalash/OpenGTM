@@ -10,9 +10,6 @@
 #     rehearsal, so it is ignored. The rehearsal passes its own generated env file with `--env-file`.
 #   - seed-go: SEED_START_RUN=0 seeds the demo workbook without starting the enrichment run, which would call
 #     external providers. The rehearsal needs data, not live-provider traffic.
-#   - EGRESS_ALLOW_HOSTS: normally read from `.env` (ignored here). Only rehearse-smoke.sh sets
-#     REHEARSAL_EGRESS_ALLOW_HOSTS, to the provider simulator's service name, together with APP_ENV=bench: the
-#     http column and webhook deliveries may then reach that one container. Empty everywhere else.
 # Host ports (PORT, POSTGRES_PORT, REDIS_PORT, API_GO_PORT) and LEAD_NET_SUBNET are plain env variables of the
 # root file; the scripts set them, so no ports are overridden here.
 services:
@@ -27,13 +24,9 @@ services:
   api-go:
     image: opengtm-rehearsal-api-go:local
     env_file: !reset []
-    environment:
-      EGRESS_ALLOW_HOSTS: ${REHEARSAL_EGRESS_ALLOW_HOSTS:-}
   worker-go:
     image: opengtm-rehearsal-worker-go:local
     env_file: !reset []
-    environment:
-      EGRESS_ALLOW_HOSTS: ${REHEARSAL_EGRESS_ALLOW_HOSTS:-}
   scheduler-go:
     image: opengtm-rehearsal-scheduler-go:local
     env_file: !reset []
@@ -43,9 +36,3 @@ services:
       SEED_START_RUN: "0"
   browser:
     image: opengtm-rehearsal-browser:local
-  # Opt-in profiles, started only by rehearse-smoke.sh.
-  mcp:
-    image: opengtm-rehearsal-mcp-go:local
-    env_file: !reset []
-  providersim:
-    image: opengtm-rehearsal-providersim:local

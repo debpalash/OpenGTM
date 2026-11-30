@@ -62,6 +62,8 @@ jobs:
             echo "### Rehearsed images (local builds of ${GITHUB_SHA})"
             echo '```'
             docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep '^opengtm-rehearsal-' | sort
+            echo "--- upstream images the stack ran with"
+            docker image ls --digests --format '{{.Repository}}:{{.Tag}} {{.Digest}}' | grep -E '^(postgres|redis|nginx):' | sort
             echo "docker: $(docker version --format '{{.Server.Version}}'), compose: $(docker compose version --short)"
             echo "go toolchain (go.mod): $(sed -n 's/^toolchain //p' apps/backend-go/go.mod)"
             echo '```'
