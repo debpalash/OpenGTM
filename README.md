@@ -35,10 +35,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/opengtm-workbench-preview-light.png" />
-    <img src="docs/assets/opengtm-workbench-preview.png" alt="OpenGTM dashboard workbench with a compact company table, qualification scores and data completeness" width="1120" />
+    <img src="docs/assets/opengtm-workbench-preview.png" alt="OpenGTM Companies workbench in the Global 100 demo workspace: a table of companies with their marks, domains, one-line descriptions and next action, beside the grouped workspace navigation" width="1120" />
   </picture>
 </p>
-<p align="center"><em>Dashboard workbench · available in source builds from main · fictional demo data</em></p>
+<p align="center"><em>Companies workbench · source build from main · built-in Global 100 demo</em></p>
 
 Give OpenGTM a market, a list, or a workbook. It finds companies and people,
 enriches rows through cost-ordered provider waterfalls, researches hard questions
@@ -53,8 +53,9 @@ third-party calls use keys you choose. A zero-key demo is included.
 The dashboard workbench runs on the native Go backend, with separate Companies
 and People, shared record history, Clay/CSV import mapping, and compact workspace
 navigation. Switch Light, Dark, System, and UI scale directly in the account menu.
-These recordings use fictional demo data. Build from `main` for this dashboard;
-published release tags may contain an earlier UI.
+These recordings use fictional companies and people imported from CSV. Build from
+`main` for this dashboard; published release tags may contain an earlier UI. Every
+image here is retaken from a running stack by `node scripts/screenshots/capture.mjs`.
 
 <details open>
 <summary><strong>Companies, People and connected employment</strong> · 11-second demo</summary>
@@ -92,6 +93,18 @@ The preview keeps import and enrichment as separate actions.
 | iOS Simulator | [Simulator build for Xcode](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.20) | On an HTTPS server |
 
 Open the desktop app and choose **This computer** on Windows, enter a server URL, or install a backend on your Linux server over SSH. On mobile, enter the server URL and sign in. The release notes list signing details and SHA-256 checksums. See the [native app guide](apps/native/README.md) for installation, backups, and agent access.
+
+<p align="center">
+  <img src="docs/assets/opengtm-desktop-workspace.png" alt="OpenGTM desktop window connected to a server, showing the Companies table of the Global 100 demo workspace with the server address under the workspace name" width="820" />
+</p>
+<p align="center"><em>Desktop app window, source build from main, connected to a local test server</em></p>
+
+<p align="center">
+  <img src="docs/assets/opengtm-mobile-sign-in.png" alt="Sign-in form at phone width, naming the connected server above the username and password fields, with a Switch server button" width="220" />
+  <img src="docs/assets/opengtm-mobile-companies.png" alt="Companies list at phone width with search, column and sort controls above company marks, names and domains" width="220" />
+  <img src="docs/assets/opengtm-mobile-outreach.png" alt="Draft outreach at phone width: an initial email for Amazon with its subject and body prefilled from the saved company brief" width="220" />
+</p>
+<p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport. These are not captures of a physical device.</em></p>
 
 ### Try one account from research to outreach
 
