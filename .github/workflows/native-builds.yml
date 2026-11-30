@@ -1,15 +1,127 @@
 name: Native app previews
 
+# Builds every desktop and mobile preview from a clean runner. Pushes to release/native-* and manual runs build
+# all artifacts. A desktop-v<version> or mobile-v<version> tag builds that family and stages a draft pre-release
+# with SHA256SUMS.txt for a maintainer to review and publish. Nothing here uses production signing credentials:
+# the Windows installer is unsigned, the Mac bundle is ad-hoc signed, the Android APK carries a throwaway
+# development certificate and the iOS builds are unsigned.
 on:
   push:
     branches: ['release/native-*']
+    tags: ['desktop-v*', 'mobile-v*']
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: native-builds-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  package:
+  # The Windows installer carries a private WSL distribution: the Go services, PostgreSQL, Redis, the browser
+  # service and the local model exported from one image (scripts/build-engine.mjs).
+  engine:
+    name: Windows local engine
+    if: ${{ !startsWith(github.ref, 'refs/tags/mobile-v') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      # docker compose interpolates the whole file before building. These satisfy its required variables and
+      # are never written into an image.
+      POSTGRES_PASSWORD: build-only
+      YUPCHA_RUNTIME_DB_PASSWORD: build-only
+      SECRET_KEY: build-only
+      INTERNAL_SERVICE_TOKEN: build-only
+      BROWSER_SERVICE_TOKEN: build-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Free disk space for the runtime image and its export
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+      - name: Build and export the runtime
+        working-directory: apps/native
+        run: node scripts/build-engine.mjs
+      - name: Check the exported runtime against its manifest
+        working-directory: apps/native
+        run: |
+          node scripts/check-engine.mjs
+          cat engine/dist/manifest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-dist
+          path: |
+            apps/native/engine/dist/runtime.tar.gz
+            apps/native/engine/dist/manifest.json
+            apps/native/engine/dist/update-components.py
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 installer
+    needs: engine
+    if: ${{ !startsWith(github.ref, 'refs/tags/mobile-v') }}
+    runs-on: windows-2025
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      # The installer bundles shell scripts and server sources for Linux hosts. Keep their line endings.
+      - name: Keep LF line endings
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-dist
+          path: apps/native/engine/dist
+      - name: Package the installer
+        shell: cmd
+        run: npm run package:win -- --publish never
+      - name: Install silently and check the installed files
+        run: |
+          $version = node -p "require('./package.json').version"
+          $installer = Resolve-Path "release\OpenGTM-$version-Windows-x64.exe"
+          $target = Join-Path $env:RUNNER_TEMP 'opengtm-install'
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited $($setup.ExitCode)" }
+          foreach ($file in 'OpenGTM.exe', 'resources\engine\runtime.tar.gz', 'resources\engine\manifest.json',
+              'resources\engine\update-components.py', 'resources\engine\opengtm.exe',
+              'resources\engine\remote-server.tar.gz', 'resources\engine\remote-server.sha256') {
+            if (-not (Test-Path (Join-Path $target $file))) { throw "The installation is missing $file" }
+          }
+          $manifest = Get-Content (Join-Path $target 'resources\engine\manifest.json') | ConvertFrom-Json
+          $runtime = Get-FileHash (Join-Path $target 'resources\engine\runtime.tar.gz') -Algorithm SHA256
+          if ($runtime.Hash.ToLower() -ne $manifest.sha256) { throw 'The installed runtime does not match its manifest' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows
+          path: apps/native/release/OpenGTM-*-Windows-x64.exe
+          compression-level: 0
+          if-no-files-found: error
+
+  desktop:
+    name: Desktop (${{ matrix.target }} ${{ matrix.arch }})
+    if: ${{ !startsWith(github.ref, 'refs/tags/mobile-v') }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,12 +139,14 @@ jobs:
       run:
         working-directory: apps/native
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.2'
       - run: bun install --frozen-lockfile
@@ -61,7 +175,7 @@ jobs:
       - if: runner.os == 'Linux'
         name: Verify the Linux packages and update metadata
         run: bash scripts/check-linux-packages.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}
           path: |
@@ -70,16 +184,177 @@ jobs:
             apps/native/release/OpenGTM-*.AppImage
             apps/native/release/OpenGTM-*.deb
             apps/native/release/latest-linux.yml
+          compression-level: 0
           if-no-files-found: error
-      - if: runner.os == 'macOS'
+
+  android:
+    name: Android APK and bundle
+    if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - run: npm ci
+      - run: npm run build:ui
+      - run: npx --no-install cap sync android
+      - name: Build the release APK and App Bundle
+        run: android/gradlew -p android --no-daemon assembleRelease bundleRelease
+      - name: Sign the preview APK with a development certificate
+        # A new certificate is generated on every run and discarded with the runner. It lets testers sideload
+        # the release-mode APK. It is not an upload or distribution key.
         run: |
-          npx --no-install cap sync ios
+          version=$(node -p "require('./package.json').version")
+          mkdir -p release
+          keystore="$RUNNER_TEMP/preview.keystore"
+          keytool -genkeypair -keystore "$keystore" -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          apk="release/OpenGTM-$version-Android-preview.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass pass:android --key-pass pass:android \
+            --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "release/OpenGTM-$version-Android-unsigned.aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android
+          path: |
+            apps/native/release/OpenGTM-*-Android-preview.apk
+            apps/native/release/OpenGTM-*-Android-unsigned.aab
+          compression-level: 0
+          if-no-files-found: error
+
+  ios:
+    name: iOS simulator build and unsigned archive
+    if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - run: npm ci
+      - run: npm run build:ui
+      - run: npx --no-install cap sync ios
+      - name: Build for the iOS Simulator
+        run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
           version=$(node -p "require('./package.json').version")
+          mkdir -p release
           ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/ios/Build/Products/Release-iphonesimulator/App.app" "release/OpenGTM-$version-iOS-Simulator.zip"
-      - if: runner.os == 'macOS'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Archive for devices without a signature
+        # A maintainer signs and exports this archive with their own team. It cannot be installed as is.
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios-device" -archivePath "$RUNNER_TEMP/OpenGTM.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          test -d "$RUNNER_TEMP/OpenGTM.xcarchive/Products/Applications/App.app"
+          version=$(node -p "require('./package.json').version")
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/OpenGTM.xcarchive" "release/OpenGTM-$version-iOS-unsigned.xcarchive.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-simulator
-          path: apps/native/release/*-iOS-Simulator.zip
+          name: mobile-ios
+          path: |
+            apps/native/release/OpenGTM-*-iOS-Simulator.zip
+            apps/native/release/OpenGTM-*-iOS-unsigned.xcarchive.zip
+          compression-level: 0
           if-no-files-found: error
+
+  # A desktop-v* tag stages the desktop release and a mobile-v* tag the mobile one. Both stay drafts.
+  publish:
+    name: Stage the draft pre-release
+    needs: [windows, desktop, android, ios]
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: release
+        name: Read the release family and version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          family=${TAG%%-v*}
+          version=${TAG#*-v}
+          packaged=$(node -p "require('./apps/native/package.json').version")
+          if [ "$version" != "$packaged" ]; then
+            echo "Tag $TAG does not match apps/native version $packaged" >&2
+            exit 1
+          fi
+          case "$family" in
+            desktop) title="OpenGTM Desktop $version (preview)"
+                     expected="Windows-x64.exe macOS-arm64.zip Linux-x64.tar.gz" ;;
+            mobile)  title="OpenGTM Mobile $version (preview)"
+                     expected="Android-preview.apk Android-unsigned.aab iOS-Simulator.zip iOS-unsigned.xcarchive.zip" ;;
+            *) echo "Unexpected tag $TAG" >&2; exit 1 ;;
+          esac
+          {
+            echo "family=$family"
+            echo "version=$version"
+            echo "title=$title"
+            echo "expected=$expected"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ steps.release.outputs.family }}-*
+          path: dist
+          merge-multiple: true
+      - name: Check the artifacts and write SHA256SUMS.txt
+        working-directory: dist
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED: ${{ steps.release.outputs.expected }}
+        run: |
+          for suffix in $EXPECTED; do
+            test -s "OpenGTM-$VERSION-$suffix" || { echo "Missing OpenGTM-$VERSION-$suffix" >&2; exit 1; }
+          done
+          sha256sum OpenGTM-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create or refresh the draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          TITLE: ${{ steps.release.outputs.title }}
+          NOTES: apps/native/release-notes/${{ steps.release.outputs.family }}.md
+        run: |
+          if gh release view "$TAG" --json isDraft --jq .isDraft > state.txt 2>/dev/null; then
+            if [ "$(cat state.txt)" != "true" ]; then
+              echo "Release $TAG is already published. Its assets are left unchanged." >&2
+              exit 1
+            fi
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --prerelease --verify-tag --title "$TITLE" --notes-file "$NOTES"
+          fi

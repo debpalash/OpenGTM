@@ -1,6 +1,6 @@
 {
   "name": "opengtm-desktop",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "engineComponentVersion": "0.1.6",
   "description": "Local and connected OpenGTM workspaces",
   "author": "OpenGTM contributors",
@@ -56,6 +56,7 @@
         }
       ],
       "target": "nsis",
+      "artifactName": "OpenGTM-${version}-Windows-x64.${ext}",
       "icon": "build/icon.png",
       "publish": {
         "provider": "generic",
@@ -63,7 +64,6 @@
       }
     },
     "nsis": {
-      "artifactName": "OpenGTM-${version}-Windows-x64.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
