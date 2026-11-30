@@ -52,9 +52,28 @@ While signed in, open the chat bubble to ask a question from the current page. I
 
 On desktop, choose **Quick chat** from the Workspace menu or the tray. Enable **Global quick chat shortcut** in the Workspace menu to summon it from another app with **Ctrl+Shift+Space** (**⌘⇧Space** on macOS). In the browser, the same shortcut works while OpenGTM has focus.
 
+<p align="center">
+  <img src="../../docs/assets/opengtm-desktop-quick-chat.png" alt="Quick chat panel over the Companies table in the desktop window, linked to the Amazon record and holding the first-call questions prompt that Ask Assistant prepared, not yet sent" width="820" />
+</p>
+<p align="center"><em>Quick chat in the desktop window after <strong>Ask Assistant</strong> on a demo company. Source build from main.</em></p>
+
 ## Connect a desktop or phone
 
 Enter the origin of the server, for example `https://gtm.example.org`, then sign in with an account on that server. Browser-based self-hosting instructions are in the [repository guide](../../README.md#run-it). If the backend restricts CORS, include the origins you support in its comma-separated `CORS_ORIGINS`, alongside the website origin. Desktop uses `opengtm-app://workspace`, Android uses `https://localhost`, and iOS uses `capacitor://localhost`. The reverse proxy must pass API requests, events and WebSocket upgrades.
+
+<p align="center">
+  <img src="../../docs/assets/opengtm-desktop-connect.png" alt="Desktop connection picker titled Open a workspace, with This computer, Install on a server via SSH, and a Connect to a server field holding an example HTTPS address" width="820" />
+</p>
+<p align="center"><em>Desktop connection picker on Windows. The address is an example.</em></p>
+
+<p align="center">
+  <img src="../../docs/assets/opengtm-mobile-connect.png" alt="Connection picker at phone width with a Connect to a server field holding an example HTTPS address" width="160" />
+  <img src="../../docs/assets/opengtm-mobile-sign-in.png" alt="Sign-in form at phone width, naming the connected server above the username and password fields, with a Switch server button" width="160" />
+  <img src="../../docs/assets/opengtm-mobile-companies.png" alt="Companies list at phone width with search, column and sort controls above company marks, names and domains" width="160" />
+  <img src="../../docs/assets/opengtm-mobile-company.png" alt="Amazon company record at phone width with Ask Assistant, Find contacts, Draft outreach and collapsed sections for relationships, website details, domain registration and the outreach brief" width="160" />
+  <img src="../../docs/assets/opengtm-mobile-outreach.png" alt="Draft outreach at phone width: an initial email for Amazon with its subject and body prefilled from the saved company brief" width="160" />
+</p>
+<p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport, connected to a local test server over loopback. These are not captures of a physical device.</em></p>
 
 The phone must be able to reach the server by its HTTPS hostname. Loopback on a phone refers to the phone itself. To offer a hosted account entry, set `VITE_OPENGTM_CLOUD_URL` to your deployed OpenGTM HTTPS origin **when building the UI**. The service operator supplies the deployment, domain and accounts.
 
