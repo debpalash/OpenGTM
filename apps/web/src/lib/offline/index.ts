@@ -140,6 +140,8 @@ export async function openOfflineScope(userId: number | string, workspaceId: str
   openScope = scopeKey(scope)
   // Storage that never answers must not hold the app on its loading screen.
   await Promise.race([persistence.open(scope), new Promise((resolve) => setTimeout(resolve, 1500))])
+  // Results that arrived while the scope was being opened are written too.
+  if (openScope === scopeKey(scope)) persistence.touch()
 }
 
 /** Stop persisting. Call before clearing the query cache on a context change. */
@@ -157,16 +159,23 @@ export async function flushOfflineCache(): Promise<void> {
 const IDENTITY_KEY = profileKey("opengtm.offline-identity")
 export interface RememberedIdentity<User, Workspace> { user: User; workspaces: Workspace[] }
 
+/** Call when the server has just confirmed who is signed in. */
 export function rememberIdentity<User extends { id: number }, Workspace>(identity: RememberedIdentity<User, Workspace>): void {
   if (!offlineReadsEnabled) return
-  try { localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity)) } catch { /* blocked storage */ }
+  try { localStorage.setItem(IDENTITY_KEY, JSON.stringify({ ...identity, confirmedAt: Date.now() })) } catch { /* blocked storage */ }
 }
 
+/**
+ * The identity to open without a connection, or null once the server has not
+ * confirmed it for as long as the read cache is kept: a device that stays
+ * offline does not go on showing an account indefinitely.
+ */
 export function recallIdentity<User extends { id: number }, Workspace>(): RememberedIdentity<User, Workspace> | null {
   if (!offlineReadsEnabled) return null
   try {
     const identity = JSON.parse(localStorage.getItem(IDENTITY_KEY) ?? "null")
-    return identity && typeof identity.user?.id === "number" && Array.isArray(identity.workspaces) ? identity : null
+    if (!identity || typeof identity.user?.id !== "number" || !Array.isArray(identity.workspaces)) return null
+    return Date.now() - identity.confirmedAt <= CACHE_LIMITS.maxAgeMs ? identity : null
   } catch { return null }
 }
 

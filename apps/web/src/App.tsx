@@ -268,8 +268,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 /** An empty instance has no one to sign in: send visitors to first-run setup. */
 function LoginRoute() {
-  const { loading, setupRequired } = useAuth()
+  const { user, loading, setupRequired } = useAuth()
+  const location = useLocation()
   if (loading) return <FullScreenSpinner />
+  // A stored session confirmed after this page was shown (the server came back
+  // into reach) needs no password: continue to where the visitor was going.
+  if (user) return <Navigate to={(location.state as { from?: string } | null)?.from || "/overview"} replace />
   if (setupRequired) return <Navigate to="/setup" replace />
   return <LoginPage />
 }

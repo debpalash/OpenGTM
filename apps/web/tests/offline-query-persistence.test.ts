@@ -120,6 +120,32 @@ test("an expired snapshot is deleted instead of shown", async () => {
   expect(await kv.keys()).toEqual([])
 })
 
+test("writing the snapshot again without a connection does not extend how long it is kept", async () => {
+  const kv = memoryKV()
+  let now = 100
+  const held = cache([{ key: ["outreach", "sequences"], data: "loaded at 50", updatedAt: 50 }])
+  const persistence = new QueryPersistence({ kv, client: held, limits, now: () => now })
+  await persistence.open(scope())
+  await persistence.flush()
+
+  // The app is opened and backgrounded every so often with no connection:
+  // each time the same data is restored and written back.
+  for (now = 400; now <= 50 + limits.maxAgeMs; now += 300) {
+    const reopened = cache()
+    const offline = new QueryPersistence({ kv, client: reopened, limits, now: () => now })
+    expect(await offline.open(scope())).not.toBeNull()
+    expect(reopened.entries()[0].updatedAt).toBe(50)
+    await offline.flush()
+  }
+
+  // Past the limit, counted from when the data came from the server.
+  now = 50 + limits.maxAgeMs + 1
+  const late = cache()
+  expect(await new QueryPersistence({ kv, client: late, limits, now: () => now }).open(scope())).toBeNull()
+  expect(late.entries()).toEqual([])
+  expect(await kv.keys()).toEqual([])
+})
+
 test("only the most recently used scopes stay on the device", async () => {
   const kv = memoryKV()
   let now = 0

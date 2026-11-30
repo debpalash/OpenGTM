@@ -11,10 +11,11 @@ import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider
 import { queryClient } from "./query-client"
 import { useConfirm } from "@/components/dialog-provider"
 import {
-  clearOfflineData, closeOfflineScope, connectivity, draftStore, offlineServer,
+  clearOfflineData, closeOfflineScope, connectivity, draftStore, flushOfflineCache, offlineServer,
   openOfflineScope, recallIdentity, rememberIdentity
 } from "./offline"
-import { managedLocal, nativeClient } from "./native-connection"
+import { managedLocal, nativeClient, showConnections } from "./native-connection"
+import { mobileSession } from "./mobile-session"
 import {
   getToken,
   setToken,
@@ -23,8 +24,12 @@ import {
   setActiveWorkspace,
   onUnauthorized,
   sameDesktopLogin,
+  sessionLapsed,
   TOKEN_KEY
 } from "./auth"
+
+/** How often a workspace opened without a connection checks that it may still be shown. */
+const OFFLINE_SESSION_CHECK_MS = 60_000
 
 export interface AuthUser {
   id: number
@@ -54,6 +59,8 @@ interface AuthState {
   login: (username: string, password: string) => Promise<void>
   completeSetup: (input: SetupInput) => Promise<void>
   logout: () => Promise<void>
+  /** Leave this server for the connection screen. On a phone this also signs the device out of it. */
+  switchServer: () => Promise<void>
   switchWorkspace: (id: string) => Promise<boolean>
   refreshWorkspaces: () => Promise<void>
 }
@@ -77,9 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { request: confirmLeave, cancel: cancelLeave } = useLeaveConfirmation()
   const confirm = useConfirm()
   const changingContext = useRef(false)
-  // Set while the shell is open on a remembered identity that the server has
-  // not confirmed yet (the app started without a connection).
-  const unverified = useRef(false)
+  // The account whose remembered identity the shell is open on while the
+  // server has not confirmed it yet (the app started without a connection).
+  const unverified = useRef<number | null>(null)
+  // A stored session could not be checked and nothing is shown for it: ask
+  // again when the server answers.
+  const recheck = useRef(false)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [workspaces, setWorkspaces] = useState<AuthWorkspace[]>([])
@@ -136,14 +146,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       const me: AuthUser = await res.json()
-      const remembered = recallIdentity<AuthUser, AuthWorkspace>()
-      if (unverified.current && remembered && remembered.user.id !== me.id) {
+      if (unverified.current !== null && unverified.current !== me.id) {
         // The session belongs to someone other than the account whose cached
         // workspace was on screen. Nothing from it may be shown or applied.
         closeOfflineScope()
         queryClient.clear()
       }
-      unverified.current = false
+      unverified.current = null
+      recheck.current = false
       setUser(me)
       const list = await loadWorkspaces()
       const workspace = getActiveWorkspace()
@@ -155,16 +165,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The server could not be reached. A native shell reopens the workspace
       // this account last used from its device cache; the identity is checked
       // again on reconnect, before anything is saved.
-      const remembered = recallIdentity<AuthUser, AuthWorkspace>()
+      // A session that has ended by its own dates is over without asking the
+      // server: what the device kept for it goes, as after a 401.
+      if (getToken() && sessionLapsed()) {
+        clearToken()
+        void clearOfflineData({ drafts: false })
+      }
+      const remembered = getToken() ? recallIdentity<AuthUser, AuthWorkspace>() : null
       const workspace = getActiveWorkspace()
       if (remembered && workspace && remembered.workspaces.some((item) => item.id === workspace)) {
-        unverified.current = true
+        unverified.current = remembered.user.id
         connectivity.suspectFailure()
         await openOfflineScope(remembered.user.id, workspace)
         setWorkspaces(remembered.workspaces)
         setActiveId(workspace)
         setUser(remembered.user)
-      } else setUser(null)
+      } else {
+        unverified.current = null
+        recheck.current = getToken() !== null
+        if (recheck.current) connectivity.suspectFailure()
+        setUser(null)
+      }
     } finally {
       setLoading(false)
     }
@@ -187,7 +208,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Revoked sessions cannot wait for a discard decision. Clear private data
       // immediately; explicit user sign-out uses the leave guard below.
       // Unsaved drafts stay for the same account to finish after signing in.
-      unverified.current = false
+      unverified.current = null
+      recheck.current = false
       void clearOfflineData({ drafts: false })
       queryClient.clear()
       setUser(null)
@@ -211,8 +233,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Back in contact after an offline start: confirm who is signed in.
   useEffect(() => connectivity.subscribe(() => {
-    if (connectivity.getSnapshot().online && unverified.current) void loadUser()
+    if (connectivity.getSnapshot().online && (unverified.current !== null || recheck.current)) void loadUser()
   }), [loadUser])
+
+  // A workspace opened without a connection is shown only while its session
+  // has not ended and the server confirmed it recently enough. A phone left
+  // offline, or reopened from the background days later, returns to sign-in.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (unverified.current === null) return
+      const ended = sessionLapsed()
+      if (!ended && recallIdentity<AuthUser, AuthWorkspace>()) return
+      unverified.current = null
+      recheck.current = !ended
+      void queryClient.cancelQueries()
+      void clearOfflineData({ drafts: false })
+      queryClient.clear()
+      if (ended) clearToken()
+      setUser(null)
+      setWorkspaces([])
+      setActiveId(null)
+    }, OFFLINE_SESSION_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -293,24 +336,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", changed)
   }, [loadUser, cancelLeave])
 
+  // Signing this device out removes everything it keeps for the account.
+  const removeDeviceData = useCallback(async (action: "Sign out" | "Switch server") => {
+    const drafts = user ? draftStore.count(offlineServer, user.id) : 0
+    if (drafts && !(await confirm({
+      title: `${action} and remove unsaved drafts?`,
+      description: `${drafts === 1 ? "1 outreach draft has" : `${drafts} outreach drafts have`} edits saved only on this device. ${action === "Sign out" ? "Signing out" : "Switching server"} removes them. Open Outreach first to save or copy them.`,
+      confirmLabel: `${action} and remove`,
+      cancelLabel: "Stay signed in",
+      destructive: true
+    }))) return false
+    await queryClient.cancelQueries()
+    unverified.current = null
+    recheck.current = false
+    await clearOfflineData({ drafts: true, userId: user?.id })
+    queryClient.clear()
+    return true
+  }, [confirm, user])
+
   const logout = useCallback(async () => {
     if (changingContext.current) return
     changingContext.current = true
     try {
       if (!(await confirmLeave("Sign out"))) return
-      // Signing out removes everything this device keeps for the account.
-      const drafts = user ? draftStore.count(offlineServer, user.id) : 0
-      if (drafts && !(await confirm({
-        title: "Sign out and remove unsaved drafts?",
-        description: `${drafts === 1 ? "1 outreach draft has" : `${drafts} outreach drafts have`} edits saved only on this device. Signing out removes them. Open Outreach first to save or copy them.`,
-        confirmLabel: "Sign out and remove",
-        cancelLabel: "Stay signed in",
-        destructive: true
-      }))) return
-      await queryClient.cancelQueries()
-      unverified.current = false
-      await clearOfflineData({ drafts: true, userId: user?.id })
-      queryClient.clear()
+      if (!(await removeDeviceData("Sign out"))) return
       clearToken()
       setActiveWorkspace(null)
       setUser(null)
@@ -319,7 +368,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       changingContext.current = false
     }
-  }, [confirmLeave, confirm, user])
+  }, [confirmLeave, removeDeviceData])
+
+  const switchServer = useCallback(async () => {
+    if (changingContext.current) return
+    changingContext.current = true
+    try {
+      if (!(await confirmLeave("Switch server"))) return
+      // A phone forgets the server and its session (see showConnections), so
+      // what it kept for the account goes too. A desktop window stays signed
+      // in to the server it leaves and keeps its cache for the way back.
+      if (mobileSession()) {
+        if (!(await removeDeviceData("Switch server"))) return
+      } else await flushOfflineCache()
+      showConnections()
+    } finally {
+      changingContext.current = false
+    }
+  }, [confirmLeave, removeDeviceData])
 
   const switchWorkspace = useCallback(
     async (id: string) => {
@@ -366,6 +432,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         completeSetup,
         logout,
+        switchServer,
         switchWorkspace,
         refreshWorkspaces
       }}

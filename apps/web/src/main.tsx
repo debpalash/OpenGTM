@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "./lib/query-client"
 import { installFetchInterceptor, restoreNativeSession } from "./lib/auth"
 import { watchAppResume } from "./lib/app-resume"
-import { startOffline } from "./lib/offline"
+import { connectivity, flushOfflineCache, recheckConnectivity, startOffline } from "./lib/offline"
 import App from "./App"
 import { ThemeProvider } from "./design-system/theme/theme-provider"
 import "./index.css"
@@ -37,6 +37,12 @@ if (import.meta.env.VITE_OPENGTM_NATIVE === "true") {
   void restoreNativeSession().catch(() => false).then(reloading => {
     if (reloading) return
     render()
-    void watchAppResume()
+    void watchAppResume({
+      flush: flushOfflineCache,
+      recheck: recheckConnectivity,
+      onReconnect: listener => {
+        connectivity.subscribe(() => { if (connectivity.getSnapshot().online) listener() })
+      }
+    })
   })
 } else render()

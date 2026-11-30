@@ -38,7 +38,16 @@ export const CACHE_LIMITS: CacheLimits = {
 export interface CacheScope { server: string; userId: number | string; workspaceId: string }
 export interface CacheEntry { key: readonly unknown[]; data: unknown; updatedAt: number }
 interface StoredQuery { key: readonly unknown[]; updatedAt: number; json: string }
-export interface Snapshot { v: 1; scope: CacheScope; savedAt: number; bytes: number; queries: StoredQuery[] }
+/**
+ * `savedAt` is when the snapshot was written and orders scopes by recent use.
+ * `loadedAt` is when its newest result came from the server and decides when
+ * the snapshot expires: writing it again without a connection does not extend
+ * how long the data is kept.
+ */
+export interface Snapshot { v: 1; scope: CacheScope; savedAt: number; loadedAt?: number; bytes: number; queries: StoredQuery[] }
+
+const expired = (snapshot: Snapshot, now: number, limits: CacheLimits) =>
+  now - Math.min(snapshot.savedAt, snapshot.loadedAt ?? snapshot.savedAt) > limits.maxAgeMs
 
 export interface CacheClient {
   /** Successful queries currently in memory. */
@@ -85,7 +94,7 @@ function validSnapshot(value: unknown, scope: CacheScope, now: number, limits: C
   const snapshot = value as Snapshot | undefined
   if (!snapshot || snapshot.v !== 1 || !Array.isArray(snapshot.queries) || typeof snapshot.savedAt !== "number") return null
   if (!snapshot.scope || scopeKey(snapshot.scope) !== scopeKey(scope)) return null
-  if (now - snapshot.savedAt > limits.maxAgeMs) return null
+  if (expired(snapshot, now, limits)) return null
   return snapshot
 }
 
@@ -165,7 +174,9 @@ export class QueryPersistence {
     this.cancelWrite?.()
     this.cancelWrite = null
     const { queries, bytes } = selectForSnapshot(this.client.entries(), this.limits)
-    const snapshot: Snapshot = { v: 1, scope, savedAt: this.now(), bytes, queries }
+    const savedAt = this.now()
+    const loadedAt = queries.length ? Math.max(...queries.map((query) => query.updatedAt)) : savedAt
+    const snapshot: Snapshot = { v: 1, scope, savedAt, loadedAt, bytes, queries }
     try { await this.kv.set(scopeKey(scope), snapshot) } catch { /* quota or blocked storage: keep running in memory */ }
   }
 
@@ -187,7 +198,7 @@ export class QueryPersistence {
       if (key === current) continue
       const snapshot = await this.kv.get(key) as Snapshot | undefined
       if (!parseScopeKey(key) || !snapshot || typeof snapshot.savedAt !== "number" ||
-          this.now() - snapshot.savedAt > this.limits.maxAgeMs) await this.kv.delete(key)
+          expired(snapshot, this.now(), this.limits)) await this.kv.delete(key)
       else kept.push({ key, savedAt: snapshot.savedAt })
     }
     kept.sort((a, b) => b.savedAt - a.savedAt)
