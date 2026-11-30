@@ -4,15 +4,15 @@ The Electron desktop app and Capacitor mobile apps ship the OpenGTM React workbe
 
 ## Downloads
 
-Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.20) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.20). Each release lists its artifacts, signing status and SHA-256 checksums.
+Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21). Each release lists its artifacts, signing status and SHA-256 checksums.
 
 | Client | Install and open |
 | --- | --- |
 | Windows x64 | Run the setup executable. For a local workspace, enable WSL 2 first. |
 | Apple silicon Mac | Extract the ZIP and move OpenGTM to Applications. This developer preview is unnotarized. |
 | Linux x64 | Extract the tarball and run the desktop executable from the extracted directory. |
-| Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. |
-| iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team. |
+| Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. Uninstall an earlier preview first because each preview has its own development certificate. |
+| iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team, or sign the unsigned archive from the mobile release. |
 
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
 
@@ -29,7 +29,7 @@ The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 
 
 The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
 
-## Quick chat in development builds
+## Quick chat
 
 While signed in, open the chat bubble to ask a question from the current page. In a company record, **Ask Assistant** prepares first-call questions using saved company facts, with public sources and research dates when available. Edit the prompt and choose **Send** when ready. Select the company name to reopen its record, press **Escape** to minimize chat, or choose **Open full assistant** to continue in the same conversation.
 
@@ -54,7 +54,7 @@ The files live under `~/opengtm-desktop-server/app` and Docker uses the project 
 
 On **Overview**, select **Install Global 100 demo**. Open **Global 100 account research** for the ranked list, or **Records → Companies** for the company websites. The snapshot uses the first 100 companies in the [2026 Fortune Global 500 by revenue](https://fortune.com/ranking/global500/2026/). Each record includes a link to its source profile. **Remove demo workspace** on its Overview deletes the workspace and its edits. Reinstalling creates a fresh copy.
 
-Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. In the published preview, **Outreach brief → Review sequence** opens an editable opt-in sequence. In development builds, **Draft outreach** is on the company overview and also works for companies without a brief. Saving creates a draft with zero recipients. Company marks are bundled for offline use. **Website details** shows the latest readable page. **Domain registration and DNS** shows observed nameservers and dated registry information where available.
+Choose **Update demo profiles** to fill missing research in an existing demo. In **Companies**, open Amazon, Walmart, Apple, Alphabet or Microsoft for a sourced brief. **Find contacts** opens role discovery. **Draft outreach** on the company overview opens an editable opt-in sequence and also works for companies without a brief. Saving creates a draft with zero recipients. Company marks are bundled for offline use. **Website details** shows the latest readable page. **Domain registration and DNS** shows observed nameservers and dated registry information where available.
 
 **Engage → Outreach → Account research introduction** contains an initial email and a follow-up after 72 hours. Enrollment starts empty. To try your own inbox, add a person with that address and their company, use **Verify email** on the person’s record, select the person in **Records → People**, and enroll them in the sequence. Supply the consent source. Set the sender, password and mailing address in **Settings → Email**, then start the sequence and check its sends log.
 
@@ -117,6 +117,8 @@ npm run package:win
 ```
 
 `npm run build:ui` followed by `npm run dev` launches Electron from source. Remote development only needs the UI. Local engine development also needs the runtime archive. The web build for native clients is written to `apps/native/web`.
+
+Release artifacts come from the [Native app previews workflow](../../.github/workflows/native-builds.yml). A push to a `release/native-*` branch builds every platform. Pushing `desktop-v<version>` or `mobile-v<version>` also stages a draft pre-release with its checksums, using the notes in [`release-notes`](release-notes). A maintainer reviews and publishes the draft.
 
 For mobile, run `npm run sync:mobile` after changing the web app. Build Android with Android SDK and JDK 21 using `android\gradlew.bat -p android assembleDebug` on Windows. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS, open `ios/App/App.xcodeproj` in Xcode, select a simulator or signing team and build the App scheme.
 
