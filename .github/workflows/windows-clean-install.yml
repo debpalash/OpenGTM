@@ -1,0 +1,64 @@
+name: Windows clean install
+
+# Probe: does a GitHub-hosted Windows runner run a WSL 2 distribution?
+on:
+  push:
+    branches: ['ci/windows-clean-install']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: WSL 2 probe (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      WSL_UTF8: '1'
+    steps:
+      - name: Virtualization and Windows features
+        continue-on-error: true
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Format-List Manufacturer, Model, HypervisorPresent, NumberOfLogicalProcessors, TotalPhysicalMemory
+          Get-CimInstance Win32_Processor | Format-List Name, VirtualizationFirmwareEnabled, SecondLevelAddressTranslationExtensions, VMMonitorModeExtensions
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
+          foreach ($feature in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform', 'Microsoft-Hyper-V', 'HypervisorPlatform') {
+            try { Get-WindowsOptionalFeature -Online -FeatureName $feature | Format-List FeatureName, State } catch { "$feature`: $_" }
+          }
+          systeminfo | Select-String -Pattern 'Hyper-V|hypervisor|Virtualization'
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+      - name: WSL as shipped
+        continue-on-error: true
+        run: |
+          Get-Command wsl.exe | Format-List Source
+          wsl.exe --version; "exit $LASTEXITCODE"
+          wsl.exe --status; "exit $LASTEXITCODE"
+          wsl.exe --list --verbose; "exit $LASTEXITCODE"
+      - name: Import a WSL 2 distribution as shipped
+        id: asis
+        continue-on-error: true
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'probe'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          curl.exe -fsSL -o "$dir\alpine.tar.gz" https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.0-x86_64.tar.gz
+          wsl.exe --import probe-a "$dir\a" "$dir\alpine.tar.gz" --version 2; "import exit $LASTEXITCODE"
+          wsl.exe --list --verbose
+          wsl.exe --distribution probe-a --exec /bin/uname -a
+          if ($LASTEXITCODE -ne 0) { throw "WSL 2 distribution did not start ($LASTEXITCODE)" }
+          $version = (wsl.exe --list --verbose | Select-String 'probe-a').ToString().Trim() -split '\s+' | Select-Object -Last 1
+          if ($version -ne '2') { throw "probe-a runs as WSL $version" }
+      - name: Update WSL and import again
+        if: steps.asis.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          wsl.exe --install --no-distribution; "install exit $LASTEXITCODE"
+          wsl.exe --update; "update exit $LASTEXITCODE"
+          wsl.exe --version; wsl.exe --status
+          $dir = Join-Path $env:RUNNER_TEMP 'probe'
+          wsl.exe --import probe-b "$dir\b" "$dir\alpine.tar.gz" --version 2; "import exit $LASTEXITCODE"
+          wsl.exe --list --verbose
+          wsl.exe --distribution probe-b --exec /bin/uname -a; "run exit $LASTEXITCODE"
