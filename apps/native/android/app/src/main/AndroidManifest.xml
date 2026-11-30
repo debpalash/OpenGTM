@@ -23,6 +23,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- opengtm://open?server=<origin>&path=<route>: needs no server-side setup. The web app
+                 validates the link and asks before opening a server other than the connected one.
+                 Verified https app links are added per build: see appLinkHosts in app/build.gradle. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="opengtm" android:host="open" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -39,4 +49,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Requested at run time, and only after the user turns notifications on in settings. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

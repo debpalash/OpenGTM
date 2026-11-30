@@ -22,6 +22,8 @@ import { useNotifications } from "@/lib/notifications"
 import LoginPage from "@/pages/login"
 import SetupPage from "@/pages/setup"
 import { LeaveGuardProvider } from "@/features/navigation/leave-guard-provider"
+import { DeepLinkNavigator } from "@/features/navigation/deep-link-navigator"
+import { PushSync } from "@/features/settings/push-settings"
 
 // Pages
 const OverviewPage = lazy(() => import("@/pages/overview"))
@@ -279,6 +281,8 @@ function AuthRoot() {
     <LeaveGuardProvider>
       <AuthProvider>
         <Outlet />
+        <DeepLinkNavigator />
+        <PushSync />
         <Toaster />
       </AuthProvider>
     </LeaveGuardProvider>

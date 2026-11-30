@@ -17,18 +17,22 @@ export interface Seen { method: string; path: string; origin: string | null; aut
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
 
-export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
+/** `pushPlatforms`: what the server has push credentials for. None by default, like a fresh install. */
+export async function startBackend(accessTtlMs = ACCESS_TTL_MS, pushPlatforms: string[] = []) {
   let ahead = 0
   const now = () => Date.now() + ahead
   let serial = 0
+  const issuer = Math.random().toString(36).slice(2)
   const access = new Map<string, number>() // token -> expiry
   const refresh = new Set<string>()
   const seen: Seen[] = []
   const streams = new Set<ServerResponse>()
+  const devices = new Map<string, Record<string, unknown>>() // push token -> registration
 
   const mint = () => {
     const expires = now() + accessTtlMs
-    const token = `${part({ alg: "none" })}.${part({ sub: USER.username, exp: Math.floor(expires / 1000), n: ++serial })}.e2e`
+    // `iss` keeps the tokens of two stand-in servers apart.
+    const token = `${part({ alg: "none" })}.${part({ iss: issuer, sub: USER.username, exp: Math.floor(expires / 1000), n: ++serial })}.e2e`
     access.set(token, expires)
     const renewal = `refresh-${serial}`
     refresh.add(renewal)
@@ -91,6 +95,19 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     const bearer = authorization?.replace(/^Bearer /, "") ?? ""
     if ((access.get(bearer) ?? 0) <= now()) return send(401, { detail: "Could not validate credentials" })
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
+    // The push contract of apps/backend-go (internal/api/pushroutes.go).
+    if (path === "/api/push/config") {
+      return send(200, { enabled: pushPlatforms.length > 0, platforms: pushPlatforms, events: ["run.completed", "run.failed", "draft.review"] })
+    }
+    if (path === "/api/push/devices" && req.method === "PUT") {
+      const registration = JSON.parse(text) as Record<string, unknown>
+      if (!pushPlatforms.includes(String(registration.platform))) return send(409, { detail: "Push notifications are not configured on this server." })
+      devices.set(String(registration.token), registration)
+      return send(200, { id: `device-${devices.size}`, platform: registration.platform, events: registration.events, show_details: registration.show_details })
+    }
+    if (path === "/api/push/devices/unregister" && req.method === "POST") {
+      return send(200, { ok: true, removed: devices.delete(String(JSON.parse(text).token)) ? 1 : 0 })
+    }
     const fixture = req.method === "GET" ? fixtureFor(path) : undefined
     send(200, fixture ?? defaultFor(path))
   })
@@ -105,6 +122,8 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     since: (mark: number, method: string, path: string) => seen.slice(mark).filter(r => r.method === method && r.path === path),
     /** Streams the server still believes are connected. */
     openStreams: () => streams.size,
+    /** Devices registered for push, by token. */
+    devices,
     /** Let server time pass, so that issued access tokens expire. */
     advance(ms: number) { ahead += ms },
     /** End every session, as an administrator deactivating the account would. */

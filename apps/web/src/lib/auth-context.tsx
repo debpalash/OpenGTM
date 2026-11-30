@@ -10,6 +10,7 @@ import {
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { queryClient } from "./query-client"
 import { managedLocal, nativeClient } from "./native-connection"
+import { pushSignOut } from "./push-runtime"
 import {
   getToken,
   setToken,
@@ -153,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null)
       setWorkspaces([])
       setActiveId(null)
+      // The session is already gone: the phone stops accepting notifications for it.
+      void pushSignOut(false)
     })
     loadUser()
     // Unreachable status endpoint: fall back to the normal login flow.
@@ -254,6 +257,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(await confirmLeave("Sign out"))) return
       await queryClient.cancelQueries()
       queryClient.clear()
+      // While the session still works: this phone stops receiving for the account.
+      await pushSignOut()
       clearToken()
       setActiveWorkspace(null)
       setUser(null)
