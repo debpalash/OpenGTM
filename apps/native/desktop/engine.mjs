@@ -32,5 +32,5 @@ export async function engineAction(action) {
 }
 
 // Child processes inside the engine with piped standard input and output.
-export const maintenanceProcess = action => selected().maintenance(action)
+export const maintenanceProcess = (action, options) => selected().maintenance(action, options)
 export const mcpProcess = () => selected().mcp()

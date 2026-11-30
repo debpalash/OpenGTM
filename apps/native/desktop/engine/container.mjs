@@ -225,7 +225,7 @@ export function createContainerBackend({ platform = process.platform, arch = pro
     provision: async (resources, data) => { await provision(resources, data) },
     start, action, owned: async () => { await owned() },
     program: (script, input) => inside([python, '-c', script], { input, timeout: 35000 }),
-    maintenance: async name => spawn(await detect(), await oneOff(name), pipes),
+    maintenance: async (name, options) => spawn(await detect(), await oneOff(name), { ...pipes, ...options }),
     mcp: async () => { await owned(); return spawn(await detect(), ['exec', '--interactive', container, control, 'mcp'], pipes) },
     cli: detect
   }

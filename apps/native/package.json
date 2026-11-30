@@ -1,9 +1,11 @@
 {
   "name": "opengtm-desktop",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "engineComponentVersion": "0.1.6",
   "description": "Local and connected OpenGTM workspaces",
   "author": "OpenGTM contributors",
+  "homepage": "https://github.com/debpalash/OpenGTM",
+  "desktopName": "opengtm-desktop.desktop",
   "private": true,
   "type": "module",
   "main": "desktop/main.mjs",
@@ -18,9 +20,13 @@
     "sync:mobile": "npm run build:ui && cap sync"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
     "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
+    "@capacitor/push-notifications": "8.1.3",
+    "electron-updater": "6.8.11",
     "ssh2": "1.17.0"
   },
   "devDependencies": {
@@ -54,7 +60,12 @@
         }
       ],
       "target": "nsis",
-      "icon": "build/icon.png"
+      "artifactName": "OpenGTM-${version}-Windows-x64.${ext}",
+      "icon": "build/icon.png",
+      "publish": {
+        "provider": "generic",
+        "url": "https://github.com/debpalash/OpenGTM/releases/download"
+      }
     },
     "nsis": {
       "oneClick": false,
@@ -90,10 +101,20 @@
           ]
         }
       ],
-      "target": "tar.gz",
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
       "category": "Office",
       "icon": "build/icon.png",
-      "artifactName": "OpenGTM-${version}-Linux-${arch}.${ext}"
+      "maintainer": "OpenGTM contributors",
+      "syncDesktopName": true,
+      "artifactName": "OpenGTM-${version}-Linux-${arch}.${ext}",
+      "publish": {
+        "provider": "generic",
+        "url": "https://github.com/debpalash/OpenGTM/releases/download"
+      }
     }
   }
 }

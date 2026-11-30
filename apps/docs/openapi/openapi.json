@@ -345,6 +345,36 @@
             "format": "password",
             "title": "Client Secret"
           },
+          "device_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional name of the signing-in device, shown in the user's devices list (at most 120 characters are kept).",
+            "title": "Device Label"
+          },
+          "device_platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "web",
+                  "desktop",
+                  "ios",
+                  "android"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional kind of client. Any other value is stored as unknown.",
+            "title": "Device Platform"
+          },
           "grant_type": {
             "anyOf": [
               {
@@ -1284,6 +1314,104 @@
         "title": "DestinationPatch",
         "type": "object"
       },
+      "DeviceSession": {
+        "description": "One signed-in device of the calling user.",
+        "properties": {
+          "auth_method": {
+            "description": "How the device signed in.",
+            "enum": [
+              "pwd",
+              "sso",
+              "pairing"
+            ],
+            "title": "Auth Method",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "description": "True for the session making this request.",
+            "title": "Current",
+            "type": "boolean"
+          },
+          "device_label": {
+            "description": "What the device called itself at sign-in, or a name derived from its User-Agent. May be empty.",
+            "title": "Device Label",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the session ends unless it is renewed first.",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "description": "Updated on every token refresh and at most every five minutes on other requests.",
+            "format": "date-time",
+            "title": "Last Used At",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "web",
+              "desktop",
+              "ios",
+              "android",
+              "unknown"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workspace an SSO session is limited to; null for a password sign-in.",
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "id",
+          "device_label",
+          "platform",
+          "auth_method",
+          "workspace_id",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "current"
+        ],
+        "title": "DeviceSession",
+        "type": "object"
+      },
+      "DeviceSessionList": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "DeviceSessionList",
+        "type": "object"
+      },
       "EmailDataUpdate": {
         "properties": {
           "email": {
@@ -2013,6 +2141,23 @@
           "values"
         ],
         "title": "IntegrationUpdate",
+        "type": "object"
+      },
+      "LogoutRequest": {
+        "properties": {
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          }
+        },
+        "title": "LogoutRequest",
         "type": "object"
       },
       "MarkReadRequest": {
@@ -2813,6 +2958,20 @@
           "decision"
         ],
         "title": "ReviewDecision",
+        "type": "object"
+      },
+      "RevokedSessions": {
+        "properties": {
+          "revoked": {
+            "description": "How many other sessions were ended.",
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "title": "RevokedSessions",
         "type": "object"
       },
       "RunCellRequest": {
@@ -22874,6 +23033,31 @@
         ]
       }
     },
+    "/auth/logout": {
+      "post": {
+        "description": "End the caller's device session. Send the refresh token in the body, the access token as a bearer, or both. Always answers 204, whatever the tokens are.",
+        "operationId": "logout_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoutRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          }
+        },
+        "summary": "Sign Out",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "read_users_me_auth_me_get",
@@ -22902,7 +23086,7 @@
     },
     "/auth/refresh": {
       "post": {
-        "description": "Exchange a valid refresh token for a fresh access token.\n\nThe supplied token must carry ``type == \"refresh\"`` — access tokens cannot\nbe replayed here. A new refresh token is also issued (sliding session).",
+        "description": "Exchange a refresh token for a new access token and a new refresh token of the same device session.\n\nThe refresh token is replaced on every call. The token that was just replaced is still accepted for `REFRESH_TOKEN_REUSE_GRACE_SECONDS` (default 60); presented later, it revokes the device session. A revoked, signed-out or expired session answers 401 `Invalid refresh token`.",
         "operationId": "refresh_access_token_auth_refresh_post",
         "requestBody": {
           "content": {
@@ -22925,6 +23109,21 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid, replaced or revoked refresh token"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -22937,6 +23136,151 @@
           }
         },
         "summary": "Refresh Access Token",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/sessions": {
+      "get": {
+        "description": "The calling user's signed-in devices, the one making the request first. A session signed in through a workspace's SSO lists only sessions of that workspace's SSO.",
+        "operationId": "list_sessions_auth_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSessionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Device Sessions",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/sessions/revoke-others": {
+      "post": {
+        "description": "End every device session of the calling user except the one making the request.",
+        "operationId": "revoke_other_sessions_auth_sessions_revoke_others_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Other Device Sessions",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/sessions/{session_id}": {
+      "delete": {
+        "description": "End one device session of the calling user. Its tokens are refused from the next request on. Revoking the session making the request signs it out. An id that is unknown, already ended, or another user's answers 404.",
+        "operationId": "revoke_session_auth_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Session not found"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device Session",
         "tags": [
           "Auth"
         ]
@@ -23064,6 +23408,7 @@
     },
     "/auth/token": {
       "post": {
+        "description": "Sign in with a username and password. Each sign-in creates a device session; the access and refresh tokens returned belong to it and stop working when it is revoked or signed out.",
         "operationId": "login_for_access_token_auth_token_post",
         "requestBody": {
           "content": {

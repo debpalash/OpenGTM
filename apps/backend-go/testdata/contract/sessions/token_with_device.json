@@ -1,0 +1,21 @@
+{
+  "request": {
+    "body": "device_label=Alice%27s+iPhone&device_platform=ios&password=alice-pass-1&username=alice",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    "method": "POST",
+    "path": "/auth/token"
+  },
+  "response": {
+    "body": {
+      "access_token": "<redacted>",
+      "refresh_token": "<redacted>",
+      "token_type": "bearer"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

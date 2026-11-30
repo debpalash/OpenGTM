@@ -105,7 +105,7 @@ export function createWslBackend({ env = process.env, run = execute, spawn = spa
   return {
     id: 'wsl', title: 'Windows desktop engine', distribution: distro, endpoint, provision, start, program, action, owned: verifyOwner,
     prerequisite: async () => null,
-    maintenance: async name => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', python, '/opt/opengtm/maintenance.py', name], pipes),
+    maintenance: async (name, options) => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', python, '/opt/opengtm/maintenance.py', name], { ...pipes, ...options }),
     mcp: async () => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', control, 'mcp'], pipes)
   }
 }

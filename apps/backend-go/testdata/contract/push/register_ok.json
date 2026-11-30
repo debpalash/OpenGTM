@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/push/devices",
+    "headers": {
+      "Authorization": "<redacted>",
+      "X-Workspace-Id": "<redacted>"
+    },
+    "body": {
+      "platform": "android",
+      "token": "fcm-token-1",
+      "origin": "https://gtm.example.org",
+      "events": [
+        "run.completed",
+        "run.failed"
+      ],
+      "show_details": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "events": [
+        "run.completed",
+        "run.failed"
+      ],
+      "id": "00000000-0000-4000-8000-000000000000",
+      "platform": "android",
+      "show_details": false
+    }
+  }
+}

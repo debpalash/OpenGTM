@@ -31,7 +31,7 @@
  ],
  "root": [
   {
-   "body_raw": "{\"status\":\"healthy\",\"engine\":\"OpenGTM\",\"version\":\"3.0.0\"}",
+   "body_raw": "{\"status\":\"healthy\",\"engine\":\"OpenGTM\",\"version\":\"4.0.0\"}",
    "content_type": "application/json",
    "method": "GET",
    "path": "/health",
@@ -53,7 +53,7 @@
    "status": 405
   },
   {
-   "body_raw": "{\"status\":\"ok\",\"engine\":\"OpenGTM\",\"version\":\"3.0.0\"}",
+   "body_raw": "{\"status\":\"ok\",\"engine\":\"OpenGTM\",\"version\":\"4.0.0\"}",
    "content_type": "application/json",
    "method": "GET",
    "path": "/api",

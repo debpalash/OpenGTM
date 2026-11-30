@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backup, restore } from './desktop/backup.mjs'
 import { engineAction, localEngineSupported, localEngineTitle, mcpProcess, provision, startEngine } from './desktop/engine.mjs'
+import { importServer } from './desktop/server-import.mjs'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { agentConfig, mcpEndpoint } from '../web/src/features/settings/agent-config.mjs'
@@ -14,6 +15,7 @@ const usage = `OpenGTM agent CLI
   opengtm profile list
   opengtm engine start|status|stop|resume-restored-jobs
   opengtm engine backup|restore FILE
+  opengtm engine import-server DUMP ENV_FILE
   opengtm --profile NAME tools
   opengtm --profile NAME agent-config [json|claude|codex|cursor|vscode]
   opengtm --profile NAME agent claude "Summarize company ID ..."
@@ -34,7 +36,7 @@ async function drive() {
   const args = process.argv.slice(2)
   if (!args.length || args.includes('--help')) { console.log(usage); return }
   if (args[0] === 'engine') {
-    const [, action, file] = args
+    const [, action, file, envFile] = args
     if (action === 'start') {
       console.log(await startEngine(...enginePaths()))
     } else if (action === 'backup' || action === 'restore') {
@@ -43,6 +45,15 @@ async function drive() {
       if (action === 'restore') await provision(...enginePaths())
       await (action === 'backup' ? backup : restore)(file, password)
       console.log(action === 'backup' ? 'Backup complete.' : 'Restore staged. Start the engine to review it with jobs paused.')
+    } else if (action === 'import-server') {
+      if (!file || !envFile) throw new Error('Supply the pg_dump -Fc archive of the server and its .env file.')
+      await provision(...enginePaths())
+      const { schema, tables } = await importServer(file, envFile)
+      const names = Object.keys(tables).sort()
+      for (const name of names) console.log(name + '=' + tables[name])
+      console.log('Server import staged: ' + names.length + ' tables, schema version ' + schema.server +
+        (schema.desktop === schema.server ? '' : ' upgraded to ' + schema.desktop) +
+        '. Start the engine to review it with jobs paused.')
     } else if (['status', 'stop', 'resume-restored-jobs'].includes(action)) {
       console.log(await engineAction(action))
     } else throw new Error(usage)

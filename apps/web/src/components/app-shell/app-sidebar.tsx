@@ -29,8 +29,7 @@ import { queryClient, queryKeys } from "@/lib/query-client"
 import { NAVIGATION_AREAS, isNavigationActive, OPEN_COMMAND_MENU_EVENT, OPEN_SHORTCUTS_EVENT } from "./navigation"
 import { NavAreas, useAreaDisclosure } from "./nav-areas"
 import "./shell.css"
-import { connection, showConnections } from "@/lib/native-connection"
-import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
+import { connection } from "@/lib/native-connection"
 
 const RECENT_LIMIT = 8
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -38,7 +37,6 @@ const initials = (name: string) => name.split(/[\s._-]+/).filter(Boolean).slice(
 
 export function AppSidebar() {
   const confirm = useConfirm()
-  const { request: confirmLeave } = useLeaveConfirmation()
   const serverLabel = connection && new URL(connection).host
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -46,7 +44,7 @@ export function AppSidebar() {
   const { isMobile, state, setOpen, setOpenMobile } = useSidebar()
   const { data: jobs } = useJobs()
   const { data: conversations } = useConversations()
-  const { user, workspaces, activeWorkspaceId, switchWorkspace, logout } = useAuth()
+  const { user, workspaces, activeWorkspaceId, switchWorkspace, switchServer, logout } = useAuth()
   const { preference, setPreference } = useTheme()
   const uiScale = useUIScale()
   const [switching, setSwitching] = useState(false)
@@ -114,9 +112,7 @@ export function AppSidebar() {
             <ChevronsUpDown className="ml-auto size-4 opacity-50" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side={isMobile ? "bottom" : "right"} sideOffset={6} className="min-w-60">
-            {connection && <DropdownMenuItem onClick={async () => {
-              if (await confirmLeave("Switch server")) showConnections()
-            }}><Monitor />Switch server</DropdownMenuItem>}
+            {connection && <DropdownMenuItem onClick={() => void switchServer()}><Monitor />Switch server</DropdownMenuItem>}
             <DropdownMenuGroup>
               <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
               {workspaces.map(workspace => (

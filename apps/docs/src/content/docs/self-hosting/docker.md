@@ -141,7 +141,17 @@ multi-arch images to `ghcr.io/debpalash/opengtm-api`, `-worker`, `-mcp`,
 
 ## Upgrading
 
+Between 4.x releases, back up, then check out the new tag:
+
 ```bash
-git pull
+git fetch origin tag v4.0.0 && git checkout v4.0.0   # the release you are moving to
 docker compose up -d --build   # migrate runs first, then the services restart
 ```
+
+Migrations are forward-only: rolling back means restoring the backup and running
+the previous release.
+
+**From 3.0.0 (Python), do not just start the new stack.** The upgrade needs the
+3.0.0 services stopped, a backup, two new secrets in `.env`, the `migrate` step
+and `migrate import-v3` for the SQLite stores. Follow
+[Upgrade an existing Python installation](https://github.com/debpalash/OpenGTM#upgrade-an-existing-python-installation).

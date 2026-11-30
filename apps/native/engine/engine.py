@@ -92,6 +92,9 @@ def environment(k):
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment or parts.path not in ("", "/"):
             raise ValueError("outreach-origin must contain the public HTTPS origin of this backend")
         delivery = {"AUTOMATIONS_ENABLED": "true", "OUTREACH_PUBLIC_BASE_URL": origin.rstrip("/")}
+    if k.get("master"):
+        # An imported server that set SECRETS_MASTER_KEY encrypted its workspace secrets with it.
+        delivery["SECRETS_MASTER_KEY"] = k["master"]
     return dict(ENV, **delivery, APP_ENV="local", GO_ALL_NATIVE="true", PG_LEAD_STORE="true",
                 LLM_DEFAULT_PROVIDER="custom_openai", CUSTOM_OPENAI_MODEL="opengtm-local",
                 CUSTOM_OPENAI_BASE_URL="http://127.0.0.1:43131/v1", CUSTOM_OPENAI_API_KEY=k["model"],

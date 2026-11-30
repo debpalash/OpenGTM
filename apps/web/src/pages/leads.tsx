@@ -622,7 +622,7 @@ export default function LeadsPage() {
 
       {/* Bulk Actions Bar */}
       {selectedRows.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border bg-background px-3 py-2 shadow-lg">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border bg-background px-3 py-2 shadow-lg">
           <span className="text-sm font-medium">{selectedRows.length} selected</span>
           <Separator orientation="vertical" className="h-4" />
           <DropdownMenu>

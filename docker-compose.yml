@@ -348,7 +348,10 @@ services:
 
   # ── Go MCP server, SSE transport (opt-in: --profile mcp) ──
   # Internal only (no host port); clients on lead_net reach http://mcp:3100. stdio use is `opengtm-mcp`
-  # run directly.
+  # run directly. Other containers can only reach it on a non-loopback address, which the binary refuses to
+  # bind unless OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK is true (it then also requires MCP_REQUIRE_AUTH, the default:
+  # every POST /message needs a workspace token). Publishing the port is a separate, explicit step
+  # (docker-compose.agent.yml binds it to the host's loopback for a TLS reverse proxy).
   mcp:
     profiles: ["mcp"]
     build:
@@ -363,6 +366,7 @@ services:
     environment:
       <<: *go-env
       OPENGTM_MCP_SSE_HOST: 0.0.0.0
+      OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK: ${OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK:-true}
     depends_on:
       migrate:
         condition: service_completed_successfully

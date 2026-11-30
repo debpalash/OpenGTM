@@ -18,7 +18,7 @@ Plan 15 removed the Python services. The stack builds from a clean checkout: not
 | `mcp` | target `mcp` | `mcp` | SSE on `mcp:3100`, internal only; stdio: `docker compose --profile mcp run --rm -T --no-deps mcp stdio` |
 | `reacher`, `providersim` | upstream / Go | `reacher` / `bench` | optional |
 
-The Go Dockerfile pins `golang:1.27.3` (matches `toolchain` in `apps/backend-go/go.mod`), builds with
+The Go Dockerfile pins `golang:1.27.4` (matches `toolchain` in `apps/backend-go/go.mod`), builds with
 `CGO_ENABLED=0 -trimpath`, and runs as `nonroot` on `gcr.io/distroless/static-debian12`.
 
 ## Release image names
@@ -74,10 +74,14 @@ answers 409.
 
 ## Upgrading from the Python stack
 
-**Do not treat `docker compose up` as a complete Python-to-Go upgrade.** The current schema 5 is
-incompatible with older Python and Go writers, and the complete upgrade and restore path has not yet
-passed the staging release gates in [#120](https://github.com/debpalash/OpenGTM/issues/120).
-Rehearse the cutover on an isolated copy before scheduling production work.
+**Do not treat `docker compose up` as a complete Python-to-Go upgrade.** The current schema is
+incompatible with Python and older Go writers. The supported procedure for a v3.0.0 installation is the
+README section "Upgrade an existing Python installation". `scripts/release/rehearse-upgrade.sh` rehearses it
+against a real v3.0.0 install on every push to `main`, and `rehearse-backup-restore.sh` the restore
+(`docs/operations/release-rehearsals.md` lists what each checks). Those run on CI hosts with a small seeded
+data set; no staging copy of a production installation has been upgraded
+([#120](https://github.com/debpalash/OpenGTM/issues/120)). Rehearse the cutover on an isolated copy of your own
+installation before scheduling production work.
 
 Before migrating, follow [15-cutover.md](15-cutover.md) for the exact Alembic precondition, stopping
 new work and draining workers, tenant/job backfills, and the collection ledger. Account separately for

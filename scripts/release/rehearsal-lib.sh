@@ -21,6 +21,8 @@ rh_info() { printf '    %s\n' "$*"; }
 
 # rh_step "name" cmd args...: run cmd, print PASS/FAIL, record it. A failing step aborts the rehearsal
 # (later steps depend on earlier ones), after printing the summary and the failing command's output.
+# With RH_SOFT=1 a failing step is recorded and the run continues (the result is still FAIL): the smoke
+# tests use it for checks that do not depend on each other, so one run reports every failure.
 rh_step() {
   local name="$1"; shift
   local out rc
@@ -36,7 +38,7 @@ rh_step() {
     [[ -n "$out" ]] && printf '%s\n' "$out" | tail -n 40 | sed 's/^/         /'
     RH_STEPS+=("FAIL $name")
     RH_FAILED=1
-    rh_finish
+    [[ "${RH_SOFT:-}" == "1" ]] || rh_finish
   fi
 }
 
@@ -137,10 +139,13 @@ EOF
 }
 
 # dc: docker compose scoped to this rehearsal (project, env file, override). Always runs from the repo root so
-# the relative build contexts and the nginx bind mount resolve.
+# the relative build contexts and the nginx bind mount resolve. RH_EXTRA_OVERRIDE, when set, is one more override
+# file layered last (rehearse-smoke.sh: rehearsal.smoke.compose.yml).
 dc() {
+  local extra=()
+  [[ -n "${RH_EXTRA_OVERRIDE:-}" ]] && extra=(-f "$RH_EXTRA_OVERRIDE")
   (cd "$RH_ROOT" && docker compose -p "$RH_PROJECT" --env-file "$RH_ENV" \
-    -f docker-compose.yml -f "$RH_OVERRIDE" "$@")
+    -f docker-compose.yml -f "$RH_OVERRIDE" ${extra[@]+"${extra[@]}"} "$@")
 }
 
 # Teardown: stops and removes this project's containers, networks and volumes (down -v is scoped by -p, so it
@@ -159,9 +164,10 @@ rh_teardown() {
     echo "rehearsal aborted (exit $rc); service logs follow" >&2
     dc logs --no-color --tail 40 2>&1 | tail -n 120 >&2 || true
   fi
-  [[ -n "${RH_PROJECT:-}" ]] && COMPOSE_PROFILES=demo dc down -v --remove-orphans >/dev/null 2>&1
+  [[ -n "${RH_PROJECT:-}" ]] && COMPOSE_PROFILES=demo,mcp,bench dc down -v --remove-orphans >/dev/null 2>&1
   if [[ "${REHEARSAL_PRUNE_IMAGES:-}" == "1" ]]; then
-    docker image rm -f opengtm-rehearsal-{api,worker,scheduler,migrate}-go:local opengtm-rehearsal-browser:local >/dev/null 2>&1 || true
+    docker image rm -f opengtm-rehearsal-{api,worker,scheduler,migrate,mcp}-go:local opengtm-rehearsal-browser:local \
+      opengtm-rehearsal-providersim:local >/dev/null 2>&1 || true
   fi
   [[ -n "${RH_WORK:-}" ]] && rm -rf "$RH_WORK"
   # Confirm nothing of ours is left.
@@ -187,6 +193,34 @@ rh_build() {
   fi
   dc build 2>&1 | tail -n 5
   return "${PIPESTATUS[0]}"
+}
+
+# rh_toolchain_pin: the Go version the images are built with (ARG GO_VERSION in the Dockerfile; the official
+# golang image sets GOTOOLCHAIN=local, so the `toolchain` line of go.mod does not upgrade it) must be the toolchain
+# go.mod names, which is the one govulncheck scans. A stale pin ships a standard library with known fixes missing.
+rh_toolchain_pin() {
+  local mod img sim
+  mod="$(sed -n 's/^toolchain go//p' "$RH_ROOT/apps/backend-go/go.mod" | tr -d '\r')"
+  img="$(sed -n 's/^ARG GO_VERSION=//p' "$RH_ROOT/apps/backend-go/Dockerfile" | tr -d '\r')"
+  sim="$(sed -n 's/^FROM golang:\([0-9.]*\) AS build.*/\1/p' "$RH_ROOT/apps/backend-go/Dockerfile.providersim" | tr -d '\r')"
+  [[ -n "$mod" && "$mod" == "$img" && "$mod" == "$sim" ]] \
+    || { echo "go.mod toolchain is go$mod but the Dockerfile builds with golang:$img (providersim: golang:$sim)"; return 1; }
+  echo "go.mod toolchain go$mod = Dockerfile GO_VERSION = Dockerfile.providersim"
+}
+
+# rh_image_arch: the rehearsal images are built for the Docker daemon's platform (or DOCKER_DEFAULT_PLATFORM).
+# Print it; fail if the images disagree with each other or with REHEARSAL_EXPECT_ARCH (e.g. linux/arm64).
+rh_image_arch() {
+  local i a first=""
+  for i in opengtm-rehearsal-{api,worker,scheduler,migrate}-go:local opengtm-rehearsal-browser:local; do
+    a="$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$i" 2>/dev/null)" || { echo "$i is missing"; return 1; }
+    [[ -z "$first" ]] && first="$a"
+    [[ "$a" == "$first" ]] || { echo "$i is $a, expected $first"; return 1; }
+  done
+  if [[ -n "${REHEARSAL_EXPECT_ARCH:-}" && "$first" != "$REHEARSAL_EXPECT_ARCH" ]]; then
+    echo "images are $first, expected $REHEARSAL_EXPECT_ARCH"; return 1
+  fi
+  echo "api, worker, scheduler, migrate and browser images are $first (host kernel: $(uname -m))"
 }
 
 # rh_up [services...]: start the stack (default services only; the demo profile is used by rh_seed_demo).
@@ -270,6 +304,49 @@ rh_api() {
   [[ "$code" =~ ^2 ]] || { echo; echo "HTTP $code for $path" >&2; return 1; }
 }
 
+# rh_req METHOD PATH [json-body] [curl args...]: authenticated request through nginx. Prints the response body,
+# sets RH_CODE to the HTTP status and never fails on a status (callers assert with rh_want). RH_WS, when set, is
+# sent as X-Workspace-Id. Call it as a plain command (not in $(...)) when RH_CODE is needed: the body is also
+# left in $RH_WORK/req.out.
+rh_req() {
+  local method="$1" path="$2" body="${3:-}"
+  shift 2; (($#)) && shift
+  local args=(-s -o "$RH_WORK/req.out" -w '%{http_code}' --max-time 60 -X "$method" -H "Authorization: Bearer ${RH_TOKEN:-}")
+  [[ -n "${RH_WS:-}" ]] && args+=(-H "X-Workspace-Id: $RH_WS")
+  [[ -n "$body" ]] && args+=(-H 'Content-Type: application/json' -d "$body")
+  RH_CODE="$(curl "${args[@]}" "$@" "$RH_BASE$path")"
+  cat "$RH_WORK/req.out"
+}
+
+# rh_want "CODES" WHAT: assert RH_CODE is one of the space-separated codes; on failure print the saved body.
+rh_want() {
+  [[ " $1 " == *" $RH_CODE "* ]] && return 0
+  echo "$2 -> HTTP $RH_CODE (wanted $1): $(head -c 500 "$RH_WORK/req.out")"; return 1
+}
+
+# rh_out <python-expr on d>: rh_json over the body of the last rh_req.
+rh_out() { rh_json "$1" <"$RH_WORK/req.out"; }
+
+# Queue helpers (as the database owner; the queue is the jobs table).
+rh_max_job() { rh_psql "SELECT coalesce(max(id),0) FROM jobs"; }
+# rh_jobs_since ID: "id type/executor/status[(error)]" of every job created after ID.
+rh_jobs_since() {
+  rh_psql "SELECT id || ' ' || type || '/' || executor || '/' || status || coalesce('(' || left(error, 160) || ')', '') FROM jobs WHERE id > $1 ORDER BY id"
+}
+# rh_drain ID [timeout]: wait until no job created after ID is waiting or running, then list them. Fails when the
+# time runs out or when any of them failed.
+rh_drain() {
+  local after="$1" deadline=$((SECONDS + ${2:-90})) n
+  while :; do
+    n="$(rh_psql "SELECT count(*) FROM jobs WHERE id > $after AND status IN ('pending','processing','retry')")"
+    [[ "$n" == "0" ]] && break
+    if ((SECONDS >= deadline)); then echo "jobs still waiting after ${2:-90}s:"; rh_jobs_since "$after"; return 1; fi
+    sleep 1
+  done
+  rh_jobs_since "$after"
+  [[ "$(rh_psql "SELECT count(*) FROM jobs WHERE id > $after AND status = 'failed'")" == "0" ]] || { echo "a job failed"; return 1; }
+}
+
 # rh_seed_demo: run the demo seed (compose `demo` profile) against the workspace setup created. It seeds the
 # workbook only (the override sets SEED_START_RUN=0).
 rh_seed_demo() { dc --profile demo run --rm seed-go 2>&1 | tail -n 5; return "${PIPESTATUS[0]}"; }
@@ -277,12 +354,28 @@ rh_seed_demo() { dc --profile demo run --rm seed-go 2>&1 | tail -n 5; return "${
 # rh_psql <sql>: run SQL as the database owner inside this project's postgres container; prints tuples only.
 rh_psql() { dc exec -T postgres psql -U yupcha -d yupcha -v ON_ERROR_STOP=1 -At -c "$1"; }
 
+# rh_counts: row count of every table in public, one "table=count" line each, sorted.
+rh_counts() {
+  rh_psql "SELECT table_name || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+           FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+}
+
 # Smoke checks shared by the rehearsals --------------------------------------------------------------------
 
 rh_check_healthz() {
   local body; body="$(curl -s --max-time 10 "$RH_BASE/healthz")"
   [[ "$(rh_http_code "$RH_BASE/healthz")" == "200" ]] || { echo "/healthz is not 200: $body"; return 1; }
   echo "GET /healthz -> 200 $body"
+}
+
+# rh_check_version: the running API reports the release this tree is (config.ReleaseVersion), and that is the
+# newest release heading of CHANGELOG.md. Asked on the API's own port: nginx answers /health itself.
+rh_check_version() {
+  local want got
+  want="$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' "$RH_ROOT/CHANGELOG.md" | head -n 1 | tr -d '\r')"
+  got="$(curl -s --max-time 10 "http://127.0.0.1:$RH_PORT_API/health" | rh_json "d['version']")" || { echo "GET /health on the API port failed"; return 1; }
+  [[ -n "$want" && "$got" == "$want" ]] || { echo "the API reports version '$got'; the newest CHANGELOG release is '$want'"; return 1; }
+  echo "GET /health reports version $got, the newest CHANGELOG release"
 }
 
 rh_check_ui() {
