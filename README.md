@@ -93,6 +93,8 @@ The preview keeps import and enrichment as separate actions.
 
 Open the desktop app and choose **This computer** on Windows, enter a server URL, or install a backend on your Linux server over SSH. On mobile, enter the server URL and sign in. The release notes list signing details and SHA-256 checksums. See the [native app guide](apps/native/README.md) for installation, backups, and agent access.
 
+Step-by-step install pages are on the docs site for [desktop](https://opengtm.palash.dev/desktop-mobile/install-desktop/) and [mobile](https://opengtm.palash.dev/desktop-mobile/install-mobile/). The [support matrices](https://opengtm.palash.dev/desktop-mobile/support/) list the devices, offline features, providers and backend versions that have been tested. To bring an existing Docker Compose installation into the Windows desktop app, see [Move a Compose installation into Desktop](https://opengtm.palash.dev/desktop-mobile/migrate-from-compose/).
+
 ### Try one account from research to outreach
 
 In a development build, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.

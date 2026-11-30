@@ -16,6 +16,8 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
 
+The [support matrices](../docs/src/content/docs/desktop-mobile/support.md) ([published copy](https://opengtm.palash.dev/desktop-mobile/support/)) list which devices, offline features, providers and backend versions are tested, and which are not.
+
 ## Start on Windows
 
 1. Run the Windows x64 installer from the desktop release. The preview installer is unsigned. The **This computer** backend requires WSL 2.
@@ -103,6 +105,19 @@ opengtm engine start
 
 To restore on a new x64 Windows installation, run `opengtm engine restore C:\Backups\workspace.ogtm` **before first starting the local engine**. Restore authenticates the encrypted file and requires an empty destination. Start the engine to inspect the data. Restored jobs stay paused until you stop the engine, run `opengtm engine resume-restored-jobs`, and start it again.
 
+## Move a Compose installation into Desktop
+
+`opengtm engine import-server` builds a local workspace from the `pg_dump -Fc` backup of a Docker Compose deployment and that server's `.env` file. Run it on x64 Windows while the local engine is stopped and holds no workspace.
+
+```powershell
+opengtm engine import-server C:\Migration\opengtm-server.dump C:\Migration\server.env
+opengtm engine start
+```
+
+The import restores the archive into a new private database and refuses a schema newer than this engine supports. An older schema is upgraded. The engine keeps the server's `SECRET_KEY`, and `SECRETS_MASTER_KEY` when set, so saved provider keys and workspace secrets stay readable. Every other engine credential is new. The command prints the restored row count of every table for comparison with the server. Imported jobs stay paused like restored ones until you stop the engine, run `opengtm engine resume-restored-jobs`, and start it again. Settings that exist only in the server's `.env` are not imported. A server using `SECRETS_PROVIDER=vault_transit` or the Python v3.0.0 schema is refused.
+
+The [migration page](../docs/src/content/docs/desktop-mobile/migrate-from-compose.md) has the server-side backup commands and the validation steps.
+
 ## Build from the checkout
 
 Use the repository's Node and Bun toolchains. The runtime build uses Docker with Linux x64 containers, Compose v2, the repository's initialized Compose environment and internet access for dependencies. Run the standard development setup first. From this directory run:
@@ -125,6 +140,8 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
+- `node --test scripts/test-server-import.mjs` checks how the server import reads the env file and hands the keys and archive to the engine.
+- `../../scripts/release/rehearse-compose-to-desktop.sh` imports the backup of a seeded Compose stack into the local runtime image and checks row counts, paused jobs, sign-in and a saved provider key. It requires Docker, Node and the local runtime image.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
 - The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
 
