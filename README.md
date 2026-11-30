@@ -222,7 +222,9 @@ docker compose run --rm --entrypoint /suppressnorm worker-go --dry-run   # then 
 
 A job the Python worker was still running when it stopped goes back to the queue and is run by the Go worker; a
 queued job with no workspace is marked failed with the reason. The Go API and worker refuse to start until
-`migrate` has run.
+`migrate` has run. If your `.env` was not written by v3.0.0's installer, Compose names any other variable it
+requires (`SECRET_KEY`, `POSTGRES_PASSWORD`, `YUPCHA_RUNTIME_DB_PASSWORD`): set the first two to the values v3.0.0
+ran with.
 
 `import-v3` copies the SQLite stores (workspaces and members, workspace secrets, provider keys, chat history,
 workbook functions, chat memories), never modifies them and can be re-run. Leads, outreach and signals of a default
@@ -230,8 +232,8 @@ install are in PostgreSQL and are upgraded in place by the migrator. If your v3.
 connected as a superuser, it kept them in `leads.db`/`outreach.db`/`signals.db`: `import-v3` then stops without
 writing anything; move them with v3.0.0's `scripts/migrate_sqlite_to_pg.py` first (or pass `--skip-unmigrated` to
 leave them behind).
-Sign in with your existing v3.0.0 account. `scripts/release/rehearse-upgrade.sh` rehearses steps 2 to 4 on a
-throwaway v3.0.0 install with queued work ([what it checks](docs/operations/release-rehearsals.md#rehearse-upgradesh));
+Sign in with your existing v3.0.0 account. `scripts/release/rehearse-upgrade.sh` rehearses steps 3 and 4, and the
+`.env` requirement of step 2, on a throwaway v3.0.0 install with queued work ([what it checks](docs/operations/release-rehearsals.md#rehearse-upgradesh));
 rehearse on a copy of your own installation before upgrading production. See the
 [4.0.0 release notes](docs/releases/v4.0.0.md) for the limitations, the
 [migration guide](docs/go-port/runbooks/migrations.md) and the [cutover runbook](docs/go-port/runbooks/15-cutover.md).
