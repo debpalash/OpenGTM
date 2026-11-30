@@ -27,6 +27,12 @@ export interface MobileSession extends SessionVault {
   rememberConnection(origin: string): Promise<void>
   /** Remove the remembered server and its session ("Switch server"). */
   forget(): Promise<void>
+  /**
+   * Store a session for a server other than the one this webview is connected
+   * to, under that server's key. Pairing signs a phone in from the connection
+   * picker, before any server is open; the session is read when it opens.
+   */
+  storeFor(sessionKey: string, session: StoredSession): Promise<void>
   /** Resolves once every queued write has reached the credential store. */
   settled(): Promise<void>
 }
@@ -83,6 +89,11 @@ export async function openMobileSession(store: SecureStore, sessionKey: string):
       void persist(() => store.remove(sessionKey))
     },
     rememberConnection: origin => persist(() => store.set(ACTIVE_CONNECTION, origin)),
+    storeFor(key, next) {
+      if (key === sessionKey) session = next
+      const raw = JSON.stringify(next)
+      return persist(() => store.set(key, raw))
+    },
     forget() {
       session = null
       void persist(() => store.remove(sessionKey))

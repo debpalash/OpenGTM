@@ -98,6 +98,17 @@ export async function restoreNativeSession(): Promise<boolean> {
   return remembered !== null && reopenConnection(remembered)
 }
 
+/**
+ * Keep the session a phone was given by pairing with `server`, so that opening
+ * that server finds it signed in. False when this shell has no credential store.
+ */
+export async function keepPairedSession(server: string, tokens: { access_token: string; refresh_token: string }): Promise<boolean> {
+  const mobile = mobileSession()
+  if (!mobile) return false
+  await mobile.storeFor(`yupcha_token:${server}`, { token: tokens.access_token, refresh: tokens.refresh_token, loginId: randomId() })
+  return true
+}
+
 export function getToken(): string | null {
   const kept = vault()
   if (kept) return kept.read()?.token ?? null
@@ -238,9 +249,10 @@ function urlOf(input: RequestInfo | URL): string {
   return input.url
 }
 
-/** A request that should carry our auth headers: our own API, plus /auth/me and the devices list. */
+/** A request that should carry our auth headers: our own API, plus /auth/me, the devices list and pairing. */
 function needsAuth(url: string): boolean {
-  return url.startsWith("/api/") || url.startsWith("/auth/me") || url.startsWith("/auth/sessions")
+  return url.startsWith("/api/") || url.startsWith("/auth/me") || url.startsWith("/auth/sessions") ||
+    url.startsWith("/auth/pairing")
 }
 
 /** Remembers where the server says an error is fixed, for the error toast. */
