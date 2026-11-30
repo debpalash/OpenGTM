@@ -54,17 +54,23 @@ function Get-InstallerVersion([string]$Installer) {
   return $Matches[1]
 }
 
+# Runs a program with its output in files of its own and returns @{ Code; Output }. A started engine inherits
+# the standard handles of whatever started it and keeps them open, so a pipe would never reach its end and a
+# reused file could not be opened again.
+function Invoke-Logged([string]$File, [string[]]$Arguments, [int]$Minutes) {
+  $log = Join-Path $env:RUNNER_TEMP ('command-' + [guid]::NewGuid().ToString('N'))
+  $process = Start-Process -FilePath $File -ArgumentList $Arguments -NoNewWindow -PassThru `
+    -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+  $code = Wait-Exit $process $Minutes "$(Split-Path $File -Leaf) $Arguments"
+  return @{ Code = $code; Output = "$(Get-Content "$log.out" -Raw)$(Get-Content "$log.err" -Raw)".Trim() }
+}
+
 # opengtm.exe engine ARGUMENTS. Returns @{ Code; Output } and prints both streams.
 function Invoke-Engine {
   $cli = Join-Path (Get-InstallDirectory) 'resources\engine\opengtm.exe'
-  $stdout = Join-Path $env:RUNNER_TEMP 'opengtm-cli.out'
-  $stderr = Join-Path $env:RUNNER_TEMP 'opengtm-cli.err'
-  $process = Start-Process -FilePath $cli -ArgumentList (@('engine') + $args) -NoNewWindow -PassThru `
-    -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-  $code = Wait-Exit $process 25 "opengtm engine $args"
-  $output = "$(Get-Content $stdout -Raw)$(Get-Content $stderr -Raw)".Trim()
-  Write-Host "opengtm engine $args -> exit $code`n$output"
-  return @{ Code = $code; Output = $output }
+  $result = Invoke-Logged $cli (@('engine') + $args) 25
+  Write-Host "opengtm engine $args -> exit $($result.Code)`n$($result.Output)"
+  return $result
 }
 
 # Runs an engine command that must succeed and returns its output.
@@ -106,8 +112,9 @@ function Assert-Wsl2([string]$Name) {
 
 function Invoke-Smoke([string]$Phase) {
   $env:OPENGTM_DESKTOP_EXE = Join-Path (Get-InstallDirectory) 'OpenGTM.exe'
-  & node $Smoke $Phase
-  if ($LASTEXITCODE -ne 0) { throw "smoke-clean-install.cjs $Phase failed" }
+  $result = Invoke-Logged (Get-Command node.exe).Source @($Smoke, $Phase) 40
+  Write-Host $result.Output
+  if ($result.Code -ne 0) { throw "smoke-clean-install.cjs $Phase failed ($($result.Code))" }
 }
 
 function Stop-OpenGTMApp {

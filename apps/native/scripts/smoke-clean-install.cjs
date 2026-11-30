@@ -177,7 +177,13 @@ async function run() {
     }
     throw error
   } finally {
-    await electron.close()
+    // The engine outlives the app. Do not let a window that will not close hold the run open.
+    const closed = await Promise.race([electron.close().then(() => true), delay(20000)])
+    if (!closed) {
+      console.error('The app did not quit within 20 seconds and was ended.')
+      electron.process().kill()
+    }
   }
 }
-run().catch(error => { console.error(error); process.exitCode = 1 })
+// Exit explicitly: a started engine inherits this process's handles and would keep the event loop waiting.
+run().then(() => process.exit(0), error => { console.error(error); process.exit(1) })
