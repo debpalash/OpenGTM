@@ -1,9 +1,14 @@
 name: Release rehearsals
 
-# Fresh-install rehearsal, backup/restore drill and v3.0.0 upgrade rehearsal (scripts/release,
-# docs/operations/release-rehearsals.md). Separate from ci.yml on purpose: building every image (Go services and
-# the Chromium browser service) and running three full stacks takes well over the ~5 minutes a pull request
-# should wait.
+# Release gates for issue #120 (scripts/release, docs/operations/release-rehearsals.md):
+#   - rehearsals: fresh-install rehearsal, backup/restore drill, v3.0.0 upgrade rehearsal and the fixture smoke
+#     tests, on linux/amd64 images built from the shipping Dockerfiles.
+#   - arm64: the fresh-install rehearsal and the fixture smoke tests on a native linux/arm64 runner, because
+#     release.yml publishes linux/arm64 images too.
+#   - release-build: the image builds of release.yml (same contexts, targets and platforms) without pushing, so a
+#     broken multi-arch build is found before a tag is pushed rather than half-way through publishing.
+# Separate from ci.yml on purpose: building every image (Go services and the Chromium browser service) and running
+# full stacks takes well over the ~5 minutes a pull request should wait.
 
 on:
   push:
@@ -19,7 +24,7 @@ concurrency:
 
 jobs:
   rehearsals:
-    name: Install, backup/restore and upgrade rehearsals
+    name: Install, backup/restore, upgrade and smoke rehearsals (amd64)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -30,7 +35,9 @@ jobs:
       # through AppArmor, and the browser container's Chromium sandbox needs them.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fresh-install rehearsal
-        # Builds the images once; the drill below reuses them.
+        # Builds the images once; the steps below reuse them.
+        env:
+          REHEARSAL_EXPECT_ARCH: linux/amd64
         run: scripts/release/rehearse-install.sh
       - name: Backup and restore drill
         env:
@@ -43,3 +50,70 @@ jobs:
         env:
           REHEARSAL_NO_BUILD: "1"
         run: scripts/release/rehearse-upgrade.sh
+      - name: Fixture smoke tests
+        # Builds the two opt-in images it needs (mcp, provider simulator) and reuses the rest.
+        env:
+          REHEARSAL_NO_BUILD: "1"
+        run: scripts/release/rehearse-smoke.sh
+      - name: Record the image digests and runtime versions
+        if: always()
+        run: |
+          {
+            echo "### Rehearsed images (local builds of ${GITHUB_SHA})"
+            echo '```'
+            docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep '^opengtm-rehearsal-' | sort
+            echo "docker: $(docker version --format '{{.Server.Version}}'), compose: $(docker compose version --short)"
+            echo "go toolchain (go.mod): $(sed -n 's/^toolchain //p' apps/backend-go/go.mod)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  arm64:
+    name: Install and smoke rehearsals (arm64, native)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Fresh-install rehearsal (linux/arm64 images)
+        env:
+          REHEARSAL_EXPECT_ARCH: linux/arm64
+        run: scripts/release/rehearse-install.sh
+      - name: Fixture smoke tests (linux/arm64 images)
+        env:
+          REHEARSAL_NO_BUILD: "1"
+        run: scripts/release/rehearse-smoke.sh
+
+  # Keep the build inputs below identical to release.yml (go-images and browser-service-image). The only
+  # differences are `push: false` and the absence of the registry login and tags. The build cache is written under
+  # the same scopes, so the tag build starts warm.
+  release-build:
+    name: Release image build, no push (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: api, context: apps/backend-go, target: api, scope: go-api }
+          - { image: worker, context: apps/backend-go, target: worker, scope: go-worker }
+          - { image: mcp, context: apps/backend-go, target: mcp, scope: go-mcp }
+          - { image: migrate, context: apps/backend-go, target: migrate, scope: go-migrate }
+          - { image: scheduler, context: apps/backend-go, target: scheduler, scope: go-scheduler }
+          - { image: browser, context: apps/browser-service, target: "", scope: browser-service }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          build-contexts: ${{ matrix.context == 'apps/backend-go' && 'web=apps/web' || '' }}
+          platforms: linux/amd64,linux/arm64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.scope }}

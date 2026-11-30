@@ -11,6 +11,7 @@
 #   REHEARSAL_PRUNE_IMAGES=1   also remove the rehearsal images at the end
 #   REHEARSAL_HEALTH_TIMEOUT   seconds to wait for health (default 240)
 #   REHEARSAL_TMPDIR           where the work dir (generated env file) lives (default ~/.cache)
+#   REHEARSAL_EXPECT_ARCH      fail unless the built images are this platform (e.g. linux/arm64)
 #
 # The stack runs as project opengtm-rehearsal-<pid> on random free loopback ports and its own subnet. It is
 # always removed on exit (`down -v`, scoped to that project). See docs/operations/release-rehearsals.md.
@@ -20,7 +21,9 @@ set -uo pipefail
 rh_init "Fresh-install rehearsal"
 START=$SECONDS
 
+rh_step "Dockerfile Go version matches go.mod's toolchain" rh_toolchain_pin
 rh_step "build or reuse the stack images"                 rh_build
+rh_step "images are built for one platform"               rh_image_arch
 rh_step "start the default stack from clean volumes"      rh_up
 rh_step "stack becomes healthy (migrate ok, /healthz)"    rh_wait_healthy
 rh_step "first-run setup through the API (setup token)"   rh_first_run_setup
