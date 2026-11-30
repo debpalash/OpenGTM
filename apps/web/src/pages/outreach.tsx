@@ -936,7 +936,13 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
     },
   })
 
-  if (seqQuery.isLoading) return <Loading rows={3} />
+  // An open editor holds edits in progress. It stays mounted while the
+  // sequence loads again, as it does when the connection returns after the
+  // editor was opened from the list's copy.
+  if (editing && canAdmin) return <SequenceDraftEditor sequence={editing.sequence} restored={editing.restored} scope={scope}
+    onClose={() => { setEditing(null); if (online) void seqQuery.refetch() }}
+    onSaved={() => { setEditing(null); void seqQuery.refetch() }} />
+  if (seqQuery.isLoading && !listed) return <Loading rows={3} />
   if (seqQuery.isError && !(seqQuery.data ?? listed)) {
     if (seqQuery.error instanceof ApiError && seqQuery.error.status === 404) {
       toast.error("Sequence not found")
@@ -959,9 +965,6 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   const stats = seq.stats ?? ({} as SeqStats)
   const isActive = seq.status === "active"
   const stored = draftStore.load(scope, seq.id)
-  if (editing && canAdmin) return <SequenceDraftEditor sequence={editing.sequence} restored={editing.restored} scope={scope}
-    onClose={() => { setEditing(null); if (online) void seqQuery.refetch() }}
-    onSaved={() => { setEditing(null); void seqQuery.refetch() }} />
 
   const statValue = (k: keyof SeqStats | "total"): number => {
     if (k === "sent") return Number(stats.sent ?? stats.emails_sent ?? 0)
