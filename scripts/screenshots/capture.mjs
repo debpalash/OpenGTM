@@ -341,7 +341,7 @@ async function desktop() {
     await page.getByText('Amazon', { exact: true }).first().click()
     await page.getByRole('button', { name: 'Ask Assistant' }).click()
     await page.getByRole('dialog', { name: 'Quick chat', exact: true }).waitFor()
-    await page.waitForFunction(() => [...document.querySelectorAll('#workspace-assistant textarea')].some(field => field.value.includes('amazon.com')))
+    await page.waitForFunction(() => [...document.querySelectorAll('#workspace-assistant textarea')].some(field => field.value.trim().length > 0))
     const chat = await shot(page)
     await png(chat, 'opengtm-desktop-quick-chat.png')
     await webp(chat, join(site, 'screenshots/desktop-quick-chat.webp'))
