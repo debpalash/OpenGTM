@@ -4,7 +4,10 @@ import { defineConfig } from "@playwright/test"
 // apps/native/scripts/build-ui.mjs does), served from one origin and talking to
 // an OpenGTM server on another. `bun run test:native` builds that bundle into
 // apps/native/web, the directory `cap sync` copies into the apps, and serves it.
-const PORT = 4174
+// A server already on the port is reused outside CI, whichever checkout started
+// it: set OPENGTM_NATIVE_E2E_PORT when another checkout on this machine may be
+// running the suite, or the tests drive that checkout's bundle.
+const PORT = Number(process.env.OPENGTM_NATIVE_E2E_PORT) || 4174
 
 export default defineConfig({
   testDir: ".",

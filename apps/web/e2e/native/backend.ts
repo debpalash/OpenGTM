@@ -17,12 +17,18 @@ export interface Seen { method: string; path: string; origin: string | null; aut
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
 
-export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
+/**
+ * `refreshTtlMs` makes refresh tokens JWTs that expire, as the Go API's are
+ * (REFRESH_TOKEN_EXPIRE_MINUTES); without it they are opaque and never expire.
+ */
+export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: number) {
   let ahead = 0
   const now = () => Date.now() + ahead
   let serial = 0
   const access = new Map<string, number>() // token -> expiry
-  const refresh = new Set<string>()
+  const refresh = new Map<string, number>() // token -> expiry
+  /** GET answers that replace the a11y fixtures, by path. */
+  const answers = new Map<string, unknown>()
   const seen: Seen[] = []
   const streams = new Set<ServerResponse>()
 
@@ -30,8 +36,10 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     const expires = now() + accessTtlMs
     const token = `${part({ alg: "none" })}.${part({ sub: USER.username, exp: Math.floor(expires / 1000), n: ++serial })}.e2e`
     access.set(token, expires)
-    const renewal = `refresh-${serial}`
-    refresh.add(renewal)
+    const lapses = refreshTtlMs === undefined ? Infinity : now() + refreshTtlMs
+    const renewal = refreshTtlMs === undefined ? `refresh-${serial}`
+      : `${part({ alg: "none" })}.${part({ sub: USER.username, type: "refresh", exp: Math.floor(lapses / 1000), n: serial })}.e2e`
+    refresh.set(renewal, lapses)
     return { access_token: token, refresh_token: renewal, token_type: "bearer" }
   }
 
@@ -74,7 +82,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     if (path === "/auth/refresh" && req.method === "POST") {
       let token: unknown
       try { token = JSON.parse(text).refresh_token } catch { /* 401 below */ }
-      return typeof token === "string" && refresh.has(token) ? send(200, mint()) : send(401, { detail: "Invalid refresh token" })
+      return typeof token === "string" && (refresh.get(token) ?? 0) > now() ? send(200, mint()) : send(401, { detail: "Invalid refresh token" })
     }
 
     // EventSource cannot send headers: a single-use ticket authenticates the stream.
@@ -91,7 +99,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
     const bearer = authorization?.replace(/^Bearer /, "") ?? ""
     if ((access.get(bearer) ?? 0) <= now()) return send(401, { detail: "Could not validate credentials" })
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
-    const fixture = req.method === "GET" ? fixtureFor(path) : undefined
+    const fixture = req.method === "GET" ? answers.get(path) ?? fixtureFor(path) : undefined
     send(200, fixture ?? defaultFor(path))
   })
 
@@ -101,6 +109,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS) {
   return {
     origin,
     seen,
+    answers,
     /** Requests seen since `mark` (an earlier `seen.length`) matching method and path. */
     since: (mark: number, method: string, path: string) => seen.slice(mark).filter(r => r.method === method && r.path === path),
     /** Streams the server still believes are connected. */
