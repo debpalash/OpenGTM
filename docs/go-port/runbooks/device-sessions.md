@@ -12,7 +12,7 @@ device's access.
 | `user_id` | the owner; deleting the user deletes the rows |
 | `workspace_id` | the SSO scope (`sso_ws`) of the tokens, `NULL` for a password sign-in, which is valid in every workspace the user belongs to |
 | `device_label`, `platform` | what the client said about itself at sign-in (`device_label`, `device_platform` on `POST /auth/token` and `POST /auth/setup`); a missing label is derived from the `User-Agent`. Display only |
-| `auth_method` | `pwd`, `sso`, or `pairing` (reserved for device pairing) |
+| `auth_method` | `pwd`, `sso`, or `pairing` ([device pairing](device-pairing.md)) |
 | `refresh_gen`, `rotated_at` | generation of the newest refresh token, and when it was issued. `0`: the session has no refresh token (SSO browser sign-in) |
 | `legacy_token_hash` | SHA-256 of the pre-upgrade refresh token this session was created from, see below |
 | `created_at`, `last_used_at`, `expires_at` | `last_used_at` moves on every refresh and at most every five minutes on ordinary requests; `expires_at` is the last refresh plus `REFRESH_TOKEN_EXPIRE_MINUTES` |

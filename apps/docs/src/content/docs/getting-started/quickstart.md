@@ -45,7 +45,7 @@ Use a pinned release and serve it behind a TLS reverse proxy. On Linux, point
 your domain at the host first, then:
 
 ```bash
-git clone --depth 1 --branch v3.0.0 https://github.com/debpalash/OpenGTM.git
+git clone --depth 1 --branch v4.0.0 https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 ./scripts/install.sh --no-start
 DOMAIN=gtm.example.com                 # replace with your domain

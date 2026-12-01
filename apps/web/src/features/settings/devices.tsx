@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Globe, Monitor, Smartphone } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +11,7 @@ import {
   type DeviceSession
 } from "@/lib/device-sessions"
 import { toast } from "@/lib/notify"
+import { PairDevice } from "./pair-device"
 
 /** Settings → Devices: where the signed-in user is signed in, with a way to end each session. */
 export function Devices() {
@@ -24,7 +25,7 @@ function PlatformIcon({ platform }: { platform: DeviceSession["platform"] }) {
 }
 
 function DeviceList({ userId }: { userId: number }) {
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -32,6 +33,9 @@ function DeviceList({ userId }: { userId: number }) {
     queryKey: ["device-sessions", userId], retry: false, staleTime: 0,
     queryFn: ({ signal }) => listDeviceSessions(signal)
   })
+
+  const refetch = devices.refetch
+  const refreshDevices = useCallback(() => { void refetch() }, [refetch])
 
   async function run(action: () => Promise<string>) {
     setBusy(true)
@@ -94,6 +98,7 @@ function DeviceList({ userId }: { userId: number }) {
         {others.length > 0 && <Button variant="outline" disabled={busy} onClick={() => void revokeOthers()}>Sign out all other devices</Button>}
       </>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {devices.isSuccess && user && <PairDevice account={user.username} onPaired={refreshDevices} />}
     </CardContent>
   </Card>
 }

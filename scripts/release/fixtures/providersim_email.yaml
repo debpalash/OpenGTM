@@ -1,0 +1,25 @@
+# Fixture connector for scripts/release/rehearse-smoke.sh: an email provider that calls the repository's
+# deterministic provider simulator (apps/backend-go/cmd/providersim, Compose profile `bench`) instead of a vendor.
+# The smoke test copies the built-in manifests plus this file into a directory and points
+# OPENGTM_CONNECTOR_MANIFESTS_DIR at it. Unsigned: accepted under the default "optional" signature policy.
+# The simulator answers {"email": "<first>.<last>@<domain>"}.
+manifest_version: "1"
+name: providersim_email
+display_name: Provider simulator (release smoke tests)
+capability: email
+default_confidence: 0.7
+auth:
+  type: none
+request:
+  method: POST
+  url: http://providersim:8099/email-finder
+  headers:
+    Content-Type: application/json
+  body:
+    first_name: "smoke"
+    last_name: "fixture"
+    domain: "{{input.domain}}"
+  timeout: 20
+response:
+  mappings:
+    email: "$.email"

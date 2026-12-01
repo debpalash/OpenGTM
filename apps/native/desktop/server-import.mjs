@@ -1,9 +1,7 @@
-import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { open, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { distro } from './engine.mjs'
+import { maintenanceProcess } from './engine.mjs'
 
 // Compose env-file values: the last assignment wins, single quotes are literal, and
 // unquoted values end at an inline comment. `expanded` lists the names whose value
@@ -40,21 +38,15 @@ export function serverKeys(text) {
   return { secret, master }
 }
 
-function engine(action) {
-  const exe = join(process.env.SystemRoot || 'C:/Windows', 'System32', 'wsl.exe')
-  return spawn(exe, ['-d', distro, '-u', 'root', '--exec', '/usr/local/bin/python',
-    '/opt/opengtm/maintenance.py', action], { stdio: 'pipe', windowsHide: true })
-}
-
 // Stage a Compose server's `pg_dump -Fc` archive as a new local workspace. The
 // engine restores it, checks its schema version and keeps the server's keys.
-export async function importServer(dumpFile, envFile, start = engine) {
+export async function importServer(dumpFile, envFile, start = maintenanceProcess) {
   const keys = serverKeys(await readFile(envFile, 'utf8'))
   const input = await open(dumpFile, 'r')
   const magic = Buffer.alloc(5)
   try { await input.read(magic, 0, 5, 0) } finally { await input.close() }
   if (magic.toString('latin1') !== 'PGDMP') throw new Error('Expected a PostgreSQL custom-format archive (pg_dump -Fc).')
-  const proc = start('import-server')
+  const proc = await start('import-server', { stdio: 'pipe' })
   let output = '', errors = ''
   proc.stdout.on('data', chunk => { output += chunk })
   proc.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4000) })

@@ -87,6 +87,26 @@ type AudienceSchedule struct {
 	UpdatedAt     pgtype.Timestamp
 }
 
+type AuthPairing struct {
+	ID               string
+	UserID           int32
+	CreatedSessionID string
+	WorkspaceID      pgtype.Text
+	Amr              []byte
+	CodeHash         string
+	ClaimHash        pgtype.Text
+	VerificationCode pgtype.Text
+	DeviceLabel      string
+	Platform         string
+	Status           string
+	CreatedAt        pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+	ClaimedAt        pgtype.Timestamptz
+	DecidedAt        pgtype.Timestamptz
+	UsedAt           pgtype.Timestamptz
+	SessionID        pgtype.Text
+}
+
 type AuthSession struct {
 	ID              string
 	UserID          int32

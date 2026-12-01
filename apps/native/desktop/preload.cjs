@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('openGTMDesktop', {
     return () => ipcRenderer.removeListener('opengtm:quick-chat', listener)
   },
   setCaptionTheme: dark => ipcRenderer.invoke('opengtm:caption-theme', dark === true),
-  localEngine: process.platform === 'win32' && process.arch === 'x64',
+  localEngine: process.argv.includes('--opengtm-local-engine'),
   installServer: options => ipcRenderer.invoke('opengtm:install-server',options),
   onInstallProgress: callback => {
     const listener = (_event, phase) => callback(phase)

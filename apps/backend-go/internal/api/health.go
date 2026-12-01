@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
 )
 
@@ -11,10 +12,10 @@ import (
 // GET /healthz (cmd/api), the Go liveness probe with its own body.
 func registerHealth(r *httpx.Router) {
 	r.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httpx.WriteJSON(w, http.StatusOK, orderedBody{{"status", "healthy"}, {"engine", "OpenGTM"}, {"version", "3.0.0"}})
+		httpx.WriteJSON(w, http.StatusOK, orderedBody{{"status", "healthy"}, {"engine", "OpenGTM"}, {"version", config.ReleaseVersion}})
 	}))
 	r.Handle("GET /api", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httpx.WriteJSON(w, http.StatusOK, orderedBody{{"status", "ok"}, {"engine", "OpenGTM"}, {"version", "3.0.0"}})
+		httpx.WriteJSON(w, http.StatusOK, orderedBody{{"status", "ok"}, {"engine", "OpenGTM"}, {"version", config.ReleaseVersion}})
 	}))
 }
 

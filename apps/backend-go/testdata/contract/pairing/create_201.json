@@ -1,0 +1,26 @@
+{
+  "request": {
+    "body": null,
+    "headers": {
+      "Authorization": "<redacted>"
+    },
+    "method": "POST",
+    "path": "/auth/pairing"
+  },
+  "response": {
+    "body": {
+      "code": "<redacted>",
+      "device_label": "",
+      "expires_at": "2026-11-30T17:33:49Z",
+      "id": "1876d2c6-4b44-414c-8ac4-7d90b0b11aa5",
+      "platform": "unknown",
+      "poll_interval": 2,
+      "status": "pending",
+      "verification_code": null
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 201
+  }
+}

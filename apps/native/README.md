@@ -17,7 +17,7 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 
 The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates are in desktop releases after 0.1.21. Version 0.1.21 has the Windows installer, the Apple silicon ZIP and the Linux tarball.
 
-macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
+macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine. The Linux downloads listed above do not contain the engine archive. A Linux build that contains it can [run the local engine with Docker or Podman](#run-the-local-engine-on-linux).
 
 The [support matrices](../docs/src/content/docs/desktop-mobile/support.md) ([published copy](https://opengtm.palash.dev/desktop-mobile/support/)) list which devices, offline features, providers and backend versions are tested, and which are not.
 
@@ -33,6 +33,25 @@ Click the OpenGTM icon in the Windows notification area to bring your workspace 
 The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 16, Redis, browser service and llama.cpp with Qwen2.5-0.5B-Instruct. The bundled model supports local inference. Activities that fetch websites, send messages or call external providers still require their respective services and credentials. Workspace data is in `/var/lib/opengtm-desktop` inside the distribution. Startup logs are under `%LOCALAPPDATA%\OpenGTM`.
 
 The Windows build was verified with a fresh install. The published 0.1.20 installation contains Android build output below `resources\app.asar.unpacked\node_modules\@capacitor`. An upgrade moves every old file into a temporary directory, where some of those names exceed the Windows path limit, so the 0.1.20 uninstaller fails with error 2. Installers up to and including the 0.1.21 draft stop there: `/S` waits on a hidden message box. For those, delete that `@capacitor` directory and run the installer again. The installer built from this source (`build/installer.nsh`) removes the directory itself, and packages no longer include the mobile libraries. The local engine and its data are not involved.
+
+## Run the local engine on Linux
+
+A Linux x64 or arm64 desktop build that contains the engine archive offers **This computer**. It runs the same archive the Windows app imports into WSL, as a container. macOS does not offer **This computer** yet.
+
+1. Install [Docker Engine](https://docs.docker.com/engine/install/) or [Podman](https://podman.io/docs/installation) and confirm that `docker version` or `podman info` succeeds for your account without `sudo`. Docker is used when both answer. Connecting to a server needs neither.
+2. Build the archive on the same CPU architecture with `npm run build:engine`, then start the desktop with `npm run build:ui` and `npm run dev`. `electron-builder --linux` copies the archive from `engine/dist` into the package when it is present.
+3. Choose **This computer**. On first use the app verifies the archive, imports it as the image `opengtm-desktop-runtime` and starts the container `opengtm-desktop-engine`. Allow about 2.3 GB for the image in addition to the 1.15 GB archive. Without a working container runtime the connection picker says what to install or start.
+4. Create your administrator and workspace. The API is published on `127.0.0.1:43123` only. PostgreSQL, Redis, the browser service and the model listen inside the container.
+
+Closing the window leaves the engine running. **Workspace → Stop local engine** drains it, and it stays stopped until you choose **This computer** again, including after a restart of the computer. Workspace data is in the volume `opengtm-desktop-data`, mounted at `/var/lib/opengtm-desktop`. Removing the container keeps the workspace. Removing the volume deletes it.
+
+`docker logs opengtm-desktop-engine` shows engine output, and each service writes a log in the volume. A failed start appends the container log to `engine-startup.log` in the `OpenGTM` directory under the desktop configuration directory, normally `~/.config/OpenGTM/OpenGTM`.
+
+Starting **This computer** with a newer archive imports it, waits for an idle engine, and replaces the container while keeping the volume. The previous image stays on disk. An older archive is refused once a newer one has run.
+
+From the checkout, `node apps/native/cli.mjs engine start|status|stop` controls the same engine without a window, `engine backup` and `engine restore` work as [described below](#back-up-or-restore-a-local-workspace), and `--profile local` reaches its MCP server.
+
+The browser service runs Chromium with its sandbox, using the browser service's seccomp profile. On Ubuntu 23.10 and later, AppArmor blocks the user namespaces the sandbox needs until you run `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The engine starts either way, and Chromium then fails to launch for activities that render pages.
 
 ## Updates
 
@@ -83,6 +102,16 @@ The phone app reopens the server you last connected to and keeps you signed in a
 
 **Settings → Devices** lists the browsers, desktop windows and phones signed in to your account on that server, with when each was last active. **Sign out** on another device's row revokes it: that device returns to the sign-in page the next time it contacts the server, or when it next wakes, and removes its stored session. Use it for a phone you no longer have. This needs a server at schema 8 or later; on an older server the tab reports that the list is unavailable. Operators: see the [device sessions runbook](../../docs/go-port/runbooks/device-sessions.md).
 
+## Pair a phone with a computer
+
+A signed-in desktop window or browser can sign your phone in, so you do not type your password on it. The computer must be connected to an HTTPS address the phone can reach. The Windows local engine (**This computer**) cannot be paired.
+
+1. On the computer, open **Settings → Devices** and choose **Pair a phone**.
+2. Scan the QR code with the phone's camera app and open it in OpenGTM. Check the server address on the phone and choose **Pair this phone**. If your camera app does not offer to open OpenGTM, open the app, choose **Pair with a computer** on the connection or sign-in screen, and type the server address and the code.
+3. Compare the six-digit number on the two screens and choose **Approve** on the computer.
+
+The phone opens the server, signed in with a session of its own that you can revoke under **Settings → Devices**. The code works once and expires after five minutes. A pairing link can come from anyone, so continue only when your own computer is showing that code. The app has no scanner of its own and asks for no camera permission. Pairing needs a server at v4.0.0 (schema 10) or later. Operators: see the [device pairing runbook](../../docs/go-port/runbooks/device-pairing.md).
+
 ## Lose the connection in development builds
 
 When the server cannot be reached, a line under the toolbar says so and shows when the data on screen was last refreshed. The open workspace keeps showing what it had loaded. Desktop and mobile also keep the last-loaded companies, people, outreach sequences and runs on the device for the signed-in account and workspace: at most about 4 MB per workspace, for three workspaces and seven days. Signing out removes them.
@@ -110,13 +139,13 @@ opengtm://open?server=https%3A%2F%2Fgtm.example.org&path=%2Foutreach%3Fdraft%3D<
 | A workbook | `/workbooks/<workbook id>` |
 | Signals, notifications | `/signals`, `/notifications` |
 
-Any other path opens the server's overview, and any other query parameter is dropped. A link only shows a screen. It cannot send, enroll or delete, and it carries no sign-in.
+Any other path opens the server's overview, and any other query parameter is dropped. An `open` link only shows a screen. It cannot send, enroll or delete, and it carries no sign-in.
 
 - A link for the server the app is connected to opens the screen. If you are signed out, you sign in first and then arrive at the screen.
 - A link for any other server shows the server's full address and asks before connecting. This applies to servers the phone has used before as well. Nothing is sent to that server until you agree. Your session on the current server stays on the phone.
 - This works when the link starts the app and when the app is already running.
 
-Any Android app can register the `opengtm://` scheme, so another app could be offered the same link. The link contains nothing secret.
+Any Android app can register the `opengtm://` scheme, so another app could be offered the same link. An `open` link contains nothing secret. A pairing link carries a one-time code, which is useless without your approval on the computer.
 
 ### Ordinary https links
 
@@ -131,6 +160,8 @@ To use `https://` links for your own server, build the app yourself:
 A page of the server, such as `https://gtm.example.org/agents/42`, then opens the app at that screen, with the same rules as above. The build registers only the screens in the table.
 
 A publisher who wants one app to serve many self-hosted servers can compile in a single link host of their own. A link `https://<link host>/open?server=<origin>&path=<screen>` on a compiled-in host is treated exactly like the `opengtm://` form. That host must serve the two `/.well-known/` files and a page for people who do not have the app. No such host exists for the preview builds.
+
+The QR code shown for [pairing](#pair-a-phone-with-a-computer) is the one other `opengtm://` link, `opengtm://pair?server=<origin>&code=<code>`. It shows the server's address and the code, and sends nothing until you confirm. `https://` links cannot start pairing.
 
 The desktop app does not register `opengtm://`.
 
@@ -267,17 +298,20 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
+- `scripts/test-local-engine.mjs` checks backend selection, prerequisite messages and the container lifecycle against a simulated runtime. Run it with `node --test`.
+- `scripts/smoke-local-engine.mjs` drives a disposable engine through Docker or Podman: import, first start, setup, MCP, stop, restart, encrypted backup, restore onto empty storage and a package update. It uses its own container, volume, image and port `43923`, removes them afterwards and prints its measurements. `scripts/smoke-local-engine-ui.cjs` chooses **This computer** in the Linux desktop window with and without a container runtime. The [Linux engine workflow](../../.github/workflows/native-local-engine.yml) builds the archive for x64 and arm64 and runs all three.
+- `scripts/smoke-local-engine-wsl.mjs` drives the same lifecycle through the Windows backend with a real WSL 2, in its own `OpenGTM-Smoke-*` distribution that it unregisters afterwards. The engine workflow runs it on a Windows runner. WSL 2 distributions share one network namespace, so on a computer with a running engine set `OPENGTM_SMOKE_PRIVATE_NETWORK=1` to keep the disposable engine's ports to itself.
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
 - The [Windows clean install workflow](../../.github/workflows/windows-clean-install.yml) installs a CI-built installer on a new GitHub-hosted Windows machine with WSL 2. `scripts/smoke-clean-install.cjs` drives the installed app through **This computer** and a server opened by address: first administrator, CSV import and export, restart, encrypted backup and restore, and an in-place upgrade from the previous release. It runs after every installer build. Run it only on a disposable machine.
 - `node --test scripts/test-server-import.mjs` checks how the server import reads the env file and hands the keys and archive to the engine.
 - `../../scripts/release/rehearse-compose-to-desktop.sh` imports the backup of a seeded Compose stack into the local runtime image and checks row counts, paused jobs, sign-in and a saved provider key. It requires Docker, Node and the local runtime image.
-- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out, switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
+- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out, switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. It also pairs the phone with a stand-in computer and with the **Pair a phone** panel in a second browser (`e2e/native/pairing.spec.ts`): typed codes and pairing links, confirmation before anything is sent, approval, denial and expiry, and revoking or signing out the paired phone. It cannot show a camera app reading the QR code or handing the link to the app. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
 - The same command runs `e2e/native/mobile-links.spec.ts`, which stands in for the native shell: it delivers the launch URL, `appUrlOpen`, the permission answer, a device token and a tapped notification through the bridge Capacitor's plugins call on Android. It covers link routing when the app is started by a link and when it is running, signed in and signed out, the prompt for another server, the allow-list, and the notification opt-in, registration and sign-out. It cannot show the operating system routing a link or a notification arriving.
-- `bun e2e/native/android-links.smoke.ts --apk ../native/android/app/build/outputs/apk/debug/app-debug.apk` in `apps/web` checks links on an Android emulator or phone attached over adb. It opens `opengtm://` links with `am start`, drives the app's webview over its debugging socket, and uses the device's real Keystore. Add `--app-link-host <host>` for an APK built with `-PopengtmAppLinkHosts`. It clears the app's data on that device. Notification delivery needs a Firebase project or an APNs key and a physical iPhone, and has no automated check.
+- `bun e2e/native/android-links.smoke.ts --apk ../native/android/app/build/outputs/apk/debug/app-debug.apk` in `apps/web` checks links on an Android emulator or phone attached over adb. It opens `opengtm://` links, a pairing link among them, with `am start`, drives the app's webview over its debugging socket, and uses the device's real Keystore. Add `--app-link-host <host>` for an APK built with `-PopengtmAppLinkHosts`. It clears the app's data on that device. Notification delivery needs a Firebase project or an APNs key and a physical iPhone, and has no automated check.
 - `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
 - `node --test scripts/test-update-metadata.mjs` covers the release metadata check, including a renamed installer, a rebuilt one and a missing metadata file.
 - `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.
 - `scripts/smoke-offline.py` exercises setup, Company reads, MCP revocation, inference, and recovery. Run it **only in a disposable, empty** `opengtm-desktop-runtime:local` container with networking disabled, mounting the script read-only and selecting `/usr/local/bin/python` as the entrypoint.
-- The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, device pairing, mobile offline editing, updates, and additional desktop operating systems.
+- The [platform roadmap](../../docs/plans/2026-11-28-desktop-mobile-web-roadmap.md) covers hosted accounts, mobile offline editing, updates, and additional desktop operating systems.
 
 On Windows, starting **This computer** with an updated package upgrades compatible local engine components after verifying the bundled archive. Existing workspaces and login sessions stay in the private WSL database. The updater waits for an idle engine and retains the previous executables under `/opt/opengtm-before-*`.

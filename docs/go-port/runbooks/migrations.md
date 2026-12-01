@@ -52,11 +52,11 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `9`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `10`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
-verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6 to 9
+verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6 to 10
 are additive (new nullable columns and tables; 8 adds `auth_sessions`, 9 adds the `push_devices` table with
-row-level security by workspace like every tenant table): binaries built for the previous schema keep working against
+row-level security by workspace like every tenant table, 10 adds `auth_pairings`): binaries built for the previous schema keep working against
 them, so migrate first and then replace the binaries, with no stopped-writer window.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an
 Alembic database not yet adopted) and `schema version N is below required M; run opengtm-migrate`.
@@ -86,19 +86,15 @@ restore the verified pre-upgrade backup, and restart the matching old applicatio
 Production staging and release acceptance remain tracked in
 [release readiness](https://github.com/debpalash/OpenGTM/issues/120).
 
-## Upgrading to schema 8
+## Upgrading to schemas 8 to 10
 
-Schema 8 adds `auth_sessions` ([device sessions](device-sessions.md)). It comes after the v4.0.0 server release, which
-ships schema 7. The migration only creates a table and two indexes, so there is nothing to back-fill and no
-stopped-writer procedure: run `opengtm-migrate`, then deploy the schema-8 binaries (they refuse to start on schema 7).
-A schema-7 binary keeps working against a schema-8 database during the rollout; the tokens it issues are handled as
-tokens from before the upgrade. Nobody is signed out. See "Tokens issued before the upgrade" in the device-sessions
-runbook for what happens to existing refresh tokens.
-
-## Upgrading to schema 9
-
-Schema 9 adds `push_devices` for phone notifications. It only creates a table and an index: run `opengtm-migrate`,
-then deploy the schema-9 binaries.
+Schema 8 adds `auth_sessions` ([device sessions](device-sessions.md)), schema 9 adds `push_devices` for phone
+notifications and schema 10 adds `auth_pairings` ([device pairing](device-pairing.md)). All three ship in v4.0.0. The migrations only create tables and indexes, so there is nothing to back-fill
+and no stopped-writer procedure of their own: run `opengtm-migrate`, then deploy the schema-10 binaries (they refuse
+to start on an older schema). A binary built for schema 7 keeps working against the newer database during a rollout;
+the tokens it issues are handled as tokens from before the upgrade. Nobody is signed out. See "Tokens issued before
+the upgrade" in the device-sessions runbook for what happens to existing refresh tokens. Upgrading from v3.0.0 still
+follows the stopped-writer procedure below.
 
 ## Python during the canary
 
@@ -126,6 +122,10 @@ docker compose run --rm migrate                                      # bridge 3f
 docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-dir /v3data --dry-run
 docker compose run --rm -v /path/to/v3/data:/v3data:ro migrate import-v3 --data-dir /v3data
 ```
+
+These are the migration steps only. The whole procedure for the v4.0.0 release (stopping v3.0.0, the backup, the
+two secrets a v3.0.0 `.env` lacks, starting the Go stack) is the README section "Upgrade an existing Python
+installation".
 
 ### The bridge (`internal/migrate/bridge/`)
 
