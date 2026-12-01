@@ -1,6 +1,8 @@
 #!/usr/local/bin/python
 """Private desktop runtime (WSL distribution or container). Only this process owns the service lifecycle."""
+from contextlib import suppress
 import fcntl
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -72,7 +74,8 @@ def wait_for(probe):
         try:
             if probe():
                 return
-        except OSError:
+        # A probe of a port nothing listens on yet can connect to itself and read back its own request.
+        except (OSError, HTTPException):
             pass
         time.sleep(0.25)
     raise RuntimeError("A service did not become ready in time")
@@ -167,6 +170,21 @@ def serve():
         ready.unlink(missing_ok=True)
 
 
+def stop_children():
+    for name, child in reversed(children):
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGINT if name == "postgres" else signal.SIGTERM)
+            try:
+                child.wait(timeout=35)
+            except subprocess.TimeoutExpired:
+                pass
+        # Each service leads its own process group. End whatever is left in it: the Playwright server
+        # outlives the browser service and would keep its port from the next start.
+        with suppress(ProcessLookupError):
+            os.killpg(child.pid, signal.SIGKILL)
+        child.wait()
+
+
 def shutdown(*_):
     global stopping
     stopping = True
@@ -199,14 +217,7 @@ def main():
         try:
             serve()
         finally:
-            for name, child in reversed(children):
-                if child.poll() is None:
-                    os.killpg(child.pid, signal.SIGINT if name == "postgres" else signal.SIGTERM)
-                    try:
-                        child.wait(timeout=35)
-                    except subprocess.TimeoutExpired:
-                        os.killpg(child.pid, signal.SIGKILL)
-                        child.wait()
+            stop_children()
             lock.close()
     elif action == "status":
         print("ready" if running() else "stopped")
