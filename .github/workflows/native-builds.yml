@@ -114,6 +114,12 @@ jobs:
           $manifest = Get-Content (Join-Path $target 'resources\engine\manifest.json') | ConvertFrom-Json
           $runtime = Get-FileHash (Join-Path $target 'resources\engine\runtime.tar.gz') -Algorithm SHA256
           if ($runtime.Hash.ToLower() -ne $manifest.sha256) { throw 'The installed runtime does not match its manifest' }
+          # An upgrade starts by renaming every installed file below %TEMP%\nsXXXX.tmp\old-install, which is
+          # longer than the installation directory. A name over the Windows limit there stops the upgrade.
+          $longest = Get-ChildItem $target -Recurse -Force | ForEach-Object { $_.FullName.Substring($target.Length) } |
+            Sort-Object Length -Descending | Select-Object -First 1
+          "Longest installed path: $($longest.Length) characters, $longest"
+          if ($longest.Length -gt 160) { throw 'An installed path is too long for the next upgrade to move' }
       # In-app updates download the installer named in latest.yml and compare it with the digest there.
       - name: Check the update metadata against the installer
         run: node scripts/check-update-metadata.mjs release --version (node -p "require('./package.json').version") --require latest.yml
@@ -126,6 +132,17 @@ jobs:
             apps/native/release/latest.yml
           compression-level: 0
           if-no-files-found: error
+
+  # Installs that installer on a new Windows machine and runs the desktop exit test against it.
+  windows-clean-install:
+    name: Windows clean install
+    needs: windows
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows-clean-install.yml
+    with:
+      installer: this-run
 
   desktop:
     name: Desktop (${{ matrix.target }} ${{ matrix.arch }})

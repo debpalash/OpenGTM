@@ -1,0 +1,547 @@
+name: Windows clean install
+
+# Installs a CI-built Windows installer on a new GitHub-hosted Windows machine and walks the desktop exit test:
+# silent install, the connection picker, This computer on WSL 2 (import, first administrator, CSV import and
+# export, restart, encrypted backup and restore), a second backend opened as a remote server, and an in-place
+# upgrade from the previous release. Every step is reported on its own in the job summary.
+#
+# The Native app previews workflow calls it for the installer it has just built. Run it by hand for another
+# build: `installer` takes the id of a Native app previews run, or the tag of a published desktop release. A
+# draft release is not visible to this workflow's read-only token, so give the run that built it instead.
+on:
+  workflow_call:
+    inputs:
+      installer:
+        description: this-run, a Native app previews run id, a published desktop-v* tag, or empty for the latest build
+        type: string
+        default: ''
+      previous:
+        description: Published desktop release to upgrade from
+        type: string
+        default: desktop-v0.1.20
+  workflow_dispatch:
+    inputs:
+      installer:
+        description: Native app previews run id or published desktop-v* tag. Empty tests the latest successful build.
+        type: string
+        default: ''
+      previous:
+        description: Published desktop release to upgrade from
+        type: string
+        default: desktop-v0.1.20
+  pull_request:
+    paths:
+      - .github/workflows/windows-clean-install.yml
+      - apps/native/scripts/clean-install.ps1
+      - apps/native/scripts/clean-install-diagnostics.ps1
+      - apps/native/scripts/smoke-clean-install.cjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-clean-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Find the installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run-id: ${{ steps.find.outputs.run-id }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INSTALLER: ${{ inputs.installer }}
+        run: |
+          has_installer() {
+            gh api "repos/$GH_REPO/actions/runs/$1/artifacts" \
+              --jq '.artifacts[] | select(.name == "desktop-windows" and (.expired | not)) | .id' | grep -q .
+          }
+          case "$INSTALLER" in
+            this-run)
+              run=$GITHUB_RUN_ID ;;
+            '')
+              run=
+              for candidate in $(gh run list --workflow native-builds.yml --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
+                if has_installer "$candidate"; then run=$candidate; break; fi
+              done
+              test -n "$run" || { echo "No successful Native app previews run still has a desktop-windows artifact" >&2; exit 1; } ;;
+            desktop-v*)
+              version=${INSTALLER#desktop-v}
+              mkdir fetched && cd fetched
+              gh release download "$INSTALLER" --pattern "OpenGTM-$version-Windows-x64.exe" --pattern SHA256SUMS.txt || {
+                echo "Release $INSTALLER is not published. Give the Native app previews run that built it." >&2; exit 1; }
+              sha256sum --check --ignore-missing SHA256SUMS.txt
+              rm SHA256SUMS.txt
+              echo "fetched=true" >> "$GITHUB_OUTPUT"
+              run=$GITHUB_RUN_ID ;;
+            *[!0-9]*)
+              echo "Unexpected installer source $INSTALLER" >&2; exit 1 ;;
+            *)
+              run=$INSTALLER
+              has_installer "$run" || { echo "Run $run has no desktop-windows artifact" >&2; exit 1; } ;;
+          esac
+          echo "run-id=$run" >> "$GITHUB_OUTPUT"
+          echo "Testing the Windows installer of [run $run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run) (${INSTALLER:-latest build})" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.find.outputs.fetched == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows
+          path: fetched/OpenGTM-*-Windows-x64.exe
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  # windows-2025 ships WSL 2 ready to use. windows-2022 needs `wsl --update` first.
+  clean-install:
+    name: Clean install, This computer and a remote server
+    needs: source
+    runs-on: windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      # The smoke script drives Electron through the web app's Playwright.
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-windows
+          path: ${{ runner.temp }}/installer
+          run-id: ${{ needs.source.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Prepare
+        run: |
+          $installer = (Get-ChildItem "$env:RUNNER_TEMP\installer\OpenGTM-*-Windows-x64.exe").FullName
+          $password = 'Ci-' + [guid]::NewGuid()
+          $passphrase = 'Backup-' + [guid]::NewGuid()
+          "::add-mask::$password"
+          "::add-mask::$passphrase"
+          @("OPENGTM_INSTALLER=$installer", "OPENGTM_SMOKE_PASSWORD=$password", "OPENGTM_BACKUP_PASSPHRASE=$passphrase",
+            "OPENGTM_BACKUP_FILE=$env:RUNNER_TEMP\backup\workspace.ogtm",
+            "OPENGTM_SMOKE_OUT=$env:RUNNER_TEMP\clean-install-out") | Add-Content $env:GITHUB_ENV
+          Get-FileHash $installer -Algorithm SHA256 | Format-List Path, Hash
+
+      - id: wsl
+        name: WSL 2 is ready and has no distribution
+        run: |
+          $env:WSL_UTF8 = '1'
+          wsl.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'This runner has no WSL 2 package' }
+          $status = wsl.exe --status | Out-String
+          $status
+          if ($status -notmatch 'Default Version: 2') { throw 'WSL 2 is not the default version' }
+          $existing = wsl.exe --list --quiet
+          if ($LASTEXITCODE -eq 0 -and $existing) { throw "This machine already has WSL distributions: $existing" }
+          $global:LASTEXITCODE = 0
+
+      - id: install
+        name: Install silently with the installer blocked from the network
+        if: ${{ !cancelled() }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          if (Test-Path "$env:LOCALAPPDATA\Programs\OpenGTM") { throw 'OpenGTM is already installed on this machine' }
+          # The outbound rule is only evidence when the firewall enforces it. Prove that with a copy of curl.
+          Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultOutboundAction
+          $probe = Join-Path $env:RUNNER_TEMP 'offline-probe.exe'
+          Copy-Item (Get-Command curl.exe).Source $probe
+          foreach ($program in $probe, $env:OPENGTM_INSTALLER) {
+            New-NetFirewallRule -DisplayName "Offline $(Split-Path $program -Leaf)" -Direction Outbound -Program $program -Action Block | Out-Null
+          }
+          & $probe -sS --max-time 20 -o NUL https://github.com
+          $enforced = $LASTEXITCODE -ne 0
+          $global:LASTEXITCODE = 0
+          "Outbound block enforced for a blocked program: $enforced"
+          "offline=$enforced" >> $env:GITHUB_OUTPUT
+          $code = Install-OpenGTM $env:OPENGTM_INSTALLER
+          if ($code -ne 0) { throw "The installer exited $code" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
+      - id: picker
+        name: Launch the installed app and reach the connection picker
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Invoke-Smoke picker
+
+      - id: local
+        name: This computer imports and starts the engine, creates the administrator, imports and exports a CSV
+        if: ${{ !cancelled() && steps.picker.outcome == 'success' && steps.wsl.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Invoke-Smoke local-setup
+          Assert-Wsl2 $Distribution
+          Assert-EngineStatus ready
+          if (-not (Test-Health $LocalEngine)) { throw 'The local API does not answer on 127.0.0.1:43123' }
+
+      - id: restart
+        name: Stop the engine, shut WSL down, reopen the app with the session and data kept
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        # Normally under a minute. A WSL command that stops answering must not hold the job for its whole limit.
+        timeout-minutes: 15
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Invoke-EngineOk stop | Out-Null
+          Assert-EngineStatus stopped
+          if (Test-Health $LocalEngine) { throw 'The local API still answers after stop' }
+          # A hosted runner cannot reboot. Ending the WSL virtual machine is the closest restart of the engine host.
+          Write-Host 'Shutting WSL down'
+          $shutdown = Invoke-Logged "$env:SystemRoot\System32\wsl.exe" @('--shutdown') 3
+          if ($shutdown.Code -ne 0) { throw "wsl --shutdown exited $($shutdown.Code): $($shutdown.Output)" }
+          Write-Host 'WSL is shut down. Reopening the app.'
+          $env:OPENGTM_SMOKE_EXPECT_SESSION = '1'
+          Invoke-Smoke local-verify
+          Assert-EngineStatus ready
+
+      - id: backup
+        name: Back up the stopped engine into an encrypted file
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Invoke-EngineOk stop | Out-Null
+          Assert-EngineStatus stopped
+          New-Item -ItemType Directory -Force (Split-Path $env:OPENGTM_BACKUP_FILE) | Out-Null
+          Invoke-EngineOk backup $env:OPENGTM_BACKUP_FILE | Out-Null
+          $file = Get-Item $env:OPENGTM_BACKUP_FILE
+          "Backup is $($file.Length) bytes"
+          if ($file.Length -lt 1MB) { throw 'The backup is too small to hold a database' }
+          $marker = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file.FullName), 0, 8)
+          if ($marker -ne 'OGTMBK01') { throw "Unexpected backup header $marker" }
+          if ((Invoke-Engine backup $env:OPENGTM_BACKUP_FILE).Code -eq 0) { throw 'A second backup replaced the existing file' }
+          if ((Get-ChildItem (Split-Path $env:OPENGTM_BACKUP_FILE)).Count -ne 1) { throw 'A partial backup file was left behind' }
+
+      - id: refuse
+        name: Restore refuses a wrong passphrase and an engine that has data
+        if: ${{ !cancelled() && steps.backup.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          $passphrase = $env:OPENGTM_BACKUP_PASSPHRASE
+          $env:OPENGTM_BACKUP_PASSPHRASE = 'Wrong-' + [guid]::NewGuid()
+          if ((Invoke-Engine restore $env:OPENGTM_BACKUP_FILE).Code -eq 0) { throw 'Restore accepted a wrong passphrase' }
+          $env:OPENGTM_BACKUP_PASSPHRASE = $passphrase
+          if ((Invoke-Engine restore $env:OPENGTM_BACKUP_FILE).Code -eq 0) { throw 'Restore accepted an engine that already has data' }
+          Invoke-Distribution $Distribution /usr/bin/test ! -e /var/lib/opengtm-desktop/restore-pending | Out-Null
+
+      - id: restore
+        name: Restore the backup into a newly imported engine and read the records back
+        if: ${{ !cancelled() && steps.backup.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          # A new machine has neither the distribution nor its disk.
+          wsl.exe --unregister $Distribution
+          if ($LASTEXITCODE -ne 0) { throw "wsl --unregister exited $LASTEXITCODE" }
+          Remove-Item "$env:LOCALAPPDATA\OpenGTM" -Recurse -Force
+          Invoke-EngineOk restore $env:OPENGTM_BACKUP_FILE | Out-Null
+          Invoke-Distribution $Distribution /usr/bin/test -d /var/lib/opengtm-desktop/restore-pending | Out-Null
+          Invoke-EngineOk start | Out-Null
+          Assert-EngineStatus ready
+          Invoke-Distribution $Distribution /usr/bin/test -e /var/lib/opengtm-desktop/jobs-paused | Out-Null
+          Invoke-Distribution $Distribution /usr/bin/test ! -e /var/lib/opengtm-desktop/worker.log | Out-Null
+          Invoke-Smoke local-verify
+
+      - id: resume
+        name: Resume restored jobs
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Invoke-EngineOk stop | Out-Null
+          Invoke-EngineOk resume-restored-jobs | Out-Null
+          Invoke-EngineOk start | Out-Null
+          Assert-EngineStatus ready
+          Invoke-Distribution $Distribution /usr/bin/test ! -e /var/lib/opengtm-desktop/jobs-paused | Out-Null
+          Invoke-Distribution $Distribution /usr/bin/test -e /var/lib/opengtm-desktop/worker.log | Out-Null
+
+      # A Windows runner has no Linux container host and cannot reach another job's services. The reachable
+      # backend is a second, separately imported copy of the release runtime with its own database, served
+      # on another port and opened by address with its setup token, as any server is.
+      - id: remote
+        name: With the local engine stopped, set up, import and export on a server opened by address
+        if: ${{ !cancelled() && steps.picker.outcome == 'success' && steps.wsl.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          if (wsl.exe --list --quiet | Where-Object { $_.Trim() -eq $Distribution }) {
+            Invoke-EngineOk stop | Out-Null
+            Assert-EngineStatus stopped
+          }
+          if (Test-Health $LocalEngine) { throw 'The local engine still answers' }
+          $name = 'OpenGTM-CI-Remote'
+          $origin = 'http://127.0.0.1:43223'
+          $runtime = Join-Path (Get-InstallDirectory) 'resources\engine\runtime.tar.gz'
+          wsl.exe --import $name (Join-Path $env:RUNNER_TEMP 'remote-distribution') $runtime --version 2
+          if ($LASTEXITCODE -ne 0) { throw "wsl --import exited $LASTEXITCODE" }
+          $entry = @'
+          import sys
+          sys.path.insert(0, "/opt/opengtm")
+          import engine
+          engine.PORT = 43223
+          sys.argv = sys.argv[1:]
+          engine.main()
+          '@
+          $entry | wsl.exe --distribution $name --user root --exec /usr/bin/tee /opt/opengtm-remote.py | Out-Null
+          Start-Process wsl.exe -WindowStyle Hidden -ArgumentList "--distribution $name --user root --exec /usr/local/bin/python /opt/opengtm-remote.py /opt/opengtm/engine.py serve"
+          $deadline = (Get-Date).AddMinutes(6)
+          while (-not (Test-Health $origin)) {
+            if ((Get-Date) -gt $deadline) { throw 'The remote backend did not become healthy' }
+            Start-Sleep -Seconds 3
+          }
+          if (Test-Health $LocalEngine) { throw 'The remote backend answers on the local engine address' }
+          $token = Invoke-Distribution $name /opt/opengtm/engine.py setup-token
+          "::add-mask::$token"
+          $env:OPENGTM_TEST_SERVER = $origin
+          $env:OPENGTM_SETUP_TOKEN = $token
+          # A profile of its own: the default one would reopen This computer, its last connection.
+          $env:OPENGTM_SMOKE_PROFILE = Join-Path $env:RUNNER_TEMP 'remote-profile'
+          Invoke-Smoke remote-setup
+          $env:OPENGTM_SMOKE_EXPECT_SESSION = '1'
+          Invoke-Smoke remote-verify
+          if (wsl.exe --list --quiet | Where-Object { $_.Trim() -eq $Distribution }) { Assert-EngineStatus stopped }
+
+      - name: Summarize
+        if: ${{ always() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          $steps = $env:STEPS | ConvertFrom-Json
+          $names = [ordered]@{
+            wsl = 'WSL 2 ready on the runner as shipped'
+            install = "Silent install, files and runtime hash (installer blocked from the network: $($steps.install.outputs.offline))"
+            picker = 'Installed app opens the connection picker'
+            local = 'This computer: WSL 2 import, start, first administrator and workspace, CSV import and export'
+            restart = 'Engine stop, WSL shutdown, app reopened with session and records kept'
+            backup = 'Encrypted backup of the stopped engine'
+            refuse = 'Restore refuses a wrong passphrase and a non-empty engine'
+            restore = 'Restore into a newly imported engine, records read back'
+            resume = 'Resume restored jobs'
+            remote = 'Remote server with the local engine stopped: setup token, CSV import and export, session kept'
+          }
+          $lines = @('### Clean install', '', '| Step | Result |', '| --- | --- |')
+          foreach ($id in $names.Keys) {
+            $outcome = if ($steps.$id) { $steps.$id.outcome } else { 'not run' }
+            $lines += "| $($names[$id]) | $outcome |"
+          }
+          $lines | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Collect engine logs
+        if: ${{ failure() }}
+        continue-on-error: true
+        run: |
+          $env:WSL_UTF8 = '1'
+          wsl.exe --list --verbose
+          Get-Content "$env:LOCALAPPDATA\OpenGTM\engine-startup.log" -Tail 80 -ErrorAction SilentlyContinue
+          foreach ($name in 'OpenGTM-Desktop', 'OpenGTM-CI-Remote') {
+            wsl.exe --distribution $name --user root --exec /bin/sh -c 'cd /var/lib/opengtm-desktop && ls -la && tail -n 40 *.log'
+          }
+          Copy-Item "$env:LOCALAPPDATA\OpenGTM\engine-startup.log" $env:OPENGTM_SMOKE_OUT -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: clean-install-evidence
+          path: ${{ runner.temp }}/clean-install-out
+          retention-days: 14
+          if-no-files-found: ignore
+
+  upgrade:
+    name: Upgrade in place from the previous release
+    needs: source
+    runs-on: windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PREVIOUS: ${{ inputs.previous || 'desktop-v0.1.20' }}
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-windows
+          path: ${{ runner.temp }}/installer
+          run-id: ${{ needs.source.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Download the previous release and check its published hash
+        run: |
+          if ($env:PREVIOUS -notmatch '^desktop-v(\d+\.\d+\.\d+)$') { throw "Unexpected previous release $env:PREVIOUS" }
+          $name = "OpenGTM-$($Matches[1])-Windows-x64.exe"
+          $directory = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\previous"
+          $base = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$env:PREVIOUS"
+          curl.exe -fsSL --retry 3 -o "$directory\$name" "$base/$name"
+          if ($LASTEXITCODE -ne 0) { throw "Could not download $name" }
+          curl.exe -fsSL --retry 3 -o "$directory\SHA256SUMS.txt" "$base/SHA256SUMS.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download SHA256SUMS.txt' }
+          $expected = (Select-String -Path "$directory\SHA256SUMS.txt" -SimpleMatch $name).Line.Split(' ')[0]
+          $actual = (Get-FileHash "$directory\$name" -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "$name is $actual, the release lists $expected" }
+          $installer = (Get-ChildItem "$env:RUNNER_TEMP\installer\OpenGTM-*-Windows-x64.exe").FullName
+          $password = 'Ci-' + [guid]::NewGuid()
+          "::add-mask::$password"
+          @("OPENGTM_PREVIOUS_INSTALLER=$directory\$name", "OPENGTM_INSTALLER=$installer", "OPENGTM_SMOKE_PASSWORD=$password",
+            "OPENGTM_SMOKE_OUT=$env:RUNNER_TEMP\clean-install-out") | Add-Content $env:GITHUB_ENV
+
+      - id: previous
+        name: Install the previous release, create a workspace and import a CSV
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          $code = Install-OpenGTM $env:OPENGTM_PREVIOUS_INSTALLER
+          if ($code -ne 0) { throw "The previous installer exited $code" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_PREVIOUS_INSTALLER) | Out-Null
+          Invoke-Smoke local-setup
+          Assert-EngineStatus ready
+          "Engine components before the upgrade: $(Invoke-Distribution $Distribution /bin/cat /opt/opengtm/.components-version)"
+
+      - id: upgrade
+        name: Install the new release over it with the app closed and the engine running
+        if: ${{ !cancelled() && steps.previous.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          $code = Install-OpenGTM $env:OPENGTM_INSTALLER
+          if ($code -ne 0) { throw "The installer exited $code over the previous release" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
+      - id: updated
+        name: Reopen This computer, engine components updated, session and records kept
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          $manifest = Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER)
+          $env:OPENGTM_SMOKE_EXPECT_SESSION = '1'
+          Invoke-Smoke local-verify
+          Assert-EngineStatus ready
+          $components = Invoke-Distribution $Distribution /bin/cat /opt/opengtm/.components-version
+          $package = Invoke-Distribution $Distribution /bin/cat /opt/opengtm/.package-sha256
+          "Engine components after the upgrade: $components"
+          if ($components -ne $manifest.componentVersion -or $package -ne $manifest.sha256) { throw 'The engine components were not updated' }
+          Invoke-Distribution $Distribution /bin/ls /opt
+
+      - id: running
+        name: Install again while the app window is open
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Start-Process (Join-Path (Get-InstallDirectory) 'OpenGTM.exe')
+          Start-Sleep -Seconds 20
+          "OpenGTM processes before: $((Get-Process OpenGTM -ErrorAction SilentlyContinue).Count)"
+          $code = Install-OpenGTM $env:OPENGTM_INSTALLER
+          "OpenGTM processes after: $((Get-Process OpenGTM -ErrorAction SilentlyContinue).Count)"
+          Stop-OpenGTMApp
+          if ($code -ne 0) { throw "The installer exited $code while the app was open" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
+      # An agent client keeps resources\engine\opengtm.exe running as its MCP server. This step records what
+      # the installer does then. It does not fail the job.
+      - id: held
+        name: Install again while the bundled CLI is serving an agent
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          $start = [Diagnostics.ProcessStartInfo]::new((Join-Path (Get-InstallDirectory) 'resources\engine\opengtm.exe'))
+          foreach ($argument in '--endpoint', 'https://example.invalid/mcp', 'mcp') { $start.ArgumentList.Add($argument) }
+          $start.RedirectStandardInput = $true
+          $start.UseShellExecute = $false
+          $start.Environment['OPENGTM_MCP_TOKEN'] = 'held-open'
+          $holder = [Diagnostics.Process]::Start($start)
+          Start-Sleep -Seconds 5
+          if ($holder.HasExited) { throw "The CLI exited $($holder.ExitCode) before the installer ran" }
+          $code = Install-OpenGTM $env:OPENGTM_INSTALLER
+          "code=$code" >> $env:GITHUB_OUTPUT
+          "The CLI is still running: $(-not $holder.HasExited)"
+          if (-not $holder.HasExited) { $holder.Kill() }
+          Get-ChildItem (Get-InstallDirectory) -Recurse -File | Measure-Object -Property Length -Sum | Format-List Count, Sum
+          if ($code -ne 0) { throw "The installer exited $code while opengtm.exe was running" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
+      # A program outside the installation, such as a virus scanner, can keep a file from being moved.
+      - id: blocked
+        name: An installer that cannot move an old file exits 2 and keeps the installation
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Stop-OpenGTMApp
+          $file = Join-Path (Get-InstallDirectory) 'resources\app.asar'
+          $stream = [IO.File]::Open($file, 'Open', 'Read', 'Read')
+          try { $code = Install-OpenGTM $env:OPENGTM_INSTALLER } finally { $stream.Dispose() }
+          if ($code -ne 2) { throw "The installer exited $code with a file it could not move, expected 2" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
+      - id: recover
+        name: Install once more with nothing running and read the records back
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Stop-OpenGTMApp
+          Get-Process opengtm -ErrorAction SilentlyContinue | Stop-Process -Force
+          $code = Install-OpenGTM $env:OPENGTM_INSTALLER
+          if ($code -ne 0) { throw "The installer exited $code" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+          Invoke-Smoke local-verify
+          Assert-EngineStatus ready
+
+      - name: Summarize
+        if: ${{ always() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          $steps = $env:STEPS | ConvertFrom-Json
+          $names = [ordered]@{
+            previous = "Install $env:PREVIOUS, This computer, first administrator, CSV import and export"
+            upgrade = 'Installer exits 0 over the previous release (app closed, engine running)'
+            updated = 'This computer after the upgrade: components updated, session and records kept'
+            running = 'Installer exits 0 while the app window is open'
+            held = "Installer exits 0 while the bundled CLI is running (informational, exit code $($steps.held.outputs.code))"
+            blocked = 'Installer exits 2 without waiting when an old file cannot be moved'
+            recover = 'Installer exits 0 afterwards with nothing running, records kept'
+          }
+          $lines = @('### In-place upgrade', '', '| Step | Result |', '| --- | --- |')
+          foreach ($id in $names.Keys) {
+            $outcome = if ($steps.$id) { $steps.$id.outcome } else { 'not run' }
+            $lines += "| $($names[$id]) | $outcome |"
+          }
+          $lines | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Collect engine logs
+        if: ${{ failure() }}
+        continue-on-error: true
+        run: |
+          $env:WSL_UTF8 = '1'
+          wsl.exe --list --verbose
+          Get-Content "$env:LOCALAPPDATA\OpenGTM\engine-startup.log" -Tail 80 -ErrorAction SilentlyContinue
+          wsl.exe --distribution OpenGTM-Desktop --user root --exec /bin/sh -c 'cd /var/lib/opengtm-desktop && ls -la && tail -n 40 *.log'
+          Copy-Item "$env:LOCALAPPDATA\OpenGTM\engine-startup.log" $env:OPENGTM_SMOKE_OUT -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: upgrade-evidence
+          path: ${{ runner.temp }}/clean-install-out
+          retention-days: 14
+          if-no-files-found: ignore
