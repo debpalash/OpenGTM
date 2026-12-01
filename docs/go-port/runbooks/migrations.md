@@ -52,11 +52,11 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `9`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `10`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
-verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6 to 9
+verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6 to 10
 are additive (new nullable columns and tables; 8 adds `auth_sessions`, 9 adds the `push_devices` table with
-row-level security by workspace like every tenant table): binaries built for the previous schema keep working against
+row-level security by workspace like every tenant table, 10 adds `auth_pairings`): binaries built for the previous schema keep working against
 them, so migrate first and then replace the binaries, with no stopped-writer window.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an
 Alembic database not yet adopted) and `schema version N is below required M; run opengtm-migrate`.
@@ -86,11 +86,11 @@ restore the verified pre-upgrade backup, and restart the matching old applicatio
 Production staging and release acceptance remain tracked in
 [release readiness](https://github.com/debpalash/OpenGTM/issues/120).
 
-## Upgrading to schemas 8 and 9
+## Upgrading to schemas 8 to 10
 
-Schema 8 adds `auth_sessions` ([device sessions](device-sessions.md)) and schema 9 adds `push_devices` for phone
-notifications. Both ship in v4.0.0. The migrations only create tables and indexes, so there is nothing to back-fill
-and no stopped-writer procedure of their own: run `opengtm-migrate`, then deploy the schema-9 binaries (they refuse
+Schema 8 adds `auth_sessions` ([device sessions](device-sessions.md)), schema 9 adds `push_devices` for phone
+notifications and schema 10 adds `auth_pairings` ([device pairing](device-pairing.md)). All three ship in v4.0.0. The migrations only create tables and indexes, so there is nothing to back-fill
+and no stopped-writer procedure of their own: run `opengtm-migrate`, then deploy the schema-10 binaries (they refuse
 to start on an older schema). A binary built for schema 7 keeps working against the newer database during a rollout;
 the tokens it issues are handled as tokens from before the upgrade. Nobody is signed out. See "Tokens issued before
 the upgrade" in the device-sessions runbook for what happens to existing refresh tokens. Upgrading from v3.0.0 still

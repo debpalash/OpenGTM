@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
-import { ArrowRight, Database, Globe, Laptop, LoaderCircle, Server } from "lucide-react"
+import { ArrowRight, Database, Globe, Laptop, LoaderCircle, Server, Smartphone } from "lucide-react"
+import { openPairing } from "@/lib/deep-link-runtime"
+import { mobileSession } from "@/lib/mobile-session"
 import { connectTo, lastDesktopConnection, savedServers } from "@/lib/native-connection"
 import "./connections.css"
 import { ServerInstaller } from "./server-install"
@@ -44,6 +46,8 @@ export function ConnectionPicker() {
         <Globe /><span><strong>OpenGTM Cloud</strong><small>{cloud}</small></span><ArrowRight /></button>}
       {engine?.installServer && <button disabled={!!busy} className="gtm-connect-row" onClick={() => setInstalling(true)}>
         <Server /><span>Install on a server via SSH</span><ArrowRight /></button>}
+      {mobileSession() && <button type="button" disabled={!!busy} className="gtm-connect-row" onClick={() => openPairing()}>
+        <Smartphone /><span><strong>Pair with a computer</strong><small>Use a code instead of your password</small></span><ArrowRight /></button>}
       </div>
       <form onSubmit={submit}>
         <label htmlFor="gtm-server"><Server size={16} /> Connect to a server</label>

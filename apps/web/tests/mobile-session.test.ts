@@ -83,6 +83,26 @@ test("a failed write keeps the session for this launch and later writes still ru
   } finally { warn.mockRestore() }
 })
 
+test("pairing stores a session for any server, and reports a store that refuses it", async () => {
+  const other = "yupcha_token:https://other.example.org"
+  const store = fakeStore()
+  const vault = await openMobileSession(store, KEY)
+  expect(await vault.readFor(other)).toBeNull()
+  await vault.storeFor(other, { ...session, token: "paired" })
+  expect(await vault.readFor(other)).toEqual({ ...session, token: "paired" })
+  expect(vault.read()).toBeNull()
+  // For the connected server the session is served at once.
+  await vault.storeFor(KEY, session)
+  expect(vault.read()).toEqual(session)
+
+  store.failWrites = true
+  await expect(vault.storeFor(KEY, { ...session, token: "lost" })).rejects.toThrow()
+  expect(vault.read()).toEqual(session)
+  store.failWrites = false
+  await vault.storeFor(KEY, { ...session, token: "access-2" })
+  expect((await vault.readFor(KEY))?.token).toBe("access-2")
+})
+
 test("launch with no open connection reports the remembered server", async () => {
   const store = fakeStore({ [ACTIVE_CONNECTION]: "https://gtm.example.org" })
   expect(await startMobileSession(null, "yupcha_token", store)).toBe("https://gtm.example.org")

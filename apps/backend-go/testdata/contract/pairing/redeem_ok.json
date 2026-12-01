@@ -1,0 +1,23 @@
+{
+  "request": {
+    "body": {
+      "claim_token": "<redacted>"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/auth/pairing/redeem"
+  },
+  "response": {
+    "body": {
+      "access_token": "<redacted>",
+      "refresh_token": "<redacted>",
+      "token_type": "bearer"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "request": {
+    "body": {
+      "code": "<redacted>",
+      "device_label": "Pixel 9",
+      "device_platform": "android"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/auth/pairing/claim"
+  },
+  "response": {
+    "body": {
+      "claim_token": "<redacted>",
+      "expires_at": "2026-11-30T17:33:49Z",
+      "poll_interval": 2,
+      "verification_code": "748206"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

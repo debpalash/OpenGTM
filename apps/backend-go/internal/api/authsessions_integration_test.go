@@ -29,6 +29,8 @@ import (
 type sessEnv struct {
 	env
 	exec func(sql string, args ...any)
+	// recordedPath rewrites a request path before it is written to a fixture (generated ids).
+	recordedPath func(string) string
 }
 
 func newSessEnv(t *testing.T, grace time.Duration) sessEnv {
@@ -110,13 +112,23 @@ func sessionID(t *testing.T, tok string) string {
 	return c.SessionID
 }
 
-// check compares a response with its recorded fixture, or records it when CONTRACT_RECORD=1.
+// check compares a response with its recorded fixture under sessions/, or records it when CONTRACT_RECORD=1.
 func (e sessEnv) check(t *testing.T, name, method, path, ctype, body string, hdr map[string]string, opts ...contract.Option) contract.Resp {
+	t.Helper()
+	return e.checkIn(t, "sessions", name, method, path, ctype, body, hdr, opts...)
+}
+
+// checkIn is check for the fixture area (directory) area. The recorded request path is the one sent, so a path
+// holding a generated id is recorded through recordedPath.
+func (e sessEnv) checkIn(t *testing.T, area, name, method, path, ctype, body string, hdr map[string]string, opts ...contract.Option) contract.Resp {
 	t.Helper()
 	_, got := e.do(method, path, ctype, body, hdr)
 	if os.Getenv("CONTRACT_RECORD") != "1" {
-		contract.AssertEqual(t, got, contract.Load(t, "sessions/"+name).Response, opts...)
+		contract.AssertEqual(t, got, contract.Load(t, area+"/"+name).Response, opts...)
 		return got
+	}
+	if e.recordedPath != nil {
+		path = e.recordedPath(path)
 	}
 	reqHeaders := map[string]string{}
 	if ctype != "" {
@@ -153,7 +165,7 @@ func (e sessEnv) check(t *testing.T, name, method, path, ctype, body string, hdr
 	if err := enc.Encode(fx); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join("..", "..", "testdata", "contract", "sessions")
+	dir := filepath.Join("..", "..", "testdata", "contract", area)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +178,7 @@ func (e sessEnv) check(t *testing.T, name, method, path, ctype, body string, hdr
 // redact replaces issued and presented tokens, as the FastAPI recorder does.
 func redact(v any) {
 	if m, ok := v.(map[string]any); ok {
-		for _, k := range []string{"access_token", "refresh_token"} {
+		for _, k := range []string{"access_token", "refresh_token", "claim_token", "code"} {
 			if _, has := m[k]; has {
 				m[k] = "<redacted>"
 			}

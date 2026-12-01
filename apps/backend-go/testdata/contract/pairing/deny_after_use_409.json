@@ -1,0 +1,19 @@
+{
+  "request": {
+    "body": null,
+    "headers": {
+      "Authorization": "<redacted>"
+    },
+    "method": "POST",
+    "path": "/auth/pairing/{pairing_id}/deny"
+  },
+  "response": {
+    "body": {
+      "detail": "Pairing cannot be denied now"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 409
+  }
+}

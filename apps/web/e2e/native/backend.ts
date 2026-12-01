@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
 import { defaultFor, fixtureFor } from "../a11y/fixtures/routes"
@@ -8,8 +9,9 @@ import { defaultFor, fixtureFor } from "../a11y/fixtures/routes"
  * It implements the auth contract of apps/backend-go (/auth/token, /auth/refresh,
  * /auth/logout, access tokens that expire, and device sessions: every sign-in is
  * a session whose tokens stop working when it is revoked, see
- * docs/go-port/runbooks/device-sessions.md) and answers /api/** from the a11y
- * fixtures. It is not the Go API: use e2e/real for that.
+ * docs/go-port/runbooks/device-sessions.md), pairs a phone with a signed-in
+ * session (docs/go-port/runbooks/device-pairing.md) and answers /api/** from
+ * the a11y fixtures. It is not the Go API: use e2e/real for that.
  */
 
 export const USER = { username: "admin", password: "correct-horse-battery" }
@@ -25,6 +27,16 @@ export interface DeviceSession {
   revoked: boolean
 }
 const REFRESH_TTL_MS = 14 * 24 * 3600_000
+const PAIRING_TTL_MS = 5 * 60_000
+const CODE_SYMBOLS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+const randomCode = () => Array.from(randomBytes(12), byte => CODE_SYMBOLS[byte & 31]).join("")
+
+/** A pairing challenge (apps/backend-go/internal/api/authpairing.go). */
+interface PairingRow {
+  id: string; code: string; owner: string; expires: number
+  status: "pending" | "claimed" | "approved" | "used" | "denied" | "cancelled"
+  device_label: string; platform: string; claim: string; verification: string
+}
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
 
@@ -50,11 +62,13 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
   const issuer = Math.random().toString(36).slice(2)
   const devices = new Map<string, Record<string, unknown>>() // push token -> registration
 
-  const signIn = (label: string, platform: string): DeviceSession => {
+  const pairings: PairingRow[] = []
+
+  const signIn = (label: string, platform: string, method = "pwd"): DeviceSession => {
     const id = `session-${++serial}`
     const session: DeviceSession = {
       id, device_label: label, platform: ["web", "desktop", "ios", "android"].includes(platform) ? platform : "unknown",
-      auth_method: "pwd", workspace_id: null, created_at: iso(now()), last_used_at: iso(now()),
+      auth_method: method, workspace_id: null, created_at: iso(now()), last_used_at: iso(now()),
       expires_at: iso(now() + REFRESH_TTL_MS), gen: 1, revoked: false
     }
     sessions.set(id, session)
@@ -99,6 +113,71 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
     const issued = access.get(bearer)
     const session = issued && issued.expires > now() ? sessions.get(issued.sid) : undefined
     return session && !session.revoked ? session : null
+  }
+
+  const pairingOut = (row: PairingRow) => {
+    const open = row.status === "pending" || row.status === "claimed" || row.status === "approved"
+    const status = open && row.expires <= now() ? "expired" : row.status
+    return {
+      id: row.id, status, device_label: row.device_label, platform: row.platform,
+      verification_code: status === "claimed" || status === "approved" ? row.verification : null,
+      expires_at: iso(row.expires), poll_interval: 2
+    }
+  }
+
+  /** The phone's two calls, which carry no identity. */
+  const pairingPhone = (path: string, input: Record<string, unknown>): [number, unknown] => {
+    if (path === "/auth/pairing/claim") {
+      const typed = String(input.code ?? "").toUpperCase().replace(/[\s-]/g, "")
+      const row = pairings.find(item => item.code === typed)
+      if (!row) return [404, { detail: "Pairing code is not valid" }]
+      if (row.status === "cancelled" || (row.status === "pending" && row.expires <= now())) return [410, { detail: "Pairing code has expired" }]
+      if (row.status !== "pending") return [409, { detail: "Pairing code was already used" }]
+      Object.assign(row, {
+        status: "claimed", claim: `claim-${issuer}-${++serial}`, verification: String(100_000 + (serial * 7919) % 900_000),
+        device_label: String(input.device_label ?? ""), platform: String(input.device_platform ?? "unknown"), expires: now() + PAIRING_TTL_MS
+      })
+      return [200, { claim_token: row.claim, verification_code: row.verification, expires_at: iso(row.expires), poll_interval: 2 }]
+    }
+    const row = pairings.find(item => item.claim !== "" && item.claim === input.claim_token)
+    if (!row) return [404, { detail: "Pairing code is not valid" }]
+    if (row.status === "used") return [409, { detail: "Pairing code was already used" }]
+    if (row.status === "denied" || row.status === "cancelled") return [403, { detail: "Pairing was denied" }]
+    if (row.expires <= now()) return [410, { detail: "Pairing code has expired" }]
+    if (row.status !== "approved") return [202, { status: "pending", poll_interval: 2 }]
+    // Approval counts only while the approving session is still signed in.
+    if (sessions.get(row.owner)?.revoked !== false) {
+      row.status = "denied"
+      return [403, { detail: "Pairing was denied" }]
+    }
+    row.status = "used"
+    return [200, mint(signIn(row.device_label, row.platform, "pairing"))]
+  }
+
+  /** The routes of the signed-in session that shows a code. Another session's challenge does not exist. */
+  const pairingOwner = (method: string, path: string, current: DeviceSession): [number, unknown] => {
+    if (path === "/auth/pairing" && method === "POST") {
+      for (const row of pairings) {
+        if (row.owner === current.id && ["pending", "claimed", "approved"].includes(row.status)) row.status = "cancelled"
+      }
+      const row: PairingRow = {
+        id: `pairing-${++serial}`, code: randomCode(), owner: current.id, expires: now() + PAIRING_TTL_MS,
+        status: "pending", device_label: "", platform: "unknown", claim: "", verification: ""
+      }
+      pairings.push(row)
+      return [201, { ...pairingOut(row), code: row.code }]
+    }
+    const [, id, action] = /^\/auth\/pairing\/([^/]+)(?:\/(approve|deny))?$/.exec(path) ?? []
+    const row = pairings.find(item => item.id === id && item.owner === current.id)
+    if (!row) return [404, { detail: "Pairing not found" }]
+    if (!action) return [200, pairingOut(row)]
+    const { status } = pairingOut(row)
+    if (status === "expired") return [410, { detail: "Pairing has expired" }]
+    if (action === "approve" ? status !== "claimed" : !["pending", "claimed", "approved"].includes(status)) {
+      return [409, { detail: `Pairing cannot be ${action === "approve" ? "approved" : "denied"} now` }]
+    }
+    row.status = action === "approve" ? "approved" : "denied"
+    return [200, pairingOut(row)]
   }
 
   const body = (req: IncomingMessage) => new Promise<string>(resolve => {
@@ -156,6 +235,12 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
       return void res.end()
     }
 
+    if ((path === "/auth/pairing/claim" || path === "/auth/pairing/redeem") && req.method === "POST") {
+      let input: Record<string, unknown> = {}
+      try { input = JSON.parse(text) } catch { /* answered as an unknown code */ }
+      return send(...pairingPhone(path, input))
+    }
+
     // EventSource cannot send headers: a single-use ticket authenticates the stream.
     if (path === "/api/events" && req.method === "GET") {
       seen.push({ method: "GET", path, origin, authorization, status: url.searchParams.has("ticket") ? 200 : 401 })
@@ -187,6 +272,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
       res.writeHead(204)
       return void res.end()
     }
+    if (path === "/auth/pairing" || path.startsWith("/auth/pairing/")) return send(...pairingOwner(req.method ?? "", path, current))
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
     // The push contract of apps/backend-go (internal/api/pushroutes.go).
     if (path === "/api/push/config") {
@@ -208,6 +294,12 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
+  async function asOwner<T>(token: string, method: string, path: string): Promise<T> {
+    const response = await fetch(origin + path, { method, headers: { Authorization: `Bearer ${token}` } })
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`)
+    return await response.json() as T
+  }
+
   return {
     origin,
     seen,
@@ -224,6 +316,12 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
     revoke() { for (const session of sessions.values()) session.revoked = true },
     /** Every device session the server knows, revoked ones included. */
     sessions: () => [...sessions.values()],
+    /** The signed-in session holding `token` shows a code, as Settings, Devices, Pair a phone does. */
+    showCode: (token: string) => asOwner<{ id: string; code: string }>(token, "POST", "/auth/pairing"),
+    /** That session reads, approves or declines its challenge. */
+    pairing: (token: string, id: string, action?: "approve" | "deny") =>
+      asOwner<{ status: string; verification_code: string | null; device_label: string; platform: string }>(
+        token, action ? "POST" : "GET", `/auth/pairing/${id}${action ? `/${action}` : ""}`),
     /** Another device of the same user signs in; returns its session and tokens. */
     signInElsewhere(label: string, platform: string) {
       const session = signIn(label, platform)

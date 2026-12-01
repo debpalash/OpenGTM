@@ -1,18 +1,24 @@
 // Links that open the phone app at a screen of a particular server.
 //
 //   opengtm://open?server=https://gtm.example.org&path=/agents/42
+//   opengtm://pair?server=https://gtm.example.org&code=<one-time code>
 //   https://gtm.example.org/agents/42            (a host compiled into the app)
 //   https://<link host>/open?server=...&path=... (a host compiled into the app)
 //
-// A link is untrusted input: anyone can put one in a message or a web page. It
-// can only name a server and one of the screens below. It never carries a
-// credential, never performs an action, and a server other than the one the app
-// is connected to is opened only after the user confirms it (see decideLink).
+// A link is untrusted input: anyone can put one in a message or a web page. An
+// `open` link can only name a server and one of the screens below. It never
+// carries a credential, never performs an action, and a server other than the
+// one the app is connected to is opened only after the user confirms it (see
+// decideLink). A `pair` link is what the QR code under Settings -> Devices
+// holds: a server and a one-time code. Nothing is sent to that server until the
+// user, shown its full address, confirms (see parsePairLink).
 
 import { serverOrigin } from "./native-connection"
+import { PAIRING_LINK, parsePairingLink } from "./pairing"
 
 export const LINK_SCHEME = "opengtm:"
 const LINK_HOST = "open"
+const PAIR_HOST = "pair"
 const MAX_LINK_LENGTH = 2048
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -94,6 +100,20 @@ export function parseDeepLink(raw: string | null | undefined): DeepLink | null {
   if (url.pathname === `/${LINK_HOST}` && url.searchParams.has("server")) return named()
   // Otherwise the link is a page of the server itself.
   return build(origin(url.origin), url.pathname + url.search, url.searchParams.get("workspace"))
+}
+
+/**
+ * Parse a pairing link handed to the app by the operating system. Null for
+ * anything else. Only the custom scheme carries one: no https link and no
+ * notification can start pairing.
+ */
+export function parsePairLink(raw: string | null | undefined): { server: string; code: string } | null {
+  if (typeof raw !== "string" || !raw || raw.length > MAX_LINK_LENGTH) return null
+  let url: URL
+  try { url = new URL(raw) } catch { return null }
+  if (url.protocol !== LINK_SCHEME || url.username || url.password || url.port) return null
+  if ((url.host || url.pathname.replace(/^\/+/, "")) !== PAIR_HOST) return null
+  return parsePairingLink(PAIRING_LINK + url.search)
 }
 
 /** What a tapped notification points at: the same fields, already separated. */

@@ -46,13 +46,16 @@ limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evi
 - Phone apps: stay signed in across restarts, keep outreach drafts through lost connectivity with conflict review,
   open from `opengtm://` links, and opt-in notifications for apps built with the operator's own Firebase or APNs
   credentials (schema 9). A signed-out or revoked device is sent nothing.
+- Device pairing: **Settings → Devices → Pair a phone** shows a one-time code and QR code; the phone claims it and
+  gets a device session of its own once the computer approves (schema 10,
+  `docs/go-port/runbooks/device-pairing.md`). Needs an HTTPS server the phone can reach.
 - `opengtm engine import-server` moves a Compose installation's backup into a new Windows Desktop engine. Its
   scripted rehearsal has not completed a run.
 - Native Go runtime (#115): API (with the web UI embedded), worker, scheduler, MCP server, `opengtm-migrate` and
   `opengtm-seed`. PostgreSQL with forced workspace row-level security owns the data and the durable job queue;
   Redis carries live progress. The Python browser service is kept for Playwright and browser-dependent scraping.
 - `opengtm-migrate` (goose): applies the schema from an empty database, or adopts a database at Alembic revision
-  `e7b2c4d6f8a0`, then applies Go migrations (nine in this release). Migrations are forward-only. See
+  `e7b2c4d6f8a0`, then applies Go migrations (ten in this release). Migrations are forward-only. See
   `docs/go-port/runbooks/migrations.md`.
 - First-run setup: the first admin is created in the UI (`/setup`, `POST /auth/setup`) with a one-time setup token
   logged by `api-go`; there is no default admin account. Opt-in `demo` Compose profile seeds a demo workbook.

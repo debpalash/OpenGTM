@@ -1,6 +1,6 @@
 /**
- * Deep links on a real Android device or emulator, end to end: the operating
- * system resolves the link to the installed debug app, and the app's webview is
+ * Deep links and pairing on a real Android device or emulator, end to end: the
+ * operating system resolves the link to the installed debug app, and the app's webview is
  * then driven over its DevTools socket. The server is the stand-in from
  * backend.ts on this computer, reached from the device through `adb reverse`.
  *
@@ -96,7 +96,9 @@ async function until<T>(page: AppPage, expression: string, what: string): Promis
   throw new Error(`Timed out waiting for ${what} (at ${await page.evaluate<string>("location.pathname + location.search").catch(() => "?")})`)
 }
 
-const DIALOG = `[...document.querySelectorAll('[role="dialog"]')].map(node => node.innerText).find(text => text.includes("Open this server?"))`
+const dialogWith = (title: string) =>
+  `[...document.querySelectorAll('[role="dialog"]')].map(node => node.innerText).find(text => text.includes(${JSON.stringify(title)}))`
+const DIALOG = dialogWith("Open this server?")
 const tab = (text: string) => `[...document.querySelectorAll('[role="tab"]')].some(node => node.textContent.trim() === ${JSON.stringify(text)})`
 async function press(page: AppPage, scope: string, label: string) {
   const pressed = await page.evaluate<boolean>(`(() => {
@@ -124,7 +126,7 @@ async function expectPath(page: AppPage, path: string, what: string) {
   step(`${what}: ${path}`)
 }
 
-const backend = await startBackend(undefined, ["android"])
+const backend = await startBackend(undefined, undefined, ["android"])
 const backendPort = new URL(backend.origin).port
 const devtools = 9300 + Math.floor(Math.random() * 500)
 const link = (path: string) => `opengtm://open?server=${encodeURIComponent(backend.origin)}&path=${encodeURIComponent(path)}`
@@ -188,6 +190,41 @@ try {
   await press(page, '[role="dialog"]', "Cancel")
   await until(page, `!(${DIALOG})`, "the prompt to close")
   await expectPath(page, "/agents/7", "a link for another server waits for the user; cancelled, nothing changes")
+
+  // A pairing link, as the camera app hands it over, on a phone that has no server and no session.
+  page.close()
+  adb("shell", `pm clear ${APP}`)
+  const computer = backend.signInElsewhere("Chrome on Windows", "web")
+  const shown = await backend.showCode(computer.access_token)
+  const before = backend.seen.length
+  const paired = view(`opengtm://pair?server=${encodeURIComponent(backend.origin)}&code=${shown.code}`)
+  if (!paired.includes(`${APP}/`)) throw new Error(`The opengtm://pair link did not resolve to ${APP}:\n${paired}`)
+  step("the operating system routes opengtm://pair to the app")
+  page = await appPage(devtools)
+  const confirm = await until<string>(page, dialogWith("Pair with a computer"), "the pairing confirmation")
+  await sleep(1000)
+  if (backend.seen.length !== before) throw new Error("The app contacted the server before the user agreed.")
+  if (!confirm.includes(backend.origin)) throw new Error(`The confirmation does not name the server: ${confirm}`)
+  await press(page, '[role="dialog"]', "Pair this phone")
+  const digits = await until<string>(page, `document.querySelector('[data-testid="pairing-verification"]')?.textContent`, "the verification number")
+  const claimed = await backend.pairing(computer.access_token, shown.id)
+  if (claimed.verification_code !== digits.replace(" ", "")) throw new Error(`The phone shows ${digits}, the server ${claimed.verification_code}`)
+  await backend.pairing(computer.access_token, shown.id, "approve")
+  await until(page, `!!document.getElementById("main-content")`, "the signed-in app")
+  step(`paired as "${claimed.device_label}" (${claimed.platform}) without a password`)
+
+  // The paired session is in the real Keystore: it survives the app being stopped.
+  const afterPairing = backend.seen.length
+  page.close()
+  adb("shell", `am force-stop ${APP}`)
+  adb("shell", `am start -W -n ${APP}/.MainActivity`)
+  page = await appPage(devtools)
+  await until(page, `!!document.getElementById("main-content")`, "the signed-in app after a restart")
+  await sleep(1000)
+  if (backend.since(afterPairing, "POST", "/auth/token").length || backend.since(afterPairing, "POST", "/auth/pairing/claim").length) {
+    throw new Error("The restarted app signed in or paired again.")
+  }
+  step("the paired session survives a restart")
 
   if (appLinkHost) {
     adb("shell", `pm set-app-links --package ${APP} 2 ${appLinkHost}`)

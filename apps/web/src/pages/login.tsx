@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { connection, managedLocal, showConnections } from "@/lib/native-connection"
 import { useLocation, useNavigate } from "react-router-dom"
-import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, ShieldCheck, User } from "lucide-react"
+import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, ShieldCheck, Smartphone, User } from "lucide-react"
 
 import { LauncherBrand } from "@/features/connections/launcher-brand"
 import { GlassSurface } from "@/features/connections/glass-surface"
 import { useDarkCaption } from "@/features/connections/use-dark-caption"
 import { LoginScene } from "@/components/login-scene/login-scene"
 import { useAuth } from "@/lib/auth-context"
+import { openPairing } from "@/lib/deep-link-runtime"
+import { mobileSession } from "@/lib/mobile-session"
 import { sessionEndNoticePending, takeSessionEndNotice } from "@/lib/session-end"
 import { cn } from "@/lib/utils"
 import "./login.css"
@@ -232,6 +234,13 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                   {busy ? (mode === "setup" ? "Creating account…" : "Signing in…") : copy.submit}
                 </button>
               </form>
+
+              {mode === "login" && connection && mobileSession() && (
+                <button type="button" onClick={() => openPairing({ server: connection ?? "", code: "", fromLink: false })}
+                  className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--gtm-control-bezel)] text-[14px] font-medium text-foreground shadow-[var(--gtm-control-shadow)] outline-none transition-[filter] hover:brightness-[0.97] focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)]">
+                  <Smartphone className="size-4" aria-hidden="true" />Pair with a computer
+                </button>
+              )}
 
               {mode === "login" && !connection && (
                 <>
