@@ -88,3 +88,9 @@ expected to register there.
 The session id is the stable identity of a signed-in device: `identity.Principal.Claims.SessionID` in a handler,
 `auth_sessions.id` in the database. A table that hangs data off a device (a push token, for example) should reference
 `auth_sessions(id) ON DELETE CASCADE` and treat `revoked_at IS NOT NULL OR expires_at <= now()` as "gone".
+
+## Phone notifications
+
+A push registration records the session that made it (`push_devices.session_id`). Once that session is signed out,
+revoked or expired, the server sends it nothing, whether or not the phone can still be reached. A registration made
+with a token that names no session is not tied to one.

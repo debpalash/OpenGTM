@@ -197,6 +197,8 @@ const SIGN_OUT_TIMEOUT_MS = 4000
  * session when its refresh token expires.
  */
 export async function signOut(reason: Exclude<SessionEndReason, "revoked"> = "signed-out"): Promise<void> {
+  // While the session still works: this phone stops receiving for the account.
+  await import("./push-runtime").then(push => push.pushSignOut()).catch(() => {})
   const token = getToken()
   const refresh = vault()?.read()?.refresh
   // Removed before the request: nothing may use the session while it is being revoked.

@@ -27,6 +27,7 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/identity"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/migrate"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/push"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/queue"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/ratelimit"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/rpclocal"
@@ -107,7 +108,25 @@ func run() error {
 	// Cancelled when shutdown starts so open SSE streams end instead of pinning Shutdown.
 	streamCtx, endStreams := context.WithCancel(context.Background())
 	defer endStreams()
-	router, err := buildRouter(cfg, log, pool, streamCtx)
+	// Phone notifications: off unless PUSH_FCM_* / PUSH_APNS_* are set; a broken setting fails startup.
+	pushCfg, err := config.LoadPush()
+	if err != nil {
+		return err
+	}
+	notifier := push.FromSettings(pushCfg, pool, egress.NewClientForEnv(cfg.AppEnv, cfg.EgressAllowHosts), log)
+	if notifier != nil {
+		log.Info("push notifications enabled", "platforms", pushCfg.Platforms())
+		defer func() {
+			cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			notifier.Close(cctx)
+		}()
+	}
+	appLinks, err := config.AppLinksFrom(os.Getenv)
+	if err != nil {
+		return err
+	}
+	router, err := buildRouter(cfg, log, pool, streamCtx, func(d *api.Deps) { d.Push, d.AppLinks = notifier, appLinks })
 	if err != nil {
 		return err
 	}
@@ -180,7 +199,7 @@ func newServer(addr string, h http.Handler) *http.Server {
 
 // buildRouter assembles the global middleware chain and routes. pool may be nil
 // in tests that only exercise routes that do not touch the database.
-func buildRouter(cfg config.APIConfig, log *slog.Logger, pool *pgxpool.Pool, streamCtx context.Context) (*httpx.Router, error) {
+func buildRouter(cfg config.APIConfig, log *slog.Logger, pool *pgxpool.Pool, streamCtx context.Context, opts ...func(*api.Deps)) (*httpx.Router, error) {
 	r := httpx.NewRouter()
 	// Outermost first. audit.Middleware sits after RequestID (it needs the id)
 	// and inside CORS/Gzip; it owns the holder identity.Workspace fills.
@@ -254,6 +273,9 @@ func buildRouter(cfg config.APIConfig, log *slog.Logger, pool *pgxpool.Pool, str
 	api.WireRunPlan(deps)
 	if err := applySSE(&deps, cfg, streamCtx); err != nil {
 		return nil, err
+	}
+	for _, opt := range opts {
+		opt(&deps)
 	}
 	api.RegisterAll(r, deps)
 	return r, nil

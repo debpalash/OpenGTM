@@ -15,6 +15,7 @@ import {
   openOfflineScope, recallIdentity, rememberIdentity
 } from "./offline"
 import { managedLocal, nativeClient } from "./native-connection"
+import { pushSignOut } from "./push-runtime"
 import { mobileSession } from "./mobile-session"
 import { deviceFields } from "./device"
 import {
@@ -218,6 +219,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null)
       setWorkspaces([])
       setActiveId(null)
+      // The session is already gone: the phone stops accepting notifications for it.
+      void pushSignOut(false)
     })
     loadUser()
     // Unreachable status endpoint: fall back to the normal login flow.

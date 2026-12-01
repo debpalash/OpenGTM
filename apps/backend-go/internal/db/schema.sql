@@ -2366,6 +2366,28 @@ CREATE SEQUENCE public.provider_stats_id_seq
 ALTER SEQUENCE public.provider_stats_id_seq OWNED BY public.provider_stats.id;
 
 --
+-- Name: push_devices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_devices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    workspace_id character varying NOT NULL,
+    user_id integer NOT NULL,
+    session_id character varying(36),
+    platform text NOT NULL,
+    token text NOT NULL,
+    origin text DEFAULT ''::text NOT NULL,
+    events text[] DEFAULT '{}'::text[] NOT NULL,
+    show_details boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT push_devices_events_check CHECK ((events <@ ARRAY['run.completed'::text, 'run.failed'::text, 'draft.review'::text])),
+    CONSTRAINT push_devices_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text])))
+);
+
+ALTER TABLE ONLY public.push_devices FORCE ROW LEVEL SECURITY;
+
+--
 -- Name: record_external_identities; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4119,6 +4141,20 @@ ALTER TABLE ONLY public.poll_budget_ledger
 
 ALTER TABLE ONLY public.provider_stats
     ADD CONSTRAINT provider_stats_pkey PRIMARY KEY (id);
+
+--
+-- Name: push_devices push_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_pkey PRIMARY KEY (id);
+
+--
+-- Name: push_devices push_devices_workspace_id_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_workspace_id_token_key UNIQUE (workspace_id, token);
 
 --
 -- Name: record_external_identities record_external_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5877,6 +5913,12 @@ CREATE UNIQUE INDEX outreach_person_enrollment ON public.outreach_enrollments US
 CREATE UNIQUE INDEX playbook_record_subject ON public.playbook_results USING btree (workspace_id, run_id, subject_key);
 
 --
+-- Name: push_devices_workspace_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX push_devices_workspace_user ON public.push_devices USING btree (workspace_id, user_id);
+
+--
 -- Name: record_company_name_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6513,6 +6555,20 @@ ALTER TABLE ONLY public.playbook_runs
     ADD CONSTRAINT playbook_runs_playbook_id_fkey FOREIGN KEY (playbook_id) REFERENCES public.research_playbooks(id) ON DELETE CASCADE;
 
 --
+-- Name: push_devices push_devices_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.auth_sessions(id) ON DELETE CASCADE;
+
+--
+-- Name: push_devices push_devices_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_devices
+    ADD CONSTRAINT push_devices_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
 -- Name: signals signals_company_entity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6879,6 +6935,12 @@ ALTER TABLE public.playbook_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.poll_budget_ledger ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: push_devices; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.push_devices ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: record_external_identities; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -7243,6 +7305,12 @@ CREATE POLICY workspace_isolation ON public.playbook_runs USING (((workspace_id)
 --
 
 CREATE POLICY workspace_isolation ON public.poll_budget_ledger USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
+
+--
+-- Name: push_devices workspace_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY workspace_isolation ON public.push_devices USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
 
 --
 -- Name: record_external_identities workspace_isolation; Type: POLICY; Schema: public; Owner: -

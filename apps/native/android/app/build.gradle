@@ -44,6 +44,44 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// Verified https links (Android App Links). The hosts are compiled into the app, so they are
+// chosen per build: -PopengtmAppLinkHosts=gtm.example.org,links.example.net or the
+// OPENGTM_APP_LINK_HOSTS environment variable. Each host must serve /.well-known/assetlinks.json
+// naming this package and the certificate the APK is signed with (see apps/native/README.md).
+// With no hosts the app handles the opengtm:// scheme only.
+def appLinkHosts = ((project.findProperty('opengtmAppLinkHosts') ?: System.getenv('OPENGTM_APP_LINK_HOSTS') ?: '') as String)
+    .split(',').collect { it.trim().toLowerCase() }.findAll { it }
+appLinkHosts.each { host ->
+    if (!(host ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+/)) {
+        throw new GradleException("opengtmAppLinkHosts: '${host}' is not a host name (no scheme, port, path or wildcard)")
+    }
+}
+if (appLinkHosts) {
+    // The screens the web app opens from a link (apps/web/src/lib/deep-link.ts), and /open for a shared link host.
+    def linkPaths = ['path="/open"', 'path="/overview"', 'path="/agents"', 'pathPrefix="/agents/"', 'path="/outreach"',
+        'pathPrefix="/workbooks/"', 'path="/signals"', 'path="/notifications"']
+    def overlay = layout.buildDirectory.file('generated/appLinks/AndroidManifest.xml').get().asFile
+    overlay.parentFile.mkdirs()
+    overlay.text = """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="dev.opengtm.mobile.MainActivity">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+${appLinkHosts.collect { '                <data android:host="' + it + '" />' }.join('\n')}
+${linkPaths.collect { '                <data android:' + it + ' />' }.join('\n')}
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+"""
+    android.sourceSets.debug.manifest.srcFile overlay
+    android.sourceSets.release.manifest.srcFile overlay
+}
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {

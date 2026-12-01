@@ -31,8 +31,9 @@ const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("bas
 /**
  * `refreshTtlMs` makes refresh tokens JWTs that expire, as the Go API's are
  * (REFRESH_TOKEN_EXPIRE_MINUTES); without it they are opaque and never expire.
+ * `pushPlatforms`: what the server has push credentials for. None by default, like a fresh install.
  */
-export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: number) {
+export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: number, pushPlatforms: string[] = []) {
   let ahead = 0
   const now = () => Date.now() + ahead
   let serial = 0
@@ -45,6 +46,9 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
   const seen: Seen[] = []
   const streams = new Set<ServerResponse>()
   const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z")
+  // Keeps the tokens of two stand-in servers apart.
+  const issuer = Math.random().toString(36).slice(2)
+  const devices = new Map<string, Record<string, unknown>>() // push token -> registration
 
   const signIn = (label: string, platform: string): DeviceSession => {
     const id = `session-${++serial}`
@@ -60,7 +64,7 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
   /** The access token of `session` and the refresh token of its newest generation. */
   const mint = (session: DeviceSession) => {
     const expires = now() + accessTtlMs
-    const token = `${part({ alg: "none" })}.${part({ sub: USER.username, exp: Math.floor(expires / 1000), sid: session.id, n: ++serial })}.e2e`
+    const token = `${part({ alg: "none" })}.${part({ iss: issuer, sub: USER.username, exp: Math.floor(expires / 1000), sid: session.id, n: ++serial })}.e2e`
     access.set(token, { expires, sid: session.id })
     const opaque = `refresh-${session.id}-${session.gen}`
     if (refreshTtlMs === undefined) return { access_token: token, refresh_token: opaque, token_type: "bearer" }
@@ -184,6 +188,19 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
       return void res.end()
     }
     if (path === "/api/events/ticket") return send(200, { ticket: `ticket-${++serial}` })
+    // The push contract of apps/backend-go (internal/api/pushroutes.go).
+    if (path === "/api/push/config") {
+      return send(200, { enabled: pushPlatforms.length > 0, platforms: pushPlatforms, events: ["run.completed", "run.failed", "draft.review"] })
+    }
+    if (path === "/api/push/devices" && req.method === "PUT") {
+      const registration = JSON.parse(text) as Record<string, unknown>
+      if (!pushPlatforms.includes(String(registration.platform))) return send(409, { detail: "Push notifications are not configured on this server." })
+      devices.set(String(registration.token), registration)
+      return send(200, { id: `device-${devices.size}`, platform: registration.platform, events: registration.events, show_details: registration.show_details })
+    }
+    if (path === "/api/push/devices/unregister" && req.method === "POST") {
+      return send(200, { ok: true, removed: devices.delete(String(JSON.parse(text).token)) ? 1 : 0 })
+    }
     const fixture = req.method === "GET" ? answers.get(path) ?? fixtureFor(path) : undefined
     send(200, fixture ?? defaultFor(path))
   })
@@ -199,6 +216,8 @@ export async function startBackend(accessTtlMs = ACCESS_TTL_MS, refreshTtlMs?: n
     since: (mark: number, method: string, path: string) => seen.slice(mark).filter(r => r.method === method && r.path === path),
     /** Streams the server still believes are connected. */
     openStreams: () => streams.size,
+    /** Devices registered for push, by token. */
+    devices,
     /** Let server time pass, so that issued access tokens expire. */
     advance(ms: number) { ahead += ms },
     /** End every session, as an administrator deactivating the account would. */

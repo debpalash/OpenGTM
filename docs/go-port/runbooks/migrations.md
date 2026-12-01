@@ -52,9 +52,12 @@ Each version runs in its own transaction (goose); a failure rolls that version b
 ## Startup check
 
 api, worker and mcp (Go) refuse to start unless `goose_db_version` is at least
-`config.RequiredGoSchemaVersion` (currently `8`). They no longer read `alembic_version`. A database
+`config.RequiredGoSchemaVersion` (currently `9`). They no longer read `alembic_version`. A database
 newer than the binary is accepted by this startup check, but compatibility must be
-verified for each migration. Schema 5 requires the stopped-writer procedure below.
+verified for each migration. Schema 5 requires the stopped-writer procedure below. Schemas 6 to 9
+are additive (new nullable columns and tables; 8 adds `auth_sessions`, 9 adds the `push_devices` table with
+row-level security by workspace like every tenant table): binaries built for the previous schema keep working against
+them, so migrate first and then replace the binaries, with no stopped-writer window.
 Error texts: `goose_db_version is missing ... run opengtm-migrate` (never migrated by Go, e.g. an
 Alembic database not yet adopted) and `schema version N is below required M; run opengtm-migrate`.
 
@@ -91,6 +94,11 @@ stopped-writer procedure: run `opengtm-migrate`, then deploy the schema-8 binari
 A schema-7 binary keeps working against a schema-8 database during the rollout; the tokens it issues are handled as
 tokens from before the upgrade. Nobody is signed out. See "Tokens issued before the upgrade" in the device-sessions
 runbook for what happens to existing refresh tokens.
+
+## Upgrading to schema 9
+
+Schema 9 adds `push_devices` for phone notifications. It only creates a table and an index: run `opengtm-migrate`,
+then deploy the schema-9 binaries.
 
 ## Python during the canary
 
