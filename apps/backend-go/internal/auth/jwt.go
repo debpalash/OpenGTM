@@ -18,12 +18,22 @@ var ErrInvalidToken = errors.New("invalid token")
 // Python still accepts scoped tokens but does not enforce the scope.
 const WorkspaceClaim = "sso_ws"
 
+// SessionClaim names the device session (auth_sessions.id) a token belongs to, and GenClaim the generation of a
+// refresh token within that session. Go-only: a token without "sid" was minted before sessions existed (or by an
+// internal caller) and belongs to none.
+const (
+	SessionClaim = "sid"
+	GenClaim     = "gen"
+)
+
 // Claims are the verified claims of a token.
 type Claims struct {
 	Sub       string
 	Type      string
 	AMR       []string
 	Workspace string // sso_ws; "" means unscoped
+	SessionID string // sid; "" means the token belongs to no device session
+	Gen       int32  // gen; refresh tokens of a session only
 	ExpiresAt time.Time
 }
 
@@ -49,6 +59,10 @@ func (s Signer) now() time.Time {
 }
 
 func (s Signer) mint(sub string, amr []string, ws, typ string, ttl time.Duration) (string, error) {
+	return s.mintSession(sub, amr, ws, typ, ttl, "", 0)
+}
+
+func (s Signer) mintSession(sub string, amr []string, ws, typ string, ttl time.Duration, sid string, gen int32) (string, error) {
 	if amr == nil {
 		amr = []string{}
 	}
@@ -61,6 +75,12 @@ func (s Signer) mint(sub string, amr []string, ws, typ string, ttl time.Duration
 	}
 	if ws != "" {
 		mc[WorkspaceClaim] = ws
+	}
+	if sid != "" {
+		mc[SessionClaim] = sid
+		if typ == "refresh" {
+			mc[GenClaim] = gen
+		}
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, mc).SignedString(s.Secret)
 }
@@ -83,6 +103,16 @@ func (s Signer) AccessFor(sub string, amr []string, ws string) (string, error) {
 // RefreshFor mints a refresh token scoped to workspace ws (sso_ws); ws "" is Refresh.
 func (s Signer) RefreshFor(sub string, amr []string, ws string) (string, error) {
 	return s.mint(sub, amr, ws, "refresh", s.RefreshTTL)
+}
+
+// SessionAccess mints an access token of device session sid, scoped to ws when ws is not "".
+func (s Signer) SessionAccess(sub string, amr []string, ws, sid string) (string, error) {
+	return s.mintSession(sub, amr, ws, "access", s.AccessTTL, sid, 0)
+}
+
+// SessionRefresh mints generation gen of the refresh token of device session sid.
+func (s Signer) SessionRefresh(sub string, amr []string, ws, sid string, gen int32) (string, error) {
+	return s.mintSession(sub, amr, ws, "refresh", s.RefreshTTL, sid, gen)
 }
 
 // ParseAny verifies signature, HS256-only alg and a present, unexpired exp.
@@ -119,6 +149,21 @@ func (s Signer) ParseAny(tok string) (Claims, error) {
 			return Claims{}, ErrInvalidToken
 		}
 		c.Workspace = ws
+	}
+	if v, present := mc[SessionClaim]; present {
+		// As with the scope: a malformed session claim never reads as "no session".
+		sid, ok := v.(string)
+		if !ok || sid == "" {
+			return Claims{}, ErrInvalidToken
+		}
+		c.SessionID = sid
+		if g, present := mc[GenClaim]; present {
+			f, ok := g.(float64)
+			if !ok || f < 1 || f > 1<<31-1 || f != float64(int32(f)) {
+				return Claims{}, ErrInvalidToken
+			}
+			c.Gen = int32(f)
+		}
 	}
 	if exp, err := mc.GetExpirationTime(); err == nil && exp != nil {
 		c.ExpiresAt = exp.Time

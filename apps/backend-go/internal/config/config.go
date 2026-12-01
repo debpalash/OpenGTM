@@ -16,7 +16,7 @@ import (
 // RequiredGoSchemaVersion is the goose migration version (internal/migrate) the
 // Go api/worker/mcp require at startup: goose_db_version must be at least this.
 // It always equals the latest migration (TestLatestVersionCoversRequired): bump it with every new migration.
-const RequiredGoSchemaVersion int64 = 7
+const RequiredGoSchemaVersion int64 = 8
 
 // RequiredGoSchemaRevision is the Alembic revision the Go baseline (migration 1)
 // reproduces. The Go runner stamps it into alembic_version and adopts databases
@@ -338,6 +338,10 @@ type APIConfig struct {
 	MCPTokenTTLDays  int
 	ScimTokenTTLDays int // OPENGTM_SCIM_TOKEN_TTL_DAYS, clamped 1..365
 	DBMaxConns       int
+	// RefreshReuseGrace is REFRESH_TOKEN_REUSE_GRACE_SECONDS (default 60, 0..600): how long the refresh token that
+	// was just replaced is still honoured, for a second tab or a retry after a lost response. Presented later, a
+	// replaced token revokes its device session.
+	RefreshReuseGrace time.Duration
 	// RLSRequireSafeRole is PG_RLS_REQUIRE_SAFE_ROLE (default true): refuse to
 	// start when the DB role is superuser/BYPASSRLS; false only logs CRITICAL.
 	RLSRequireSafeRole bool
@@ -478,6 +482,11 @@ func loadAPI(get func(string) string) (APIConfig, error) {
 		return APIConfig{}, err
 	}
 	c.AccessTTL, c.RefreshTTL = time.Duration(am)*time.Minute, time.Duration(rm)*time.Minute
+	gs, err := intVar(get, "REFRESH_TOKEN_REUSE_GRACE_SECONDS", 60, 0, 600)
+	if err != nil {
+		return APIConfig{}, err
+	}
+	c.RefreshReuseGrace = time.Duration(gs) * time.Second
 	// Python parses any int: <= 0 means tokens never expire (handler checks ttl > 0).
 	if c.MCPTokenTTLDays, err = intVar(get, "MCP_TOKEN_TTL_DAYS", 90, math.MinInt32, math.MaxInt32); err != nil {
 		return APIConfig{}, err

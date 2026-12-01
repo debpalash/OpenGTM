@@ -46,7 +46,17 @@ func bearerToken(r *http.Request) (string, bool) {
 // status codes (chat auth) but must agree with Authenticate on the header.
 func BearerToken(r *http.Request) (string, bool) { return bearerToken(r) }
 
-// Authenticate validates the bearer access token, loads the user and stores a
+// SessionAllows reports whether the device session an access token belongs to may still be used. A token that
+// names no session (minted before sessions existed, or by an internal caller) is not tied to one and passes.
+func (s *Store) SessionAllows(ctx context.Context, c auth.Claims, uid int32) (bool, error) {
+	if c.SessionID == "" {
+		return true, nil
+	}
+	return s.SessionActive(ctx, c.SessionID, uid)
+}
+
+// Authenticate validates the bearer access token, loads the user, checks that the
+// token's device session has not been revoked and stores a
 // Principal in the request context. A workspace-scoped (SSO, sso_ws) token is
 // refused (403) when the request names another workspace by X-Workspace-Id or
 // by a {ws_id} / {workspace_id} path value; without the header, the header is
@@ -75,6 +85,14 @@ func Authenticate(signer auth.Signer, st *Store) httpx.Middleware {
 			}
 			if !u.IsActive {
 				httpx.Detail(w, http.StatusBadRequest, "Inactive user")
+				return
+			}
+			// A token of a revoked (or signed-out) device session is no credential at all.
+			if ok, err := st.SessionAllows(r.Context(), claims, u.ID); err != nil {
+				httpx.Detail(w, http.StatusInternalServerError, "Internal Server Error")
+				return
+			} else if !ok {
+				httpx.Detail(w, http.StatusUnauthorized, "Could not validate credentials", bearer)
 				return
 			}
 			if !scopeAllowsRequest(r, claims) {
@@ -184,6 +202,11 @@ func authenticateQueryToken(ctx context.Context, signer auth.Signer, st *Store, 
 	}
 	if err != nil {
 		return Principal{}, err
+	}
+	if ok, err := st.SessionAllows(ctx, claims, u.ID); err != nil {
+		return Principal{}, err
+	} else if !ok {
+		return Principal{}, invalid
 	}
 	if requireAdmin && !u.IsGlobalAdmin() {
 		return Principal{}, &QueryTokenError{http.StatusForbidden, "Not authorized"}

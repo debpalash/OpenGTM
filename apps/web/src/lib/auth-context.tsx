@@ -14,12 +14,15 @@ import {
   clearOfflineData, closeOfflineScope, connectivity, draftStore, flushOfflineCache, offlineServer,
   openOfflineScope, recallIdentity, rememberIdentity
 } from "./offline"
-import { managedLocal, nativeClient, showConnections } from "./native-connection"
+import { managedLocal, nativeClient } from "./native-connection"
 import { mobileSession } from "./mobile-session"
+import { deviceFields } from "./device"
 import {
   getToken,
   setToken,
   clearToken,
+  signOut,
+  leaveServer,
   getActiveWorkspace,
   setActiveWorkspace,
   onUnauthorized,
@@ -259,7 +262,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (username: string, password: string) => {
-      const body = new URLSearchParams()
+      const body = new URLSearchParams(deviceFields())
       body.set("username", username)
       body.set("password", password)
       const res = await fetch("/auth/token", {
@@ -290,7 +293,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         res = await fetch("/auth/setup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...account, setup_token: input.setupToken || undefined })
+          body: JSON.stringify({ ...account, setup_token: input.setupToken || undefined, ...deviceFields() })
         })
       }
       if (!res.ok) {
@@ -360,7 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (!(await confirmLeave("Sign out"))) return
       if (!(await removeDeviceData("Sign out"))) return
-      clearToken()
+      await signOut()
       setActiveWorkspace(null)
       setUser(null)
       setWorkspaces([])
@@ -375,13 +378,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changingContext.current = true
     try {
       if (!(await confirmLeave("Switch server"))) return
-      // A phone forgets the server and its session (see showConnections), so
-      // what it kept for the account goes too. A desktop window stays signed
+      // A phone signs out of the server it leaves (see leaveServer), so what
+      // it kept for the account goes too. A desktop window stays signed
       // in to the server it leaves and keeps its cache for the way back.
       if (mobileSession()) {
         if (!(await removeDeviceData("Switch server"))) return
       } else await flushOfflineCache()
-      showConnections()
+      await leaveServer()
     } finally {
       changingContext.current = false
     }

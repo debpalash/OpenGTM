@@ -1,0 +1,22 @@
+{
+  "request": {
+    "body": {
+      "refresh_token": "<redacted>"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/auth/refresh"
+  },
+  "response": {
+    "body": {
+      "detail": "Invalid refresh token"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "www-authenticate": "Bearer"
+    },
+    "status": 401
+  }
+}
