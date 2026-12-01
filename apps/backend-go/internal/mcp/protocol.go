@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/canonjson"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/mcp/pyjson"
 )
 
@@ -20,7 +21,7 @@ const (
 	jsonRPCVersion  = "2.0"
 	protocolVersion = "2024-11-05"
 	serverName      = "opengtm"
-	serverVersion   = "3.0.0"
+	serverVersion   = config.ReleaseVersion
 
 	codeParseError     = -32700
 	codeInvalidRequest = -32600

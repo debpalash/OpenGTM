@@ -1,0 +1,26 @@
+# Second Compose override, used only by scripts/release/rehearse-smoke.sh on top of rehearsal.compose.yml.
+#
+#   - EGRESS_ALLOW_HOSTS=providersim with APP_ENV=bench (set in the generated env file): provider manifests and
+#     webhook deliveries may reach the provider simulator's private address. Nothing else is allow-listed.
+#   - OPENGTM_CONNECTOR_MANIFESTS_DIR: the built-in connector manifests plus the fixture connector
+#     scripts/release/fixtures/providersim_email.yaml, copied to REHEARSAL_MANIFESTS_DIR by the script. The API and
+#     the worker must see the same directory.
+#   - mcp, providersim: rehearsal image tags for the two opt-in services the smoke tests start.
+services:
+  api-go:
+    environment:
+      EGRESS_ALLOW_HOSTS: providersim
+      OPENGTM_CONNECTOR_MANIFESTS_DIR: /rehearsal-manifests
+    volumes:
+      - ${REHEARSAL_MANIFESTS_DIR:?set by rehearse-smoke.sh}:/rehearsal-manifests:ro
+  worker-go:
+    environment:
+      EGRESS_ALLOW_HOSTS: providersim
+      OPENGTM_CONNECTOR_MANIFESTS_DIR: /rehearsal-manifests
+    volumes:
+      - ${REHEARSAL_MANIFESTS_DIR:?set by rehearse-smoke.sh}:/rehearsal-manifests:ro
+  mcp:
+    image: opengtm-rehearsal-mcp-go:local
+    env_file: !reset []
+  providersim:
+    image: opengtm-rehearsal-providersim:local
