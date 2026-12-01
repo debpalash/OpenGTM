@@ -19,18 +19,19 @@ test. An untested row may work. Nobody has shown that it does.
 
 | Client | Release file | Requirement | Backend | Status |
 | --- | --- | --- | --- | --- |
-| Windows x64 | Setup executable, unsigned | WSL 2 for the local engine | Local engine or a server | Fresh install and first run verified on one development machine. Other Windows versions and editions are untested. |
+| Windows x64 | Setup executable, unsigned | WSL 2 for the local engine | Local engine or a server | The release workflow installs it on a clean Windows Server runner, runs the local engine and upgrades from 0.1.20. Windows 11, a reboot and the interactive installer are untested by automation. |
 | Windows on Arm | None | | | No build. Running the x64 build under emulation is untested. |
 | macOS, Apple silicon | ZIP, ad-hoc signed, not notarized | | Server only | Built by the release workflow. Launch and sign-in on a Mac are untested. The minimum macOS version is not established. |
-| macOS, Intel | None | | | No build. |
-| Linux x64 | `tar.gz` archive | Graphical session with GTK 3 | Server only | Built by the release workflow. Untested on any distribution. |
+| macOS, Intel | ZIP, ad-hoc signed, not notarized | | Server only | Built by the release workflow. Untested on a Mac. |
+| Linux x64 | `.deb`, AppImage and `tar.gz` | Graphical session with GTK 3 | Server only | Built by the release workflow. Installation on a desktop distribution is untested by hand. |
 | Linux on Arm | None | | | No build. |
 | Android | APK signed with a development certificate, and an unsigned App Bundle | Android 7.0 (API 24) or later | Server only | Built for API 24 and later. Untested on physical devices. |
-| iOS | Simulator build | Xcode on a Mac. The project targets iOS 15.0. | Server only | Simulator only. There is no build for a physical device, and device behaviour is untested. |
+| iOS | Simulator build and unsigned Xcode archive | Xcode on a Mac. The project targets iOS 15.0. | Server only | Built by the release workflow. Device behaviour is untested. |
 | Web browser | Served by your deployment | | That deployment | Covered by the web app's own test suite. |
 
-The local engine runs on Windows x64 only. It refuses to start on another
-operating system or processor.
+The released downloads include the local engine on Windows x64 only. A Linux
+build made from source with the engine archive can run it with Docker or Podman.
+macOS has no local engine.
 
 ## Offline features
 

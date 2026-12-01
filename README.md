@@ -1,11 +1,24 @@
 <p align="center"><img src="apps/web/public/opengtm-mark-v8.svg" alt="OpenGTM mark" width="64" /></p>
 <h1 align="center">OpenGTM</h1>
-<p align="center">An open-source, self-hosted workspace for GTM teams and their agents.</p>
+<p align="center">An open-source GTM workspace for teams and their agents:<br />a desktop app, a phone app, and a backend you host.</p>
 <p align="center">
+  <a href="#desktop-app"><strong>Desktop</strong></a> ·
+  <a href="#mobile-app"><strong>Mobile</strong></a> ·
+  <a href="#hosting"><strong>Hosting</strong></a> ·
   <a href="https://opengtm.palash.dev">Docs</a> ·
-  <a href="#run-it">Install</a> ·
   <a href="https://github.com/debpalash/OpenGTM/releases">Releases</a> ·
   <a href="LICENSE">AGPL-3.0</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/opengtm-desktop-workspace.png" alt="OpenGTM desktop window connected to a server, showing the Companies table of the Global 100 demo workspace with the server address under the workspace name" width="1000" />
+</p>
+<p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
+
+<p align="center">
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22"><strong>Download for Windows, macOS and Linux</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22"><strong>Android and iOS Simulator previews</strong></a>
 </p>
 
 <table align="center">
@@ -32,14 +45,6 @@
   </tr>
 </table>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/opengtm-workbench-preview-light.png" />
-    <img src="docs/assets/opengtm-workbench-preview.png" alt="OpenGTM Companies workbench in the Global 100 demo workspace: a table of companies with their marks, domains, one-line descriptions and next action, beside the grouped workspace navigation" width="1120" />
-  </picture>
-</p>
-<p align="center"><em>Companies workbench · v4.0.0 and later · built-in Global 100 demo</em></p>
-
 Give OpenGTM a market, a list, or a workbook. It finds companies and people,
 enriches rows through cost-ordered provider waterfalls, researches hard questions
 with cited agents, watches for buying intent, and sends qualified records to
@@ -48,78 +53,80 @@ third-party calls use keys you choose. A zero-key demo is included.
 
 [Configure Firecrawl search and Spicrawl research](docs/web-providers.md).
 
-## See the workbench
+## Desktop app
 
-The dashboard workbench runs on the native Go backend, with separate Companies
-and People, shared record history, Clay/CSV import mapping, and compact workspace
-navigation. Switch Light, Dark, System, and UI scale directly in the account menu.
-These recordings use fictional companies and people imported from CSV. The dashboard
-ships in v4.0.0 and later; v3.0.0 has the earlier UI. Every image here is retaken from
-a running stack by `node scripts/screenshots/capture.mjs`.
+The same workbench as the web app, in its own window. On Windows it can also run the whole backend on your computer.
 
-<details open>
-<summary><strong>Companies, People and connected employment</strong> · 11-second demo</summary>
-
-Inspect shared company facts, see its people, and follow a person's employment
-history without leaving the workbench.
-
-![Demo of the company inspector, connected people and employment history](docs/assets/opengtm-records-preview.gif)
-
-[Open the static dashboard screenshot](docs/assets/opengtm-workbench-preview.png).
-
-</details>
-
-<details open>
-<summary><strong>Import a Clay table</strong> · 11-second demo</summary>
-
-Map source columns, check the row preview, and import into the record library.
-The preview keeps import and enrichment as separate actions.
-
-![Demo of CSV upload, column mapping, row review and a confirmed import](docs/assets/opengtm-import-preview.gif)
-
-[Open the static dashboard screenshot](docs/assets/opengtm-workbench-preview.png).
-
-</details>
-
-## Run it
-
-### Desktop and mobile previews
-
-| Platform | Download | Where the backend runs |
+| Your computer | Download from [desktop 0.1.22](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22) | Where the backend runs |
 | --- | --- | --- |
-| Windows x64 | [Desktop installer](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) | On this computer with WSL 2, or on an HTTPS server |
-| macOS (Apple silicon) and Linux x64 | [Desktop archives](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) | On an HTTPS server |
-| Android | [Mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21) | On an HTTPS server |
-| iOS Simulator | [Simulator build for Xcode](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21) | On an HTTPS server |
+| Windows x64 | Setup executable | **This computer** (needs WSL 2), or a server |
+| Mac, Apple silicon or Intel | `macOS-arm64` or `macOS-x64` ZIP | A server |
+| Linux x64 | `.deb`, AppImage or `.tar.gz` | A server |
 
-Open the desktop app and choose **This computer** on Windows, enter a server URL, or install a backend on your Linux server over SSH. On mobile, enter the server URL and sign in. The release notes list signing details and SHA-256 checksums. See the [native app guide](apps/native/README.md) for installation, backups, and agent access.
-
-Step-by-step install pages are on the docs site for [desktop](https://opengtm.palash.dev/desktop-mobile/install-desktop/) and [mobile](https://opengtm.palash.dev/desktop-mobile/install-mobile/). The [support matrices](https://opengtm.palash.dev/desktop-mobile/support/) list the devices, offline features, providers and backend versions that have been tested. To bring an existing Docker Compose installation into the Windows desktop app, see [Move a Compose installation into Desktop](https://opengtm.palash.dev/desktop-mobile/migrate-from-compose/).
+- **This computer (Windows).** One installer brings the API, worker, scheduler, MCP server, PostgreSQL, Redis, the browser service and a small local model. No Docker or separate database. Closing the window leaves jobs running.
+- **Several connections.** Open a window per server, each with its own sign-in.
+- **Quick chat.** Ask the workspace assistant about the record in front of you, with an optional global shortcut.
+- **Agents.** Copy MCP configuration for Claude Code, Codex, Cursor or VS Code from **Settings → Agents**. The Windows installer includes the CLI.
+- **Your data (Windows).** Encrypted backup and restore of the local workspace, and an import from an existing Docker Compose installation.
+- **Updates.** The Windows installer and the AppImage offer newer releases from the Workspace menu.
 
 <p align="center">
-  <img src="docs/assets/opengtm-desktop-workspace.png" alt="OpenGTM desktop window connected to a server, showing the Companies table of the Global 100 demo workspace with the server address under the workspace name" width="820" />
+  <img src="docs/assets/opengtm-desktop-quick-chat.png" alt="Quick chat panel over the Companies table in the desktop window, linked to the Amazon record and holding a question about it" width="49%" />
+  <img src="docs/assets/opengtm-desktop-connect.png" alt="Desktop connection picker titled Open a workspace, with This computer, Install on a server via SSH, and a Connect to a server field holding an example HTTPS address" width="49%" />
 </p>
-<p align="center"><em>Desktop app window, source build from main, connected to a local test server</em></p>
+<p align="center"><em>Quick chat, and the connection picker on Windows</em></p>
+
+These are previews. The Windows installer and Linux packages are unsigned, and the Mac app is ad-hoc signed without Apple notarization. The local model is suited to short answers over saved facts; web research, enrichment and sending email need a network and your provider keys. A Linux build made from source with the engine archive can [run the local engine with Docker or Podman](apps/native/README.md#run-the-local-engine-on-linux); the Linux downloads do not include it.
+
+Guides: [install](https://opengtm.palash.dev/desktop-mobile/install-desktop/) · [support matrices](https://opengtm.palash.dev/desktop-mobile/support/) · [native app guide](apps/native/README.md)
+
+## Mobile app
+
+Check accounts and edit outreach drafts from your phone. The app connects to your OpenGTM server over HTTPS; it needs v4.0.0 or later.
 
 <p align="center">
-  <img src="docs/assets/opengtm-mobile-sign-in.png" alt="Sign-in form at phone width, naming the connected server above the username and password fields, with a Switch server button" width="220" />
-  <img src="docs/assets/opengtm-mobile-companies.png" alt="Companies list at phone width with search, column and sort controls above company marks, names and domains" width="220" />
-  <img src="docs/assets/opengtm-mobile-outreach.png" alt="Draft outreach at phone width: an initial email for Amazon with its subject and body prefilled from the saved company brief" width="220" />
+  <img src="docs/assets/opengtm-mobile-connect.png" alt="Connection picker at phone width with a Connect to a server field holding an example HTTPS address" width="160" />
+  <img src="docs/assets/opengtm-mobile-sign-in.png" alt="Sign-in form at phone width, naming the connected server above the username and password fields, with a Switch server button" width="160" />
+  <img src="docs/assets/opengtm-mobile-companies.png" alt="Companies list at phone width with search, column and sort controls above company marks, names and domains" width="160" />
+  <img src="docs/assets/opengtm-mobile-company.png" alt="Amazon company record at phone width with Ask Assistant, Find contacts, Draft outreach and collapsed sections" width="160" />
+  <img src="docs/assets/opengtm-mobile-outreach.png" alt="Draft outreach at phone width: an initial email for Amazon with its subject and body prefilled from the saved company brief" width="160" />
 </p>
 <p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport. These are not captures of a physical device.</em></p>
 
-### Try one account from research to outreach
+| Platform | Download from [mobile 0.1.22](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22) | How to install |
+| --- | --- | --- |
+| Android 7.0+ | Preview APK | Open it on the phone. It is signed with a development certificate. |
+| iOS Simulator | Simulator ZIP | Run it with Xcode on a Mac. |
+| iPhone and iPad | Unsigned Xcode archive | Sign and export it with your own Apple team. |
 
-In a development build, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
+- **Stay signed in**, and review or revoke every signed-in device in **Settings → Devices**.
+- **[Pair with your computer](apps/native/README.md#pair-a-phone-with-a-computer)** using a one-time code in place of a password.
+- **Keep drafts through lost connectivity** and review conflicting edits. Other actions need a connection.
+- **Open `opengtm://` links** straight to the matching screen.
+- **[Notifications](apps/native/README.md#phone-notifications)** are available in apps you build with your own Firebase or APNs credentials.
 
-As a workspace administrator, choose **Draft outreach** on the company, edit the message, and save. Use **Edit draft** to revise it later. The new sequence starts with zero recipients. Drafting works with the model and email sender disconnected. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
+The mobile apps have not been tested on physical devices. See the [install guide](https://opengtm.palash.dev/desktop-mobile/install-mobile/) and [support matrices](https://opengtm.palash.dev/desktop-mobile/support/).
+
+## Hosting
+
+You run the backend; there is no managed OpenGTM cloud. Provider keys are optional, and a zero-key demo is included.
+
+| Option | Good for | You need |
+| --- | --- | --- |
+| [This computer](#desktop-app) | One person on Windows | The desktop installer and WSL 2 |
+| [Docker on a laptop](#on-your-laptop) | Trying it, development | Git, Docker Compose v2, about 4 GB of free RAM |
+| [Docker on a server](#on-a-server) | A team, with desktop and phone clients | A Linux host, a domain and a TLS reverse proxy |
+| [Install over SSH](#install-over-ssh-from-the-desktop-app) | A server set up from the desktop app | A Linux host running Docker |
+| [Lite mode](#low-memory-install) | Small machines | Docker; no browser-based scraping |
+
+The supported production shape is one host running the Compose stack, for a team you control. Already on Docker Compose and want it on your Windows machine? [Move the installation into Desktop](https://opengtm.palash.dev/desktop-mobile/migrate-from-compose/).
 
 ### Self-host with Docker
 
 You need **Git, Docker with Compose v2, and roughly 4 GB of available RAM**.
 No provider key is required to try the demo.
 
-### On your laptop
+#### On your laptop
 
 macOS or Linux:
 
@@ -145,18 +152,7 @@ exists, and setup closes for good once an admin is created. The installer
 generates database, runtime-role, signing and service-token secrets, then starts
 the stack. It leaves an existing `.env` untouched.
 
-### Low-memory install
-
-The browser service (Chromium) is the heaviest part. Skip it with the lite
-override: `docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d --build`.
-Measured idle after start, empty database: about 396 MiB across the default
-stack's containers versus about 113 MiB in lite mode, and 2.43 GB versus 0.52 GB of
-images. Lite mode cannot run lead collection jobs or page scraping (they fail with
-a "browser service" error); everything else works. Numbers, caveats and the list
-of what is unavailable are in the
-[Docker guide](https://opengtm.palash.dev/self-hosting/docker/#low-memory-install).
-
-### On a server
+#### On a server
 
 Deploy a release tag, not `main`. The example pins `v4.0.0`, the first release of
 the Go runtime ([release notes](docs/releases/v4.0.0.md)); record the resolved
@@ -200,6 +196,21 @@ For a new release, fetch its tag, check it out and run `docker compose up -d --b
 (the `migrate` service applies schema changes before the API starts). Keep the existing
 `.env` and Docker volumes when upgrading. The [Docker guide](https://opengtm.palash.dev/self-hosting/docker/)
 explains the services and scaling.
+
+#### Install over SSH from the desktop app
+
+Choose **Workspace → New connection window → Install on a server via SSH**. Enter the host, your SSH credentials and the workspace's HTTPS address, compare the host fingerprint, and approve. The app transfers the backend sources, writes the configuration, starts Docker Compose (with Caddy, or behind your own proxy) and opens the workspace. The host needs Bash, Git, curl, Docker with Compose v2 and internet access. The SSH transport is tested against a mock server; an installation on a real host has no automated check. Full steps: [native app guide](apps/native/README.md#install-a-linux-server-from-desktop).
+
+#### Low-memory install
+
+The browser service (Chromium) is the heaviest part. Skip it with the lite
+override: `docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d --build`.
+Measured idle after start, empty database: about 396 MiB across the default
+stack's containers versus about 113 MiB in lite mode, and 2.43 GB versus 0.52 GB of
+images. Lite mode cannot run lead collection jobs or page scraping (they fail with
+a "browser service" error); everything else works. Numbers, caveats and the list
+of what is unavailable are in the
+[Docker guide](https://opengtm.palash.dev/self-hosting/docker/#low-memory-install).
 
 ### Upgrade an existing Python installation
 
@@ -283,6 +294,53 @@ serve the API only.
 For a non-Docker install, `make migrate` needs an owner-privileged `DATABASE_URL`. Runtime-role
 provisioning is optional and disabled by default; see the [Go migration runbook](docs/go-port/runbooks/migrations.md#schema-migrations-go-runner)
 for the provisioning variables and the runtime connection setup before starting the app processes.
+
+## See the workbench
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/opengtm-workbench-preview-light.png" />
+    <img src="docs/assets/opengtm-workbench-preview.png" alt="OpenGTM Companies workbench in the Global 100 demo workspace: a table of companies with their marks, domains, one-line descriptions and next action, beside the grouped workspace navigation" width="1120" />
+  </picture>
+</p>
+<p align="center"><em>Companies workbench · v4.0.0 and later · built-in Global 100 demo</em></p>
+
+The dashboard workbench runs on the native Go backend, with separate Companies
+and People, shared record history, Clay/CSV import mapping, and compact workspace
+navigation. Switch Light, Dark, System, and UI scale directly in the account menu.
+These recordings use fictional companies and people imported from CSV. The dashboard
+ships in v4.0.0 and later; v3.0.0 has the earlier UI. Every image here is retaken from
+a running stack by `node scripts/screenshots/capture.mjs`.
+
+<details open>
+<summary><strong>Companies, People and connected employment</strong> · 11-second demo</summary>
+
+Inspect shared company facts, see its people, and follow a person's employment
+history without leaving the workbench.
+
+![Demo of the company inspector, connected people and employment history](docs/assets/opengtm-records-preview.gif)
+
+[Open the static dashboard screenshot](docs/assets/opengtm-workbench-preview.png).
+
+</details>
+
+<details open>
+<summary><strong>Import a Clay table</strong> · 11-second demo</summary>
+
+Map source columns, check the row preview, and import into the record library.
+The preview keeps import and enrichment as separate actions.
+
+![Demo of CSV upload, column mapping, row review and a confirmed import](docs/assets/opengtm-import-preview.gif)
+
+[Open the static dashboard screenshot](docs/assets/opengtm-workbench-preview.png).
+
+</details>
+
+## Try one account from research to outreach
+
+In a development build, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
+
+As a workspace administrator, choose **Draft outreach** on the company, edit the message, and save. Use **Edit draft** to revise it later. The new sequence starts with zero recipients. Drafting works with the model and email sender disconnected. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
 
 ## What you can build
 
