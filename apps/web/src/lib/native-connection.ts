@@ -113,8 +113,8 @@ export function reopenConnection(remembered: string): boolean {
 export function showConnections() {
   const mobile = mobileSession()
   if (!mobile) return window.location.assign("/connections")
-  // Leaving a server on a phone signs this device out of it.
-  void mobile.forget().finally(() => {
+  // Leaving a server on a phone signs this device out of it, notifications included.
+  void import("./push-runtime").then(push => push.pushSignOut()).catch(() => {}).then(() => mobile.forget()).finally(() => {
     sessionStorage.removeItem(ACTIVE)
     window.location.assign("/connections")
   })

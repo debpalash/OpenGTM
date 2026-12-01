@@ -139,6 +139,22 @@ test("a session without a refresh token is used until it expires", async () => {
   expect(requests).toEqual([{ url: `${SERVER}/api/companies`, authorization: `Bearer ${expired}`, body: undefined }])
 })
 
+test("a session has lapsed only when its last usable token is past its expiry", () => {
+  expect(auth.sessionLapsed()).toBe(false) // signed out: nothing to lapse
+  // The access token has expired but the refresh token can still renew it.
+  auth.setToken(jwt(-60), jwt(14 * 24 * 3600, "refresh"))
+  expect(auth.sessionLapsed()).toBe(false)
+  // Both are over: no server needs to be asked.
+  auth.setToken(jwt(-3600), jwt(-60, "refresh"))
+  expect(auth.sessionLapsed()).toBe(true)
+  // No refresh token: the access token decides.
+  auth.setToken(jwt(-60))
+  expect(auth.sessionLapsed()).toBe(true)
+  // A refresh token the device cannot read is left for the server to judge.
+  auth.setToken(jwt(-60), "opaque-refresh")
+  expect(auth.sessionLapsed()).toBe(false)
+})
+
 test("an open connection is never replaced by the remembered one", () => {
   expect(reopenConnection("https://other.example.org")).toBe(false)
   expect(sessionStorage.getItem("opengtm.connection")).toBe(SERVER)

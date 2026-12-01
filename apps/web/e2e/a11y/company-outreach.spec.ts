@@ -52,6 +52,8 @@ test("a researched company's editable draft keeps its source and only saves on r
   await expect(page.getByLabel("Body", { exact: true })).toHaveValue("Hi {{name}},\nA < B & C")
   await page.getByLabel("Body", { exact: true }).fill("Revised introduction")
   await page.getByRole("button", { name: "Save changes", exact: true }).click()
+  // The save checks identity and the current revision before it writes, so wait for the editor to close.
+  await expect(page.getByRole("region", { name: "Edit sequence draft" })).toHaveCount(0)
   await expect(page.getByText("Revised introduction", { exact: true })).toBeVisible()
   expect(saved.steps[0].body_html).toBe("<p>Revised introduction</p>")
   expect(writes).toEqual(["/api/outreach/sequences"])

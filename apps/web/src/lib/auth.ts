@@ -121,11 +121,30 @@ export function setToken(token: string, refresh?: string): void {
   else (connection ? sessionStorage : localStorage).setItem(TOKEN_KEY, token)
 }
 
-function needsRenewal(token: string): boolean {
+/** When a JWT expires (epoch ms), or null when it cannot be read. */
+function expiry(token: string): number | null {
   try {
     const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
-    return JSON.parse(atob(payload)).exp * 1000 <= Date.now() + 30_000
-  } catch { return false }
+    const exp = JSON.parse(atob(payload)).exp
+    return typeof exp === "number" ? exp * 1000 : null
+  } catch { return null }
+}
+
+function needsRenewal(token: string): boolean {
+  const expires = expiry(token)
+  return expires !== null && expires <= Date.now() + 30_000
+}
+
+/**
+ * Whether the stored session has ended by its own dates: the refresh token,
+ * or the access token when there is none, is past its expiry. The server need
+ * not be asked, so a device without a connection can stop showing kept data.
+ */
+export function sessionLapsed(): boolean {
+  const session = vault()?.read()
+  const last = session?.refresh ?? session?.token ?? getToken()
+  const expires = last ? expiry(last) : null
+  return expires !== null && expires <= Date.now()
 }
 
 let pendingRenewal: { token: string; promise: Promise<string> } | undefined
@@ -189,6 +208,8 @@ const SIGN_OUT_TIMEOUT_MS = 4000
  * session when its refresh token expires.
  */
 export async function signOut(reason: Exclude<SessionEndReason, "revoked"> = "signed-out"): Promise<void> {
+  // While the session still works: this phone stops receiving for the account.
+  await import("./push-runtime").then(push => push.pushSignOut()).catch(() => {})
   const token = getToken()
   const refresh = vault()?.read()?.refresh
   // Removed before the request: nothing may use the session while it is being revoked.

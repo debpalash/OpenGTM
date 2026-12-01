@@ -1,22 +1,80 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { createResumeHandler, REFRESH_AFTER_AWAY_MS } from "../src/lib/app-resume"
-import { openEventStream, reconnectEventStreams } from "../src/lib/events"
+import { onEventStreamFailure, openEventStream, reconnectEventStreams } from "../src/lib/events"
 
 // Returning to the app: renew the session first, then reconnect streams and
 // refresh what is on screen.
 
-function setup(options: { signedIn?: boolean; renew?: () => Promise<void> } = {}) {
+function setup(options: { signedIn?: boolean; renew?: () => Promise<void>; offline?: boolean } = {}) {
   const calls: string[] = []
-  const state = { now: 1_000_000, signedIn: options.signedIn ?? true }
+  const state = { now: 1_000_000, signedIn: options.signedIn ?? true, reachable: true }
   const handler = createResumeHandler({
     signedIn: () => state.signedIn,
     renew: async () => { calls.push("renew"); await options.renew?.() },
     reconnect: force => { calls.push(force ? "reconnect all" : "reconnect dropped") },
     refetch: () => { calls.push("refetch") },
+    ...(options.offline !== undefined && {
+      persist: () => { calls.push("persist") },
+      reachable: async () => { calls.push("check server"); return state.reachable }
+    }),
     now: () => state.now
   })
+  if (options.offline) state.reachable = false
   return { calls, state, handler }
 }
+
+test("leaving the app writes the read cache, and returning asks the server before renewing", async () => {
+  const { calls, state, handler } = setup({ offline: false })
+  handler.pause()
+  expect(calls).toEqual(["persist"])
+  state.now += REFRESH_AFTER_AWAY_MS
+  await handler.resume()
+  expect(calls).toEqual(["persist", "check server", "renew", "reconnect all", "refetch"])
+  // Nothing was owed, so the server answering later does nothing more.
+  await handler.reconnected()
+  expect(calls).toHaveLength(5)
+})
+
+test("returning without a connection waits, then catches up once when the server answers", async () => {
+  const { calls, state, handler } = setup({ offline: true })
+  handler.pause()
+  state.now += REFRESH_AFTER_AWAY_MS
+  await handler.resume()
+  expect(calls).toEqual(["persist", "check server"])
+  // A second glance while still offline does not shorten what is owed.
+  handler.pause()
+  state.now += 1_000
+  await handler.resume()
+  expect(calls).toEqual(["persist", "check server", "persist", "check server"])
+
+  calls.length = 0
+  state.reachable = true
+  await handler.reconnected()
+  expect(calls).toEqual(["renew", "reconnect all", "refetch"])
+  await handler.reconnected()
+  expect(calls).toHaveLength(3)
+})
+
+test("a short absence that ended offline only revives streams on reconnect", async () => {
+  const { calls, state, handler } = setup({ offline: true })
+  handler.pause()
+  state.now += 2_000
+  await handler.resume()
+  calls.length = 0
+  await handler.reconnected()
+  expect(calls).toEqual(["renew", "reconnect dropped"])
+})
+
+test("a connectivity check that throws counts as unreachable", async () => {
+  const calls: string[] = []
+  const handler = createResumeHandler({
+    signedIn: () => true, renew: async () => { calls.push("renew") },
+    reconnect: () => { calls.push("reconnect") }, refetch: () => { calls.push("refetch") },
+    reachable: async () => { throw new Error("probe failed") }
+  })
+  await handler.resume()
+  expect(calls).toEqual([])
+})
 
 test("after a long absence the session is renewed before streams and queries are refreshed", async () => {
   const { calls, state, handler } = setup()
@@ -104,6 +162,20 @@ test("a forced reconnect replaces an open stream using a fresh ticket", async ()
   expect(FakeEventSource.opened[1].closed).toBe(false)
   close()
   expect(FakeEventSource.opened[1].closed).toBe(true)
+})
+
+test("a stream that drops is reported, so an idle screen notices a lost connection", async () => {
+  let failures = 0
+  onEventStreamFailure(() => { failures++ })
+  try {
+    const close = openEventStream({ onMessage: () => {}, reconnectMs: 60_000 })
+    await settle()
+    FakeEventSource.opened[0].onopen?.()
+    expect(failures).toBe(0)
+    FakeEventSource.opened[0].onerror?.()
+    expect(failures).toBe(1)
+    close()
+  } finally { onEventStreamFailure(null) }
 })
 
 test("a stream waiting to retry reconnects at once, without a second connection from its timer", async () => {

@@ -127,6 +127,47 @@ environment. Provider keys can also be set per workspace in
 | `COMPANY_SIZE_HEURISTIC_ENABLED` | Keyless size inference |
 | `SOURCE_RELIABILITY_RANKING`, `SOURCE_HEALTH_ENABLED`, `SOURCE_HEALTH_ENFORCE` | [Source reliability and health](/guides/sourcing/#reliability-and-health-opt-in) |
 
+## Phone notifications and app links
+
+Notifications are opt-in per device and off until a provider is configured. Set these on
+the API **and** the worker (compose passes `.env` to both). The worker announces finished
+and failed runs; the API announces drafts awaiting review. A value that is set but broken
+stops both processes at startup with a message naming the variable.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PUSH_FCM_CREDENTIALS_FILE` | — | Path to the Firebase service-account JSON (Android, FCM HTTP v1). Mount the file into `api-go` and `worker-go` |
+| `PUSH_FCM_CREDENTIALS_JSON` | — | The same JSON inline, on one line. Set only one of the two |
+| `PUSH_APNS_KEY_FILE` | — | Path to the APNs auth key (`.p8`, iOS) |
+| `PUSH_APNS_KEY` | — | The same key inline; `\n` stands for a newline. Set only one of the two |
+| `PUSH_APNS_KEY_ID` | — | The key's 10-character id. Required with a key |
+| `PUSH_APNS_TEAM_ID` | — | Your Apple developer team id. Required with a key |
+| `PUSH_APNS_TOPIC` | `dev.opengtm.mobile` | The bundle id of the iOS app |
+| `PUSH_APNS_SANDBOX` | `false` | `true` sends through `api.sandbox.push.apple.com` (development-signed builds) |
+
+The credentials must be those of the Firebase project and Apple team the phone app was
+built with: Google and Apple deliver only to an app that carries the matching
+`google-services.json` and bundle id. A server therefore notifies phones running **your
+own build** of the app. The API and worker must reach `fcm.googleapis.com`,
+`oauth2.googleapis.com` and `api.push.apple.com` (HTTP/2) on port 443.
+
+By default a notification says only "A run finished", "A run failed" or "A draft is ready
+for review"; the name of the run or the draft's recipient is included only for a device
+whose user turned on details. Delivery is best effort: a notification that cannot be sent
+is logged and dropped, and the in-app notifications list remains the record.
+
+To let https links to your server open in a phone app built for your domain, publish the
+association files. The API serves them when set, and answers 404 otherwise.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_LINKS_ANDROID_SHA256_FINGERPRINTS` | — | SHA-256 fingerprint(s) of the APK signing certificate, comma separated (`keytool -list -v`). Enables `/.well-known/assetlinks.json` |
+| `APP_LINKS_ANDROID_PACKAGE` | `dev.opengtm.mobile` | Android package name of the app |
+| `APP_LINKS_IOS_APP_IDS` | — | `TEAMID.bundle.id`, comma separated. Enables `/.well-known/apple-app-site-association` |
+
+Both files must be reachable at `https://<your domain>/.well-known/…` without a redirect;
+the bundled nginx forwards them to the API.
+
 ## Limits and budgets
 
 Automations: `AUTOMATIONS_MAX_RULES_PER_WS` (50),

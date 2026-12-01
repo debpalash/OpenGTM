@@ -44,6 +44,18 @@ func RegisterFailureHook(jobType string, h FailureHook) {
 	hooks[jobType] = h
 }
 
+// WrapFailureHook replaces the hook of jobType with wrap(current); current is nil when none is registered.
+// It lets a second concern (a notification) follow the domain hook without the domain package knowing.
+func WrapFailureHook(jobType string, wrap func(current FailureHook) FailureHook) {
+	hookMu.Lock()
+	defer hookMu.Unlock()
+	if h := wrap(hooks[jobType]); h != nil {
+		hooks[jobType] = h
+	} else {
+		delete(hooks, jobType)
+	}
+}
+
 func failureHook(jobType string) FailureHook {
 	hookMu.RLock()
 	defer hookMu.RUnlock()

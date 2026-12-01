@@ -837,6 +837,20 @@ type ProviderStat struct {
 	LastTimeoutAt       pgtype.Timestamp
 }
 
+type PushDevice struct {
+	ID          pgtype.UUID
+	WorkspaceID string
+	UserID      int32
+	SessionID   pgtype.Text
+	Platform    string
+	Token       string
+	Origin      string
+	Events      []string
+	ShowDetails bool
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type RecordExternalIdentity struct {
 	WorkspaceID string
 	Source      string

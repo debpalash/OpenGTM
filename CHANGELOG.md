@@ -2,21 +2,57 @@
 
 All notable changes to OpenGTM are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
-[SemVer](https://semver.org/). Container images are published to
-`ghcr.io/debpalash/opengtm` on every tag.
+[SemVer](https://semver.org/). Since 4.0.0, every `v*.*.*` tag publishes the
+images `ghcr.io/debpalash/opengtm-{api,worker,mcp,migrate,scheduler,browser}`
+(3.0.0 published the single Python image `ghcr.io/debpalash/opengtm`, which
+later releases do not retag).
 
 ## [Unreleased]
 
-Go runtime cutover, planned as 4.0.0. The 2,212 commits since v3.0.0 replace the Python application runtime with
-native Go services. Nothing below has been released: v3.0.0 is still the only published version, and release
-readiness is tracked in [#120](https://github.com/debpalash/OpenGTM/issues/120).
+## [4.0.0] - 2026-11-30
+
+Go runtime cutover. More than 2,300 commits since v3.0.0 replace the Python application runtime with native Go
+services. This entry was prepared on 2026-11-30 for the `v4.0.0` tag; the images and the GitHub release exist once
+that tag's Release workflow has run, and the release page carries the image digests. Release notes, upgrade path and
+limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evidence:
+[#120](https://github.com/debpalash/OpenGTM/issues/120).
+
+### Upgrading from 3.0.0
+- Breaking: the Python API, worker and scheduler are gone, and so are their images. Follow
+  [Upgrade an existing Python installation](README.md#upgrade-an-existing-python-installation): stop v3.0.0 and let
+  its worker finish, back up the database, `.env` and `data/`, check out `v4.0.0`, add `INTERNAL_SERVICE_TOKEN` and
+  `BROWSER_SERVICE_TOKEN` to `.env` (v3.0.0 had neither; Compose refuses to start without them), run `migrate`,
+  then `migrate import-v3`, then start the stack. Keep the same `SECRET_KEY`.
+- The upgrade is forward-only and needs every v3.0.0 writer stopped. There is no schema downgrade: rolling back
+  means restoring the pre-upgrade backup and running v3.0.0.
+- Only v3.0.0 (Alembic `3f4051627384`) and Alembic `e7b2c4d6f8a0` are accepted as starting points.
+
+### Known limitations
+- The supported shape is one host running the Compose stack. Workers on other hosts, PostgreSQL or Redis high
+  availability, scheduler failover between hosts and rolling upgrades have not been verified.
+- The release gates use fixtures and a provider simulator. No live provider, CRM, SMTP, ad-platform or LLM traffic
+  was validated for this release; activation integrations report `beta` maturity until certified
+  (`docs/operations/integration-certification.md`).
+- The upgrade and restore drills ran on CI runners with small data sets, not on a staging copy of a production
+  installation; migration time on a large database is unmeasured.
+- `import-v3` does not copy fallback `leads.db`/`outreach.db`/`signals.db` files, `enrichment_cache.db` or
+  `openmemory.db` (details under "Changed" below).
+- linux/arm64: the fresh install and the fixture smoke tests pass on a native arm64 host; the upgrade and
+  backup/restore drills run on linux/amd64 only.
 
 ### Added
+- Device sessions: every sign-in is a revocable session, listed in **Settings → Devices**, with rotating refresh
+  tokens (schema 8, `docs/go-port/runbooks/device-sessions.md`).
+- Phone apps: stay signed in across restarts, keep outreach drafts through lost connectivity with conflict review,
+  open from `opengtm://` links, and opt-in notifications for apps built with the operator's own Firebase or APNs
+  credentials (schema 9). A signed-out or revoked device is sent nothing.
+- `opengtm engine import-server` moves a Compose installation's backup into a new Windows Desktop engine. Its
+  scripted rehearsal has not completed a run.
 - Native Go runtime (#115): API (with the web UI embedded), worker, scheduler, MCP server, `opengtm-migrate` and
   `opengtm-seed`. PostgreSQL with forced workspace row-level security owns the data and the durable job queue;
   Redis carries live progress. The Python browser service is kept for Playwright and browser-dependent scraping.
 - `opengtm-migrate` (goose): applies the schema from an empty database, or adopts a database at Alembic revision
-  `e7b2c4d6f8a0`, then applies Go migrations (currently up to schema 5). Migrations are forward-only. See
+  `e7b2c4d6f8a0`, then applies Go migrations (nine in this release). Migrations are forward-only. See
   `docs/go-port/runbooks/migrations.md`.
 - First-run setup: the first admin is created in the UI (`/setup`, `POST /auth/setup`) with a one-time setup token
   logged by `api-go`; there is no default admin account. Opt-in `demo` Compose profile seeds a demo workbook.
@@ -26,8 +62,9 @@ readiness is tracked in [#120](https://github.com/debpalash/OpenGTM/issues/120).
   (#129), CompanyEnrich company and people research (#128), Keenable search source (#157) and `custom_openai`
   for self-hosted OpenAI-compatible servers (#161).
 - Release rehearsal scripts (`scripts/release/rehearse-install.sh`, `rehearse-backup-restore.sh`,
-  `rehearse-upgrade.sh`), a workflow that runs the first two on pushes to `main`, and the operator runbook
-  `docs/operations/release-rehearsals.md`.
+  `rehearse-upgrade.sh`, `rehearse-smoke.sh`), the `Release rehearsals` workflow that runs them on pushes to `main`
+  (linux/amd64, plus install and smoke on native linux/arm64, plus a no-push build of the release images), and
+  the operator runbook `docs/operations/release-rehearsals.md`.
 - CI: Playwright and axe accessibility gate for the web app (#155); a CLA bot (#133, #136, #145, #153).
 
 ### Changed
@@ -75,7 +112,13 @@ readiness is tracked in [#120](https://github.com/debpalash/OpenGTM/issues/120).
 - The unauthenticated `FILES_API_MODE=legacy` files API.
 
 ### Fixed
-- Release notes now use the lowercase, pullable GHCR image name.
+- Release notes now use the lowercase, pullable GHCR image name, and the drafted release lists each image's digest.
+- The Go images are built with the go1.27.4 toolchain `go.mod` names. The Dockerfile had stayed on
+  `golang:1.27.3`, whose `net/http` has GO-2026-6859; the rehearsals now fail when the two pins differ.
+- `docker compose --profile mcp up` starts the MCP SSE server. The service binds `0.0.0.0` inside the Compose
+  network, which the binary refused without `OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK`, so the container kept restarting.
+  It still has no published port and requires a workspace token.
+- `GET /health`, `GET /api` and the MCP `initialize` response report the release version (they still said `3.0.0`).
 
 ## [3.0.0] - 2026-09-24
 
@@ -131,5 +174,6 @@ node and Chrome extension. The items below were completed for this release.
 - Private submodule pointers (`packages/proxy-manager`, `data_collector`);
   both integrations remain optional and degrade to no-ops when absent.
 
-[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v3.0.0...main
+[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.0.0...main
+[4.0.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.0.0
 [3.0.0]: https://github.com/debpalash/OpenGTM/releases/tag/v3.0.0

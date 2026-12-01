@@ -1,8 +1,9 @@
 # OpenGTM launch kit
 
 This is the copy-and-asset pack for a coordinated public rollout. Keep every
-claim grounded in the current README and product; update screenshots by running
-`uv run python scripts/capture_launch_assets.py` against a seeded local stack.
+claim grounded in the current README and product; retake the screenshots and GIFs
+by running `node scripts/screenshots/capture.mjs` against a fresh, disposable local
+stack (the script header lists the prerequisites).
 
 ## Positioning
 
@@ -73,12 +74,26 @@ OpenGTM is self-hostable, BYOK, and shows the estimated bill before a run.
 ## Assets
 
 - `docs/assets/opengtm-social-preview.png` – 1280×640 launch card.
-- `docs/assets/opengtm-demo.gif` – short GitHub-friendly real-product tour.
-- `docs/assets/opengtm-demo-light.gif` – light-mode version of the product tour.
-- `docs/assets/opengtm-workbook.png` – seeded workbook.
-- `docs/assets/opengtm-cost-control.png` – spend controls.
+- `docs/assets/opengtm-demo.gif` – short GitHub-friendly real-product tour: sign-in,
+  Companies, a company brief, the workbook and its budget.
+- `docs/assets/opengtm-demo-light.gif` – light-mode version of the product tour
+  (starts on Companies; the sign-in page has one appearance).
+- `docs/assets/opengtm-workbook.png` – the Global 100 demo workbook.
+- `docs/assets/opengtm-cost-control.png` – spend controls: the Source Engine
+  budget tab with accounted cost, reservations and the spend ceiling.
 - `docs/assets/opengtm-source-engine.png` – sourcing and living-workbook panel.
 - `docs/assets/opengtm-login.png` – self-hosted login.
+- `docs/assets/opengtm-chat.png` – assistant home.
+- `docs/assets/opengtm-desktop-connect.png`, `opengtm-desktop-workspace.png`,
+  `opengtm-desktop-quick-chat.png` – the desktop app window: connection picker, a
+  workspace connected to a server, and quick chat with a prepared prompt.
+- `docs/assets/opengtm-mobile-connect.png`, `-sign-in.png`, `-companies.png`,
+  `-company.png`, `-outreach.png` – the mobile app's web UI in Chromium at a 390×844
+  phone viewport. Label them that way: they are not captures of a physical device.
+
+The workbook, cost-control, source-engine and workbench stills also have `-light`
+variants. All of the above come from `scripts/screenshots/capture.mjs`, which uses
+the built-in Global 100 demo and the fictional CSV fixtures beside it.
 
 GitHub repository social previews are configured in **Settings → General →
 Social preview**; upload `opengtm-social-preview.png` there.

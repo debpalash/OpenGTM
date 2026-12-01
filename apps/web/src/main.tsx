@@ -4,6 +4,10 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "./lib/query-client"
 import { installFetchInterceptor, restoreNativeSession } from "./lib/auth"
 import { watchAppResume } from "./lib/app-resume"
+import { watchDeepLinks } from "./lib/deep-link-runtime"
+import { watchPushTaps } from "./lib/push-runtime"
+import { DeepLinkPrompt } from "./features/connections/deep-link-prompt"
+import { connectivity, flushOfflineCache, recheckConnectivity, startOffline } from "./lib/offline"
 import App from "./App"
 import { ThemeProvider } from "./design-system/theme/theme-provider"
 import "./index.css"
@@ -18,12 +22,14 @@ window.addEventListener("vite:preloadError", () => { reloadForNewBuild() })
 // Attach Authorization + X-Workspace-Id to every API request, and funnel 401s
 // through the auth context's logout handler. Must run before any fetch fires.
 installFetchInterceptor()
+// Connectivity, the offline read cache and paused-query handling.
+startOffline(queryClient)
 
 const render = () => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>{nativeClient && <DesktopChrome />}{nativeClient && (!connection || location.pathname === "/connections")
-        ? <ConnectionPicker /> : <App />}</ThemeProvider>
+        ? <ConnectionPicker /> : <App />}{nativeClient && <DeepLinkPrompt />}</ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )
@@ -34,6 +40,13 @@ if (import.meta.env.VITE_OPENGTM_NATIVE === "true") {
   void restoreNativeSession().catch(() => false).then(reloading => {
     if (reloading) return
     render()
-    void watchAppResume()
+    void watchAppResume({
+      flush: flushOfflineCache,
+      recheck: recheckConnectivity,
+      onReconnect: listener => {
+        connectivity.subscribe(() => { if (connectivity.getSnapshot().online) listener() })
+      }
+    })
+    void watchDeepLinks().then(watchPushTaps)
   })
 } else render()

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/push/config",
+    "headers": {
+      "Authorization": "<redacted>",
+      "X-Workspace-Id": "<redacted>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "enabled": true,
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "events": [
+        "run.completed",
+        "run.failed",
+        "draft.review"
+      ]
+    }
+  }
+}

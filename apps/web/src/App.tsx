@@ -22,6 +22,9 @@ import { useNotifications } from "@/lib/notifications"
 import LoginPage from "@/pages/login"
 import SetupPage from "@/pages/setup"
 import { LeaveGuardProvider } from "@/features/navigation/leave-guard-provider"
+import { DeepLinkNavigator } from "@/features/navigation/deep-link-navigator"
+import { PushSync } from "@/features/settings/push-settings"
+import { OfflineIndicator } from "@/components/offline-indicator"
 
 // Pages
 const OverviewPage = lazy(() => import("@/pages/overview"))
@@ -178,6 +181,7 @@ function AppContent() {
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch h-screen overflow-hidden flex flex-col" data-sky={isChatHome || undefined}>
       <PageHeader title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)} />
+      <OfflineIndicator />
       <div className="flex-1 min-h-0 overflow-y-auto relative">
         {/* Keyed by top-level section: switching sections plays the page
             transition; navigation within a section does not remount. */}
@@ -266,8 +270,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 /** An empty instance has no one to sign in: send visitors to first-run setup. */
 function LoginRoute() {
-  const { loading, setupRequired } = useAuth()
+  const { user, loading, setupRequired } = useAuth()
+  const location = useLocation()
   if (loading) return <FullScreenSpinner />
+  // A stored session confirmed after this page was shown (the server came back
+  // into reach) needs no password: continue to where the visitor was going.
+  if (user) return <Navigate to={(location.state as { from?: string } | null)?.from || "/overview"} replace />
   if (setupRequired) return <Navigate to="/setup" replace />
   return <LoginPage />
 }
@@ -279,6 +287,8 @@ function AuthRoot() {
     <LeaveGuardProvider>
       <AuthProvider>
         <Outlet />
+        <DeepLinkNavigator />
+        <PushSync />
         <Toaster />
       </AuthProvider>
     </LeaveGuardProvider>

@@ -1,0 +1,17 @@
+Row ID,Full Name,Work Email,Job Title,Department,Seniority,Company Name,Company Domain
+person-001,Alex Morgan,alex.morgan@northstar-labs.example,Chief revenue officer,Revenue,Executive,Northstar Labs,northstar-labs.example
+person-002,Riley Tanaka,riley.tanaka@northstar-labs.example,VP of growth,Marketing,VP,Northstar Labs,northstar-labs.example
+person-003,Jordan Ellis,jordan.ellis@northstar-labs.example,Head of operations,Operations,Director,Northstar Labs,northstar-labs.example
+person-004,Sam Okafor,sam.okafor@aster-security.example,Head of security partnerships,Partnerships,Director,Aster Security,aster-security.example
+person-005,Casey Lindqvist,casey.lindqvist@aster-security.example,Revenue operations manager,Revenue,Manager,Aster Security,aster-security.example
+person-006,Drew Castillo,drew.castillo@atlas-robotics.example,VP of sales,Sales,VP,Atlas Robotics,atlas-robotics.example
+person-007,Morgan Achebe,morgan.achebe@atlas-robotics.example,Procurement lead,Operations,Manager,Atlas Robotics,atlas-robotics.example
+person-008,Taylor Nakamura,taylor.nakamura@forma-health.example,Chief operating officer,Operations,Executive,Forma Health,forma-health.example
+person-009,Jamie Petrov,jamie.petrov@forma-health.example,Director of partnerships,Partnerships,Director,Forma Health,forma-health.example
+person-010,Robin Haddad,robin.haddad@orbit-analytics.example,Head of data products,Product,Director,Orbit Analytics,orbit-analytics.example
+person-011,Avery Lindholm,avery.lindholm@orbit-analytics.example,Growth marketing manager,Marketing,Manager,Orbit Analytics,orbit-analytics.example
+person-012,Quinn Baptiste,quinn.baptiste@sierra-energy.example,VP of commercial strategy,Sales,VP,Sierra Energy,sierra-energy.example
+person-013,Harper Oyelaran,harper.oyelaran@sierra-energy.example,Sales development lead,Sales,Manager,Sierra Energy,sierra-energy.example
+person-014,Reese Dalgaard,reese.dalgaard@beacon-cloud.example,Developer relations lead,Marketing,Manager,Beacon Cloud,beacon-cloud.example
+person-015,Emerson Vuong,emerson.vuong@harbor-ai.example,Chief executive officer,Executive,Executive,Harbor AI,harbor-ai.example
+person-016,Skyler Brennan,skyler.brennan@lumen-data.example,Head of revenue operations,Revenue,Director,Lumen Data,lumen-data.example
