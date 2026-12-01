@@ -98,6 +98,23 @@ func (e *pwsEnv) mustDial(t *testing.T, user string) *websocket.Conn {
 	return c
 }
 
+// waitIdle waits for the previous run to release its per-admin slot: the server closes the socket first, so a
+// client that has read the close can still be told "Enrichment already running".
+func (e *pwsEnv) waitIdle(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		e.w.mu.Lock()
+		busy := len(e.w.working)
+		e.w.mu.Unlock()
+		if busy == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the previous enrichment did not finish")
+		}
+	}
+}
+
 // readAll reads text frames until the server closes; it returns them and the close status.
 func readAll(t *testing.T, c *websocket.Conn, within time.Duration) ([]string, websocket.StatusCode) {
 	t.Helper()
@@ -381,6 +398,7 @@ func TestPersonWSNoInternalErrorTextLeaked(t *testing.T) {
 			panic("boom " + secret)
 		},
 	} {
+		e.waitIdle(t)
 		e.w.enrich = fn
 		c := e.mustDial(t, "admin")
 		sendText(t, c, pwsURL)

@@ -277,6 +277,12 @@ rh_seed_demo() { dc --profile demo run --rm seed-go 2>&1 | tail -n 5; return "${
 # rh_psql <sql>: run SQL as the database owner inside this project's postgres container; prints tuples only.
 rh_psql() { dc exec -T postgres psql -U yupcha -d yupcha -v ON_ERROR_STOP=1 -At -c "$1"; }
 
+# Row count of every table in public, one "table=count" line each, sorted.
+rh_counts() {
+  rh_psql "SELECT table_name || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+           FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+}
+
 # Smoke checks shared by the rehearsals --------------------------------------------------------------------
 
 rh_check_healthz() {

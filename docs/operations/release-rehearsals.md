@@ -9,8 +9,9 @@ the first failure, and removes everything it created.
 | `scripts/release/rehearse-install.sh` | A clean checkout starts with the default Compose stack, first-run setup works through the API, login works, the demo workbook seeds and reads back, the UI and `/healthz` answer. | passes |
 | `scripts/release/rehearse-backup-restore.sh` | A `pg_dump -Fc` backup restores into a fresh stack with identical row counts in every table, the admin logs in with the old password, and a saved provider key still decrypts. | passes |
 | `scripts/release/rehearse-upgrade.sh` | A real v3.0.0 installation (built from the tag's own code and migrations, seeded through its API) is bridged by the Go migrator, its SQLite stores are imported, and the same admin logs in and sees every seeded item through the Go API. | passes (run it locally; see "Upgrade from v3.0.0") |
+| `scripts/release/rehearse-compose-to-desktop.sh` | The `pg_dump -Fc` backup of a seeded Compose stack imports into an empty OpenGTM Desktop engine (`opengtm engine import-server`) with identical row counts in every table, jobs stay paused until released, the admin logs in with the old password, and a saved provider key still decrypts. A newer schema and a non-empty engine are refused. | not run to completion yet (see "Compose to Desktop") |
 
-CI runs all three on every push to `main` and on demand (`.github/workflows/release-rehearsals.yml`). They are
+CI runs the first three on every push to `main` and on demand (`.github/workflows/release-rehearsals.yml`). They are
 not in the pull request workflow because building every image and running two stacks takes far longer than the
 ~5 minutes a PR should wait.
 
@@ -116,6 +117,35 @@ there. `--python-ref <ref>` builds another ref (the checks assume v3.0.0's data 
 The seed follows the default deployment path (the v3 application connects as a non-superuser role), and the script
 fails if any SQLite lead/outreach/signal store appears. It also runs in the CI workflow after the other two, reusing
 their images (about 90 s locally with cached images, including building the v3 Python environment).
+
+### `rehearse-compose-to-desktop.sh`
+
+Not in the CI workflow: it needs the desktop runtime image (`npm run build:engine` in `apps/native`, or
+`REHEARSAL_DESKTOP_IMAGE`) and `node`. Steps 1 to 5 of the install rehearsal, then:
+
+1. Saves a provider key, stops the writers and records the row count of every table, as the backup drill does.
+2. Takes the `pg_dump -Fc` backup, and a second one after stamping the database with schema version 999999.
+3. Starts a container from the desktop runtime image with no network and copies this checkout's `engine.py` and
+   `maintenance.py` over the image's. The import itself runs through the CLI's own code
+   (`apps/native/desktop/server-import.mjs`, driven by `apps/native/scripts/rehearse-server-import.mjs`), with
+   `docker exec` in place of the WSL transport.
+4. The archive at schema version 999999 must be refused and leave the engine empty.
+5. Imports the real backup with the stack's env file and compares the row counts the import reports with the
+   server's, before any desktop service starts. A second import must be refused.
+6. Starts the engine: the API runs, the worker and scheduler do not. Setup is closed, the admin logs in with the
+   server password, the demo workbook reads back and the provider key decrypts.
+7. Stops the engine, runs `resume-restored-jobs`, starts it again and checks that the worker and scheduler run and
+   the earlier session is still valid.
+
+**Status.** On 2026-11-30 the script passed through step 2 on Windows (Git Bash, Docker Desktop). The Docker engine on
+that machine then stopped answering, so steps 3 to 7 have not completed a run. The same checks were made by hand
+that day in a scratch WSL 2 distribution imported from the desktop runtime archive, over the real `wsl.exe`
+transport, with the engine running in a private network namespace. The source there was a database built by the
+same `opengtm-migrate` and `api` binaries with the Compose owner and database names (`yupcha`), not a Compose stack.
+Results: newer-schema and second-import refusals, identical counts for all 96 tables, paused jobs and their release,
+login with the server password, a record read, the provider key decrypted with `SECRET_KEY` and with
+`SECRETS_MASTER_KEY` (and unreadable when the master key was left out), and an archive at schema version 6 upgraded
+to 7. Run the script once on a machine with the runtime image before relying on it as a gate.
 
 ## Upgrade from v3.0.0
 
