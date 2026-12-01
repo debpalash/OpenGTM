@@ -14,6 +14,9 @@ REST API: https://opengtm.palash.dev/api/
 
 - Introduction: https://opengtm.palash.dev/getting-started/introduction/
 - Docker quickstart: https://opengtm.palash.dev/getting-started/quickstart/
+- Desktop app install: https://opengtm.palash.dev/desktop-mobile/install-desktop/
+- Mobile app install: https://opengtm.palash.dev/desktop-mobile/install-mobile/
+- Desktop and mobile support matrices: https://opengtm.palash.dev/desktop-mobile/support/
 - First workbook: https://opengtm.palash.dev/getting-started/first-workbook/
 - OpenGTM vs. Clay: https://opengtm.palash.dev/compare/clay-alternative/
 - Provider guide: https://opengtm.palash.dev/guides/providers/

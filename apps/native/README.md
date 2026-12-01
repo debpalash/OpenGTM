@@ -19,6 +19,8 @@ The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates are in desktop re
 
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine.
 
+The [support matrices](../docs/src/content/docs/desktop-mobile/support.md) ([published copy](https://opengtm.palash.dev/desktop-mobile/support/)) list which devices, offline features, providers and backend versions are tested, and which are not.
+
 ## Start on Windows
 
 1. Run the Windows x64 installer from the desktop release. The preview installer is unsigned. The **This computer** backend requires WSL 2.
@@ -213,6 +215,19 @@ opengtm engine start
 
 To restore on a new x64 Windows installation, run `opengtm engine restore C:\Backups\workspace.ogtm` **before first starting the local engine**. Restore authenticates the encrypted file and requires an empty destination. Start the engine to inspect the data. Restored jobs stay paused until you stop the engine, run `opengtm engine resume-restored-jobs`, and start it again.
 
+## Move a Compose installation into Desktop
+
+`opengtm engine import-server` builds a local workspace from the `pg_dump -Fc` backup of a Docker Compose deployment and that server's `.env` file. Run it on x64 Windows while the local engine is stopped and holds no workspace.
+
+```powershell
+opengtm engine import-server C:\Migration\opengtm-server.dump C:\Migration\server.env
+opengtm engine start
+```
+
+The import restores the archive into a new private database and refuses a schema newer than this engine supports. An older schema is upgraded. The engine keeps the server's `SECRET_KEY`, and `SECRETS_MASTER_KEY` when set, so saved provider keys and workspace secrets stay readable. Every other engine credential is new. The command prints the restored row count of every table for comparison with the server. Imported jobs stay paused like restored ones until you stop the engine, run `opengtm engine resume-restored-jobs`, and start it again. Settings that exist only in the server's `.env` are not imported. A server using `SECRETS_PROVIDER=vault_transit` or the Python v3.0.0 schema is refused.
+
+The [migration page](../docs/src/content/docs/desktop-mobile/migrate-from-compose.md) has the server-side backup commands and the validation steps.
+
 ## Build from the checkout
 
 Use the repository's Node and Bun toolchains. The runtime build uses Docker with Linux x64 containers, Compose v2, the repository's initialized Compose environment and internet access for dependencies. Run the standard development setup first. From this directory run:
@@ -253,6 +268,8 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 - `scripts/smoke-agent-access.cjs` creates a disposable release backend and drives administrator setup, credential creation and revocation through Electron. It requires Docker and the local runtime image.
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
+- `node --test scripts/test-server-import.mjs` checks how the server import reads the env file and hands the keys and archive to the engine.
+- `../../scripts/release/rehearse-compose-to-desktop.sh` imports the backup of a seeded Compose stack into the local runtime image and checks row counts, paused jobs, sign-in and a saved provider key. It requires Docker, Node and the local runtime image.
 - `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out, switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
 - The same command runs `e2e/native/mobile-links.spec.ts`, which stands in for the native shell: it delivers the launch URL, `appUrlOpen`, the permission answer, a device token and a tapped notification through the bridge Capacitor's plugins call on Android. It covers link routing when the app is started by a link and when it is running, signed in and signed out, the prompt for another server, the allow-list, and the notification opt-in, registration and sign-out. It cannot show the operating system routing a link or a notification arriving.
 - `bun e2e/native/android-links.smoke.ts --apk ../native/android/app/build/outputs/apk/debug/app-debug.apk` in `apps/web` checks links on an Android emulator or phone attached over adb. It opens `opengtm://` links with `am start`, drives the app's webview over its debugging socket, and uses the device's real Keystore. Add `--app-link-host <host>` for an APK built with `-PopengtmAppLinkHosts`. It clears the app's data on that device. Notification delivery needs a Firebase project or an APNs key and a physical iPhone, and has no automated check.
