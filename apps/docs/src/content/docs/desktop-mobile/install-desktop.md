@@ -20,9 +20,11 @@ a `SHA256SUMS.txt`.
 | --- | --- | --- |
 | Windows x64 | The Windows setup executable | On this computer (needs WSL 2), or on a server |
 | Mac with Apple silicon | The macOS arm64 ZIP | On a server |
-| Linux x64 | The Linux x64 archive | On a server |
+| Mac with an Intel processor | The macOS x64 ZIP | On a server |
+| Linux x64 | The `.deb`, the AppImage or the `.tar.gz` archive | On a server |
 
-There is no build for Intel Macs, Windows on Arm or Linux on Arm.
+There is no build for Windows on Arm or Linux on Arm. The Intel Mac ZIP, the
+`.deb` and the AppImage start with release 0.1.22.
 
 Compare the SHA-256 of your download with its line in `SHA256SUMS.txt`:
 
@@ -65,9 +67,11 @@ local engine.
 
 ## Linux
 
-Extract the archive and run `./opengtm-desktop` from the extracted directory, in
-a graphical session with GTK 3 installed. The Linux build connects to a server.
-It has no local engine.
+On Debian or Ubuntu, install the `.deb` with `sudo apt install`. Elsewhere, make
+the AppImage executable and run it (it needs FUSE 2), or extract the archive and
+run `./opengtm-desktop` from the extracted directory, in a graphical session with
+GTK 3 installed. The Linux downloads connect to a server. They do not include the
+local engine.
 
 ## Choose a backend
 
@@ -87,7 +91,9 @@ for the server itself.
 
 ## Update
 
-The preview does not update itself. Install a newer release over the old one.
+From release 0.1.22, the Windows installer and the AppImage offer newer releases
+in the Workspace menu. For other downloads, and for releases up to 0.1.20, install
+the newer release over the old one.
 On Windows, the next start of **This computer** verifies the new package and
 upgrades the local engine in place. Your workspace and login sessions stay in
 the private database, and the previous engine files are kept under

@@ -4,7 +4,7 @@ The Electron desktop app and Capacitor mobile apps ship the OpenGTM React workbe
 
 ## Downloads
 
-Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.21) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.21). Each release lists its artifacts, signing status and SHA-256 checksums.
+Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22). Each release lists its artifacts, signing status and SHA-256 checksums.
 
 | Client | Install and open |
 | --- | --- |
@@ -15,7 +15,7 @@ Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desk
 | Android 7.0+ | Download the APK from the mobile release and open it on your phone to install. Uninstall an earlier preview first because each preview has its own development certificate. |
 | iOS Simulator | Extract the ZIP on a Mac, boot an iOS simulator in Xcode, then run `xcrun simctl install booted /path/to/App.app`. For an iPhone, build the App scheme in Xcode using your signing team, or sign the unsigned archive from the mobile release. |
 
-The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates are in desktop releases after 0.1.21. Version 0.1.21 has the Windows installer, the Apple silicon ZIP and the Linux tarball.
+The Intel Mac ZIP, the `.deb`, the AppImage and in-app updates start with desktop release 0.1.22.
 
 macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows also includes the local engine. The Linux downloads listed above do not contain the engine archive. A Linux build that contains it can [run the local engine with Docker or Podman](#run-the-local-engine-on-linux).
 
@@ -32,7 +32,7 @@ Click the OpenGTM icon in the Windows notification area to bring your workspace 
 
 The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 16, Redis, browser service and llama.cpp with Qwen2.5-0.5B-Instruct. The bundled model supports local inference. Activities that fetch websites, send messages or call external providers still require their respective services and credentials. Workspace data is in `/var/lib/opengtm-desktop` inside the distribution. Startup logs are under `%LOCALAPPDATA%\OpenGTM`.
 
-The Windows build was verified with a fresh install. The published 0.1.20 installation contains Android build output below `resources\app.asar.unpacked\node_modules\@capacitor`. An upgrade moves every old file into a temporary directory, where some of those names exceed the Windows path limit, so the 0.1.20 uninstaller fails with error 2. Installers up to and including the 0.1.21 draft stop there: `/S` waits on a hidden message box. For those, delete that `@capacitor` directory and run the installer again. The installer built from this source (`build/installer.nsh`) removes the directory itself, and packages no longer include the mobile libraries. The local engine and its data are not involved.
+The Windows build was verified with a fresh install. The published 0.1.20 installation contains Android build output below `resources\app.asar.unpacked\node_modules\@capacitor`. An upgrade moves every old file into a temporary directory, where some of those names exceed the Windows path limit, so the 0.1.20 uninstaller fails with error 2. Installers built before 0.1.22 stop there: `/S` waits on a hidden message box. For those, delete that `@capacitor` directory and run the installer again. The installer built from this source (`build/installer.nsh`) removes the directory itself, and packages no longer include the mobile libraries. The local engine and its data are not involved.
 
 ## Run the local engine on Linux
 
@@ -290,7 +290,7 @@ In-app updates read the release tagged `desktop-v<version>`, where the version i
 
 `latest.yml` and `latest-linux.yml` turn on download and install for that platform. The block map lets later updates download only the changed parts of the installer. Mac releases need no metadata file while Mac builds link to the release.
 
-Each metadata file names one installer with its size and SHA-512 digest, and the updater refuses a download that differs. `scripts/check-update-metadata.mjs` compares every `latest*.yml` with the files beside it in the packaging jobs and again over the gathered release files, so a file renamed or rebuilt after packaging fails the run. Replace release assets only by running the workflow again for the tag. Version 0.1.21 was released without the updater, so 0.1.21 installations are replaced by hand and later ones are offered each new release.
+Each metadata file names one installer with its size and SHA-512 digest, and the updater refuses a download that differs. `scripts/check-update-metadata.mjs` compares every `latest*.yml` with the files beside it in the packaging jobs and again over the gathered release files, so a file renamed or rebuilt after packaging fails the run. Replace release assets only by running the workflow again for the tag. Releases up to 0.1.20 have no updater, so those installations are replaced by hand; installations of 0.1.22 and later are offered each new release.
 
 For mobile, run `npm run sync:mobile` after changing the web app. Build Android with Android SDK and JDK 21 using `android\gradlew.bat -p android assembleDebug` on Windows. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS, open `ios/App/App.xcodeproj` in Xcode, select a simulator or signing team and build the App scheme.
 

@@ -6,8 +6,9 @@ sidebar:
 ---
 
 The mobile apps show the OpenGTM workbench on a phone. They always connect to
-an OpenGTM server: there is no backend on the phone and no offline mode. The
-builds are previews and are not in an app store. Read the
+an OpenGTM server: there is no backend on the phone. Offline, the app shows kept
+data and holds outreach drafts; other actions need a connection. The builds are
+previews and are not in an app store. Read the
 [support matrices](/desktop-mobile/support/) before you rely on one.
 
 ## Download
@@ -37,16 +38,17 @@ signature.
 
 ## iOS
 
-The release contains a Simulator build only. On a Mac with Xcode, extract the
+To run the Simulator build on a Mac with Xcode, extract the
 ZIP, boot a simulator and install the app:
 
 ```bash
 xcrun simctl install booted /path/to/App.app
 ```
 
-There is no build for a physical iPhone or iPad. To run on a device, clone the
-repository, open `apps/native/ios/App/App.xcodeproj` in Xcode, select your
-signing team and build the App scheme.
+There is no installable build for a physical iPhone or iPad. The release carries
+an unsigned Xcode archive to sign and export with your own team. You can also
+clone the repository, open `apps/native/ios/App/App.xcodeproj` in Xcode, select
+your signing team and build the App scheme.
 
 ## Pair with a computer instead
 
