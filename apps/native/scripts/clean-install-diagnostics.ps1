@@ -111,11 +111,5 @@ function Show-Diagnostics([string]$Label) {
       Write-Host "$($file.FullName.Substring($target.Length)) rename error $code holders: $($names -join ', ')"
     }
   }
-  $handle = $env:OPENGTM_HANDLE_EXE
-  if ($handle -and (Test-Path $handle)) {
-    Write-Host 'Open handles below the installation directory:'
-    & $handle -accepteula -nobanner $target | ForEach-Object { Write-Host $_ }
-    $global:LASTEXITCODE = 0
-  }
   Write-Host '::endgroup::'
 }

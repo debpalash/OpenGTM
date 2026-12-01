@@ -30,7 +30,7 @@ Click the OpenGTM icon in the Windows notification area to bring your workspace 
 
 The distribution contains the Go API, worker, scheduler, MCP server, PostgreSQL 16, Redis, browser service and llama.cpp with Qwen2.5-0.5B-Instruct. The bundled model supports local inference. Activities that fetch websites, send messages or call external providers still require their respective services and credentials. Workspace data is in `/var/lib/opengtm-desktop` inside the distribution. Startup logs are under `%LOCALAPPDATA%\OpenGTM`.
 
-The Windows build was verified with a fresh install. During a development upgrade on this machine, NSIS returned error 2 when replacing the previous program files. Moving the previous program directory aside and installing again succeeded with the existing WSL workspace.
+The Windows build was verified with a fresh install. The published 0.1.20 installation contains Android build output below `resources\app.asar.unpacked\node_modules\@capacitor`. An upgrade moves every old file into a temporary directory, where some of those names exceed the Windows path limit, so the 0.1.20 uninstaller fails with error 2. Installers up to and including the 0.1.21 draft stop there: `/S` waits on a hidden message box. For those, delete that `@capacitor` directory and run the installer again. The installer built from this source (`build/installer.nsh`) removes the directory itself, and packages no longer include the mobile libraries. The local engine and its data are not involved.
 
 ## Updates
 

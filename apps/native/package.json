@@ -19,17 +19,17 @@
     "sync:mobile": "npm run build:ui && cap sync"
   },
   "dependencies": {
-    "@aparajita/capacitor-secure-storage": "8.0.1",
-    "@capacitor/android": "8.6.3",
-    "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.3",
-    "@capacitor/ios": "8.6.3",
-    "@capacitor/push-notifications": "8.1.3",
     "electron-updater": "6.8.11",
     "ssh2": "1.17.0"
   },
   "devDependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/push-notifications": "8.1.3",
     "electron": "44.4.5",
     "electron-builder": "26.18.0",
     "sharp": "0.35.5"
@@ -69,7 +69,8 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh"
     },
     "extraResources": [
       {
