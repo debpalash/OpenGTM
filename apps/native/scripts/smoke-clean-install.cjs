@@ -64,17 +64,21 @@ async function connect(page) {
         if (await alert.count()) throw new Error('Connection failed: ' + await alert.first().innerText())
         const busy = await page.locator('main.gtm-connections p[role=status]').count()
         if (!busy && !chosen && Date.now() - started > 3000) {
-          chosen = true
+          // The app can be reopening this connection by itself and leave the picker after the checks above.
+          // Give up quickly on a control that is gone or disabled, and look at the window again.
+          const wait = { timeout: 5000 }
           if (remote) {
-            await page.getByLabel('Connect to a server').fill(remote)
-            await page.getByRole('button', { name: 'Connect', exact: true }).click()
-          } else await page.getByRole('button', { name: /This computer/ }).click()
+            await page.getByLabel('Connect to a server').fill(remote, wait)
+            await page.getByRole('button', { name: 'Connect', exact: true }).click(wait)
+          } else await page.getByRole('button', { name: /This computer/ }).click(wait)
+          chosen = true
           console.log('Opening ' + target)
         }
       }
     } catch (error) {
       // The window navigates between these probes. Look again on the next page.
-      if (!/context|navigat|closed/i.test(error.message) || /Connection failed/.test(error.message)) throw error
+      const moved = error.name === 'TimeoutError' || /context|navigat|closed/i.test(error.message)
+      if (!moved || /Connection failed/.test(error.message)) throw error
     }
     await delay(500)
   }
