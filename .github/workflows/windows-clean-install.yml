@@ -197,13 +197,18 @@ jobs:
       - id: restart
         name: Stop the engine, shut WSL down, reopen the app with the session and data kept
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        # Normally under a minute. A WSL command that stops answering must not hold the job for its whole limit.
+        timeout-minutes: 15
         run: |
           . apps\native\scripts\clean-install.ps1
           Invoke-EngineOk stop | Out-Null
           Assert-EngineStatus stopped
           if (Test-Health $LocalEngine) { throw 'The local API still answers after stop' }
           # A hosted runner cannot reboot. Ending the WSL virtual machine is the closest restart of the engine host.
-          wsl.exe --shutdown
+          Write-Host 'Shutting WSL down'
+          $shutdown = Invoke-Logged "$env:SystemRoot\System32\wsl.exe" @('--shutdown') 3
+          if ($shutdown.Code -ne 0) { throw "wsl --shutdown exited $($shutdown.Code): $($shutdown.Output)" }
+          Write-Host 'WSL is shut down. Reopening the app.'
           $env:OPENGTM_SMOKE_EXPECT_SESSION = '1'
           Invoke-Smoke local-verify
           Assert-EngineStatus ready
