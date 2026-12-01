@@ -57,3 +57,106 @@
   font-weight: 500;
 }
 .account-draft-delivery[open] > summary { margin-bottom: 8px; }
+
+/* Device-draft status and offline reasons: plain statements, not alarms. */
+.sequence-draft-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--gtm-radius-control);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.sequence-draft-note > p { flex: 1 1 16rem; min-width: 0; margin: 0; }
+.sequence-draft-note[data-tone="attention"] {
+  background: var(--gtm-warning-surface);
+  color: var(--gtm-warning);
+}
+.sequence-draft-actions,
+.sequence-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Conflict review: both versions of each changed step, then one explicit choice. */
+.sequence-conflict {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+/* Keep the last action clear of the floating assistant button and the home indicator. */
+.sequence-conflict,
+.sequence-draft-editor { padding-bottom: max(5rem, env(safe-area-inset-bottom)); }
+.sequence-conflict h2 { font-size: 1rem; font-weight: 600; }
+.sequence-conflict > p {
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.sequence-conflict > p[role="alert"] { color: var(--destructive); }
+.sequence-conflict-step {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--gtm-radius-control);
+}
+.sequence-conflict-step h3 { font-size: .8125rem; font-weight: 600; }
+.sequence-conflict-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sequence-conflict-pane {
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--gtm-radius-tag);
+  background: var(--muted);
+}
+.sequence-conflict-pane h4 {
+  margin-bottom: 6px;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  font-weight: 500;
+}
+.sequence-conflict-subject {
+  margin-bottom: 6px;
+  font-size: .8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sequence-conflict-body {
+  max-height: 14rem;
+  overflow: auto;
+  font-size: .8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sequence-conflict-absent,
+.sequence-conflict-same {
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+}
+@media (max-width: 640px) {
+  /* One-handed: versions stack, and every choice is a full-width target. */
+  .sequence-conflict-panes { grid-template-columns: minmax(0, 1fr); }
+  .sequence-conflict-actions,
+  .sequence-draft-actions { flex-direction: column; }
+  .sequence-conflict-actions button,
+  .sequence-draft-actions button,
+  .sequence-draft-note button { width: 100%; min-height: 44px; }
+}
+@media (pointer: coarse) {
+  .sequence-conflict-actions button,
+  .sequence-draft-actions button,
+  .sequence-draft-note button { min-height: 44px; }
+}

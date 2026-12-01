@@ -8,6 +8,10 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: true,
       retry: 1,
     },
+    // A change made without a connection fails at once instead of waiting to
+    // be replayed on reconnect: sends, enrollments and saves only ever run from
+    // an action the user takes while online.
+    mutations: { networkMode: "always" },
   },
 })
 

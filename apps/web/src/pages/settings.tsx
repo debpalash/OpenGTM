@@ -1,6 +1,7 @@
 import { SectionDisclosure } from "@/components/section-disclosure"
 import { copyText } from "@/lib/insecure-context"
 import { AgentAccess } from "@/features/settings/agent-access"
+import { Devices } from "@/features/settings/devices"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useConfirm } from "@/components/dialog-provider"
 import { ProviderSummary } from "@/features/settings/provider-summary"
@@ -31,8 +32,9 @@ import {
 import { Gate } from "@/components/gate"
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { ProviderSettingsPanel } from "@/features/settings/provider-settings"
+import { PushSettings, usePushState } from "@/features/settings/push-settings"
 
-const SECTIONS = ["providers", "enrichment", "email", "agents", "pipeline", "integrations", "governance"]
+const SECTIONS = ["providers", "enrichment", "email", "agents", "pipeline", "integrations", "governance", "devices", "notifications"]
 
 export default function SettingsPage() {
   const [params] = useSearchParams()
@@ -41,6 +43,8 @@ export default function SettingsPage() {
   // A link from an error or notification names the section to open.
   useEffect(() => { if (SECTIONS.includes(requested)) setSection(requested) }, [requested])
   const { request: confirmLeave } = useLeaveConfirmation()
+  // Only on a phone whose server can deliver notifications.
+  const phoneNotifications = usePushState().state.status !== "unavailable"
   const changeSection = async (next: string) => {
     if (next === section) return
     if (await confirmLeave("Change settings section")) setSection(next)
@@ -49,7 +53,7 @@ export default function SettingsPage() {
   return (
     <div className="settings-page space-y-3">
       <PageHeader title="Settings" />
-      <Tabs className="px-3 pb-3" value={section} onValueChange={value => void changeSection(value)}>
+      <Tabs className="px-3 pb-3" value={section === "notifications" && !phoneNotifications ? "providers" : section} onValueChange={value => void changeSection(value)}>
         <TabsList className="settings-sections" aria-label="Settings sections">
           <TabsTrigger value="providers">AI Providers</TabsTrigger>
           <TabsTrigger value="enrichment">Enrichment</TabsTrigger>
@@ -58,7 +62,13 @@ export default function SettingsPage() {
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="governance">Governance</TabsTrigger>
+          <TabsTrigger value="devices">Devices</TabsTrigger>
+          {phoneNotifications && <TabsTrigger value="notifications">Notifications</TabsTrigger>}
         </TabsList>
+
+        {phoneNotifications && <TabsContent value="notifications" className="mt-4 space-y-3">
+          <PushSettings />
+        </TabsContent>}
 
         <TabsContent value="providers" className="mt-4 space-y-3">
           <ProviderSettingsPanel />
@@ -66,6 +76,10 @@ export default function SettingsPage() {
 
         <TabsContent value="enrichment" className="mt-4 space-y-3">
           <EnrichmentProvidersTab />
+        </TabsContent>
+
+        <TabsContent value="devices" className="mt-4 space-y-3">
+          <Devices />
         </TabsContent>
 
         <TabsContent value="agents" className="mt-4 space-y-3">

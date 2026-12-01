@@ -86,6 +86,8 @@ type setupRequest struct {
 	Password      string `json:"password"`
 	WorkspaceName string `json:"workspace_name"`
 	SetupToken    string `json:"setup_token"`
+	DeviceLabel   string `json:"device_label"`
+	DevicePlatf   string `json:"device_platform"`
 }
 
 func (s setupRoutes) setup(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +104,8 @@ func (s setupRoutes) setup(w http.ResponseWriter, r *http.Request) {
 		name     string
 		dst      *string
 		required bool
-	}{{"username", &req.Username, true}, {"password", &req.Password, true}, {"workspace_name", &req.WorkspaceName, false}, {"setup_token", &req.SetupToken, false}} {
+	}{{"username", &req.Username, true}, {"password", &req.Password, true}, {"workspace_name", &req.WorkspaceName, false}, {"setup_token", &req.SetupToken, false},
+		{"device_label", &req.DeviceLabel, false}, {"device_platform", &req.DevicePlatf, false}} {
 		v, present := body[f.name]
 		if !present || string(v) == "null" {
 			if f.required {
@@ -150,7 +153,7 @@ func (s setupRoutes) setup(w http.ResponseWriter, r *http.Request) {
 		httpx.Detail(w, http.StatusConflict, "Setup already completed")
 		return
 	}
-	resp, ok := s.mint(w, u.Username, []string{"pwd"})
+	resp, ok := s.signIn(w, r, u, []string{"pwd"}, "", "pwd", device{req.DeviceLabel, req.DevicePlatf, r.UserAgent()})
 	if !ok {
 		return
 	}

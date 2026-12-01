@@ -75,6 +75,82 @@ Enter the origin of the server, for example `https://gtm.example.org`, then sign
 
 The phone must be able to reach the server by its HTTPS hostname. Loopback on a phone refers to the phone itself. To offer a hosted account entry, set `VITE_OPENGTM_CLOUD_URL` to your deployed OpenGTM HTTPS origin **when building the UI**. The service operator supplies the deployment, domain and accounts.
 
+The phone app reopens the server you last connected to and keeps you signed in after the app is closed or the phone has been asleep. Your session is kept in the iOS Keychain or in Android Keystore-encrypted storage, one entry per server, and is never synced to another device. It lasts as long as you open the app within the server's refresh-token lifetime (`REFRESH_TOKEN_EXPIRE_MINUTES`, 14 days by default). When you return to the app it renews the session, reconnects live updates and reloads the page you were on.
+
+**Sign out** ends the session on the server, removes it from the device and stays on the same server. **Switch server** also forgets the server, so reconnecting to it asks for your password again. iOS keeps Keychain items when an app is deleted. Sign out before removing the app from a device you share.
+
+**Settings → Devices** lists the browsers, desktop windows and phones signed in to your account on that server, with when each was last active. **Sign out** on another device's row revokes it: that device returns to the sign-in page the next time it contacts the server, or when it next wakes, and removes its stored session. Use it for a phone you no longer have. This needs a server at schema 8 or later; on an older server the tab reports that the list is unavailable. Operators: see the [device sessions runbook](../../docs/go-port/runbooks/device-sessions.md).
+
+## Lose the connection in development builds
+
+When the server cannot be reached, a line under the toolbar says so and shows when the data on screen was last refreshed. The open workspace keeps showing what it had loaded. Desktop and mobile also keep the last-loaded companies, people, outreach sequences and runs on the device for the signed-in account and workspace: at most about 4 MB per workspace, for three workspaces and seven days. Signing out removes them.
+
+In a draft sequence, **Edit draft** stores your unsaved edits on the device as you type, in the browser as well. They are still there after a reload or after the app is closed. **Save changes** needs a connection. It first confirms your account and the draft's latest version. If a teammate changed the draft meanwhile, both versions are shown and you choose **Save my draft**, **Use workspace version** or **Copy my text**. Activating, sending and enrolling stay unavailable until you are back online. Signing out asks before removing unsaved drafts.
+
+Opening the phone app with no connection reopens the server and workspace you last used from the data kept on the device, under the same line. When the server answers again, the app confirms your session before anything is saved. If the session was ended meanwhile, you return to sign-in and the kept data is removed. Without a connection, kept data is shown for at most seven days after it was last loaded and never past the end of your session. On a phone, **Switch server** removes the kept data as **Sign out** does and asks first if there are unsaved drafts.
+
+## Open the phone app from a link
+
+A link opens the phone app at a screen of a particular server. It names the server and the screen and nothing else.
+
+```text
+opengtm://open?server=https%3A%2F%2Fgtm.example.org&path=%2Fagents%2F42
+opengtm://open?server=https%3A%2F%2Fgtm.example.org&path=%2Foutreach%3Fdraft%3D<draft id>&workspace=<workspace id>
+```
+
+`server` is the server's origin and `path` is one of the screens below, both URL-encoded. `workspace` is optional. The `opengtm://` form works with every build of the app and needs nothing from the server.
+
+| Screen | `path` |
+| --- | --- |
+| Overview | `/overview` |
+| Agents, or one run | `/agents`, `/agents/<job id>` |
+| Outreach, or one draft | `/outreach`, `/outreach?draft=<draft id>` |
+| A workbook | `/workbooks/<workbook id>` |
+| Signals, notifications | `/signals`, `/notifications` |
+
+Any other path opens the server's overview, and any other query parameter is dropped. A link only shows a screen. It cannot send, enroll or delete, and it carries no sign-in.
+
+- A link for the server the app is connected to opens the screen. If you are signed out, you sign in first and then arrive at the screen.
+- A link for any other server shows the server's full address and asks before connecting. This applies to servers the phone has used before as well. Nothing is sent to that server until you agree. Your session on the current server stays on the phone.
+- This works when the link starts the app and when the app is already running.
+
+Any Android app can register the `opengtm://` scheme, so another app could be offered the same link. The link contains nothing secret.
+
+### Ordinary https links
+
+The app can also open `https://` links, called universal links on iOS and app links on Android. The phone only hands an `https://` link to an app whose build lists that host, and only when the host confirms the app in a file under `/.well-known/`. The host list is compiled into the app. A published OpenGTM app therefore opens `https://` links only for the hosts its publisher built in, and cannot be pointed at a self-hosted domain afterwards. The published preview builds list no host.
+
+To use `https://` links for your own server, build the app yourself:
+
+1. **Android.** Build with your host, for example `android\gradlew.bat -p android assembleRelease -PopengtmAppLinkHosts=gtm.example.org`, and sign the APK with your key. Several hosts are separated by commas. On the server set `APP_LINKS_ANDROID_SHA256_FINGERPRINTS` to the SHA-256 fingerprint of that signing certificate (`keytool -list -v -keystore <keystore>`), and `APP_LINKS_ANDROID_PACKAGE` if you changed the application id.
+2. **iOS.** In Xcode, give the app your own bundle identifier and team, then add the **Associated Domains** capability with `applinks:gtm.example.org`. This needs a paid Apple Developer team. On the server set `APP_LINKS_IOS_APP_IDS` to `<Team ID>.<bundle identifier>`.
+3. **Server.** With those variables set, the API serves `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`. Your reverse proxy must pass both paths to the API on the same host the links use, over HTTPS with a valid certificate and without redirects.
+
+A page of the server, such as `https://gtm.example.org/agents/42`, then opens the app at that screen, with the same rules as above. The build registers only the screens in the table.
+
+A publisher who wants one app to serve many self-hosted servers can compile in a single link host of their own. A link `https://<link host>/open?server=<origin>&path=<screen>` on a compiled-in host is treated exactly like the `opengtm://` form. That host must serve the two `/.well-known/` files and a page for people who do not have the app. No such host exists for the preview builds.
+
+The desktop app does not register `opengtm://`.
+
+## Phone notifications
+
+The phone can be notified when a run finishes or fails and when an outreach draft is waiting for review. Notifications are off until you turn them on in **Settings → Notifications**, which is the first time the phone asks for permission. The tab appears only when both the server and the app build can deliver them.
+
+- You choose which of the three events notify you. They are sent for the workspace you have open. Runs have no owner, so every member who opted in is told about a workspace's runs.
+- A notification says only that a run finished, a run failed or a draft is waiting. **Show details in notifications** adds the name of the run or the contact, which can then be read on the lock screen.
+- Tapping a notification opens the run or the draft through the same checks as a link.
+- Signing out, switching server or turning the setting off removes the phone from the server and discards its device token. Signing in again on the same phone resumes without a new prompt.
+
+Delivery is best effort. A notification the provider does not accept is dropped. It is not retried.
+
+Push credentials belong to one app identity. Google delivers only to the Firebase project in the app's `google-services.json`, and Apple only for the bundle identifier and team that signed the app. A server can therefore notify only an app built for its own credentials. The preview builds have no Firebase project and no push entitlement, so they never offer the setting. To use notifications, build the app and configure the server together:
+
+1. **Android app.** Create a Firebase project, add an Android app with the application id, and put its `google-services.json` in `android/app/` before building. A build without that file reports that it cannot receive notifications and never contacts Firebase.
+2. **iOS app.** With your own bundle identifier and a paid Apple Developer team, add the **Push Notifications** capability in Xcode. Create an APNs authentication key (`.p8`) in the Apple developer account.
+3. **Server.** Give the API and the worker the same variables, described in the [configuration guide](../docs/src/content/docs/self-hosting/configuration.md): `PUSH_FCM_CREDENTIALS_FILE` (a Firebase service-account JSON) for Android, and `PUSH_APNS_KEY_FILE`, `PUSH_APNS_KEY_ID`, `PUSH_APNS_TEAM_ID` and `PUSH_APNS_TOPIC` (the bundle identifier) for iOS. Set `PUSH_APNS_SANDBOX=true` for apps run from Xcode. With none of them set the feature is off and the app shows nothing.
+
+The server calls `fcm.googleapis.com` and `api.push.apple.com` directly. It sends the device token, the generic or detailed text, and the screen to open.
+
 ## Install a Linux server from desktop
 
 1. Choose **Workspace → New connection window → Install on a server via SSH**. Enter the SSH host, port, username and the workspace HTTPS URL. Choose a password or select a private key file. Encrypted private keys accept a passphrase.
@@ -178,6 +254,9 @@ For mobile, run `npm run sync:mobile` after changing the web app. Build Android 
 
 - `scripts/smoke-desktop.cjs` opens real Electron windows, reaches the setup or login screen on the local and remote backends, and checks isolation with synthetic credentials. Start the local engine and development server first. Set `OPENGTM_DESKTOP_EXE` to test a packaged executable.
 - The [Windows clean install workflow](../../.github/workflows/windows-clean-install.yml) installs a CI-built installer on a new GitHub-hosted Windows machine with WSL 2. `scripts/smoke-clean-install.cjs` drives the installed app through **This computer** and a server opened by address: first administrator, CSV import and export, restart, encrypted backup and restore, and an in-place upgrade from the previous release. It runs after every installer build. Run it only on a disposable machine.
+- `bun run test:native` in `apps/web` builds the UI as the phone apps ship it and drives it in Chromium at phone width against a stand-in server on another origin: choosing a server, signing in, reopening after the app is killed or the access token has expired, returning to the foreground, signing out, switching server, listing and revoking devices, and being revoked from another device while in use, asleep or closed. It also takes the network away: reopening the killed app offline on kept data, returning to the foreground offline, a session that ended or expired meanwhile, and what **Switch server** removes. Set `OPENGTM_NATIVE_E2E_PORT` if another checkout on the machine may be running the suite. Chromium's storage stands in for the Keychain and Keystore. Check those, the status bar and the safe area on a device.
+- The same command runs `e2e/native/mobile-links.spec.ts`, which stands in for the native shell: it delivers the launch URL, `appUrlOpen`, the permission answer, a device token and a tapped notification through the bridge Capacitor's plugins call on Android. It covers link routing when the app is started by a link and when it is running, signed in and signed out, the prompt for another server, the allow-list, and the notification opt-in, registration and sign-out. It cannot show the operating system routing a link or a notification arriving.
+- `bun e2e/native/android-links.smoke.ts --apk ../native/android/app/build/outputs/apk/debug/app-debug.apk` in `apps/web` checks links on an Android emulator or phone attached over adb. It opens `opengtm://` links with `am start`, drives the app's webview over its debugging socket, and uses the device's real Keystore. Add `--app-link-host <host>` for an APK built with `-PopengtmAppLinkHosts`. It clears the app's data on that device. Notification delivery needs a Firebase project or an APNs key and a physical iPhone, and has no automated check.
 - `node --test scripts/test-updates.mjs` covers version comparison, release tag filtering, the per-platform choice between installing and linking, and the consent steps of the updater.
 - `node --test scripts/test-update-metadata.mjs` covers the release metadata check, including a renamed installer, a rebuilt one and a missing metadata file.
 - `scripts/check-linux-packages.sh` runs in the Linux packaging job. It installs the `.deb`, validates the desktop entry and icon of both packages, compares the AppImage with `latest-linux.yml` and starts the installed app.

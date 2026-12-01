@@ -18,8 +18,9 @@ import (
 const notBuilt = "UI not built (build with make build)\n"
 
 // apiPrefixes are the paths the Go API owns (and nginx proxies); the UI never answers them.
-// "/health" also covers /healthz; "/metrics" is reserved for the Prometheus endpoint.
-var apiPrefixes = []string{"/api", "/auth", "/internal", "/ws", "/admin", "/health", "/metrics", "/scim"}
+// "/health" also covers /healthz; "/metrics" is reserved for the Prometheus endpoint; "/.well-known" holds the
+// app-link association files, which must be JSON or 404, never index.html.
+var apiPrefixes = []string{"/api", "/auth", "/internal", "/ws", "/admin", "/health", "/metrics", "/scim", "/.well-known"}
 
 // Excluded reports whether p belongs to the API rather than the UI.
 func Excluded(p string) bool {

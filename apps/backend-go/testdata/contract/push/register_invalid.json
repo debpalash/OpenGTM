@@ -1,0 +1,64 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/push/devices",
+    "headers": {
+      "Authorization": "<redacted>",
+      "X-Workspace-Id": "<redacted>"
+    },
+    "body": {
+      "platform": "windows",
+      "token": "",
+      "origin": "https://gtm.example.org/agents",
+      "events": [
+        "lead.created"
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "platform"
+          ],
+          "msg": "Input should be 'android' or 'ios'",
+          "input": "windows"
+        },
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "token"
+          ],
+          "msg": "Input should be a device token of 1 to 4096 characters",
+          "input": null
+        },
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "origin"
+          ],
+          "msg": "Input should be the server origin, like https://gtm.example.org",
+          "input": "https://gtm.example.org/agents"
+        },
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "events"
+          ],
+          "msg": "Input should be a list of run.completed, run.failed, draft.review",
+          "input": "lead.created"
+        }
+      ]
+    }
+  }
+}
