@@ -22,7 +22,7 @@ export function ConnectionPicker() {
     try { await connectTo(local && engine ? await engine.startEngine() : value, local) }
     catch (reason) {
       setError(reason instanceof TypeError ? "Could not reach the server. Check the address, certificate and allowed client origins." :
-        reason instanceof Error ? reason.message : "Connection failed.")
+        reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Connection failed.")
       setBusy("")
     }
   }, [engine])

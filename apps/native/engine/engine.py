@@ -1,5 +1,5 @@
 #!/usr/local/bin/python
-"""Private WSL runtime. Only this process owns the desktop service lifecycle."""
+"""Private desktop runtime (WSL distribution or container). Only this process owns the service lifecycle."""
 import fcntl
 import json
 import os
@@ -18,6 +18,9 @@ ROOT = Path("/var/lib/opengtm-desktop")
 BIN = Path("/opt/opengtm")
 PG = Path("/usr/lib/postgresql/16/bin")
 PORT = 43123
+# A container runtime publishes the API on the host's loopback interface, so the API must
+# accept connections on the container's own interface. Every other service stays on loopback.
+BIND = os.environ.get("OPENGTM_ENGINE_BIND", "127.0.0.1")
 ENV = {"PATH": "/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
 children = []
 stopping = False
@@ -97,7 +100,7 @@ def environment(k):
                 CUSTOM_OPENAI_BASE_URL="http://127.0.0.1:43131/v1", CUSTOM_OPENAI_API_KEY=k["model"],
                 CUSTOM_OPENAI_HTTP_TIMEOUT="120",
                 COPILOT_GO_ENABLED="true", GO_AI_BATCH_ENABLED="true", CREDENTIALS_SOURCE="local",
-                API_ADDR=f"127.0.0.1:{PORT}", INTERNAL_API_URL=f"http://127.0.0.1:{PORT}",
+                API_ADDR=f"{BIND}:{PORT}", INTERNAL_API_URL=f"http://127.0.0.1:{PORT}",
                 DATA_DIR=str(ROOT / "data"), REDIS_URL=f"redis://:{k['redis']}@127.0.0.1:43125",
                 DATABASE_URL=f"postgresql://yupcha_runtime:{k['database']}@127.0.0.1:43124/postgres",
                 SECRET_KEY=k["secret"], SETUP_TOKEN=k["setup"], INTERNAL_SERVICE_TOKEN=k["internal"],
@@ -181,6 +184,8 @@ def running():
 def main():
     os.umask(0o077)
     action = sys.argv[1] if len(sys.argv) == 2 else ""
+    if BIND not in ("127.0.0.1", "0.0.0.0"):
+        sys.exit("OPENGTM_ENGINE_BIND must be 127.0.0.1 or 0.0.0.0")
     if action == "serve":
         ROOT.mkdir(exist_ok=True)
         ROOT.chmod(0o711)
