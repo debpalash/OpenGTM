@@ -19,6 +19,13 @@ function command(args, stdout = 'inherit') {
   return { child, done }
 }
 await mkdir(out, { recursive: true })
+// The archive runs on the architecture of the Docker server that built it.
+const probe = command(['version', '--format', '{{.Server.Arch}}'], 'pipe')
+let serverArch = ''
+probe.child.stdout.on('data', chunk => { serverArch += chunk })
+await probe.done
+const arch = { amd64: 'x64', arm64: 'arm64' }[serverArch.trim()]
+if (!arch) throw new Error('Unsupported Docker server architecture: ' + serverArch.trim())
 await command(['compose', '--profile', 'mcp', 'build', 'api-go', 'worker-go', 'scheduler-go', 'browser', 'mcp']).done
 await command(['build', '-f', 'apps/native/engine/Dockerfile.ai', '-t', 'opengtm-desktop-ai:local', 'apps/native/engine']).done
 await command(['build', '-t', 'opengtm-desktop-runtime:local', 'apps/native/engine']).done
@@ -34,7 +41,9 @@ try {
   await rename(tmp, out + '/runtime.tar.gz')
   const { engineComponentVersion: componentVersion } = JSON.parse(await readFile(new URL('../package.json', import.meta.url),'utf8'))
   await copyFile(new URL('../engine/update-components.py', import.meta.url), out + '/update-components.py')
-  await writeFile(out + '/manifest.json', JSON.stringify({ format: 1, componentVersion, arch: 'x64', bytes, sha256: hash.digest('hex') }) + '\n')
+  // The container backend applies the browser service's sandbox profile to the engine container.
+  await copyFile(new URL('../../browser-service/seccomp-chromium.json', import.meta.url), out + '/seccomp-chromium.json')
+  await writeFile(out + '/manifest.json', JSON.stringify({ format: 1, componentVersion, arch, bytes, sha256: hash.digest('hex') }) + '\n')
 } finally {
   await command(['rm', id]).done
   await rm(tmp, { force: true })
