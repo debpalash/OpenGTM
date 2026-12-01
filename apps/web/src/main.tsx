@@ -7,6 +7,7 @@ import { watchAppResume } from "./lib/app-resume"
 import { watchDeepLinks } from "./lib/deep-link-runtime"
 import { watchPushTaps } from "./lib/push-runtime"
 import { DeepLinkPrompt } from "./features/connections/deep-link-prompt"
+import { PhonePairing } from "./features/connections/phone-pairing"
 import { connectivity, flushOfflineCache, recheckConnectivity, startOffline } from "./lib/offline"
 import App from "./App"
 import { ThemeProvider } from "./design-system/theme/theme-provider"
@@ -29,7 +30,7 @@ const render = () => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>{nativeClient && <DesktopChrome />}{nativeClient && (!connection || location.pathname === "/connections")
-        ? <ConnectionPicker /> : <App />}{nativeClient && <DeepLinkPrompt />}</ThemeProvider>
+        ? <ConnectionPicker /> : <App />}{nativeClient && <DeepLinkPrompt />}{nativeClient && <PhonePairing />}</ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

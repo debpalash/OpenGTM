@@ -48,6 +48,15 @@ There is no build for a physical iPhone or iPad. To run on a device, clone the
 repository, open `apps/native/ios/App/App.xcodeproj` in Xcode, select your
 signing team and build the App scheme.
 
+## Pair with a computer instead
+
+If you are already signed in on a desktop or in a browser at your server's HTTPS
+address, open **Settings → Devices → Pair a phone** there. Scan the QR code with
+the phone's camera app and open it in OpenGTM, or choose **Pair with a
+computer** in the app and type the server address and code. Compare the six-digit
+number on both screens and approve on the computer. This needs a server and an
+app from v4.0.0 or later.
+
 ## What the server needs
 
 - **A reachable HTTPS address.** `localhost` on a phone is the phone itself.

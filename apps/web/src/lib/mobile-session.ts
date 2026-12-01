@@ -31,8 +31,11 @@ export interface MobileSession extends SessionVault {
    * Store a session for a server other than the one this webview is connected
    * to, under that server's key. Pairing signs a phone in from the connection
    * picker, before any server is open; the session is read when it opens.
+   * Rejects when the credential store refuses it.
    */
   storeFor(sessionKey: string, session: StoredSession): Promise<void>
+  /** The session stored for a server, connected or not. */
+  readFor(sessionKey: string): Promise<StoredSession | null>
   /** Resolves once every queued write has reached the credential store. */
   settled(): Promise<void>
 }
@@ -90,10 +93,14 @@ export async function openMobileSession(store: SecureStore, sessionKey: string):
     },
     rememberConnection: origin => persist(() => store.set(ACTIVE_CONNECTION, origin)),
     storeFor(key, next) {
-      if (key === sessionKey) session = next
       const raw = JSON.stringify(next)
-      return persist(() => store.set(key, raw))
+      const written = queue.then(() => store.set(key, raw)).then(() => {
+        if (key === sessionKey) session = next
+      })
+      queue = written.catch(() => {})
+      return written
     },
+    readFor: key => queue.then(async () => parseSession(await readStored(store, key))),
     forget() {
       session = null
       void persist(() => store.remove(sessionKey))

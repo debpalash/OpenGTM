@@ -1,5 +1,27 @@
 import { expect, test } from "bun:test"
-import { decideLink, formatDeepLink, linkRoute, notificationLink, parseDeepLink, pendingLinkFor } from "../src/lib/deep-link"
+import { decideLink, formatDeepLink, linkRoute, notificationLink, parseDeepLink, parsePairLink, pendingLinkFor } from "../src/lib/deep-link"
+
+test("a pairing link names a server and a code, over the custom scheme only", () => {
+  const server = "https://gtm.example.org"
+  const code = "ABCD0123JKMN"
+  const pair = `opengtm://pair?server=${encodeURIComponent(server)}&code=${code}`
+  expect(parsePairLink(pair)).toEqual({ server, code })
+  expect(parsePairLink(`opengtm:pair?server=${server}&code=${code}`)).toEqual({ server, code })
+  // It is not a link to a screen, and a link to a screen is not a pairing.
+  expect(parseDeepLink(pair)).toBeNull()
+  expect(parsePairLink(`opengtm://open?server=${server}&code=${code}`)).toBeNull()
+  for (const url of [
+    `https://gtm.example.org/pair?server=${server}&code=${code}`,
+    `opengtm://user:pw@pair?server=${server}&code=${code}`,
+    `opengtm://pair:99?server=${server}&code=${code}`,
+    `opengtm://pair?server=http://gtm.example.org&code=${code}`,
+    `opengtm://pair?server=https://gtm.example.org/elsewhere&code=${code}`,
+    `opengtm://pair?server=${server}`,
+    `opengtm://pair?code=${code}`,
+    `${pair}&padding=${"a".repeat(3000)}`,
+    "", null, undefined
+  ]) expect(parsePairLink(url)).toBeNull()
+})
 
 // A link is untrusted: it may name a server and an allow-listed screen, nothing else.
 

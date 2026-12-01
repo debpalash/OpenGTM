@@ -2399,6 +2399,222 @@
         "title": "OidcUpdate",
         "type": "object"
       },
+      "Pairing": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string",
+            "enum": [
+              "pending",
+              "claimed",
+              "approved",
+              "used",
+              "denied",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "device_label": {
+            "title": "Device Label",
+            "type": "string",
+            "description": "What the claiming phone called itself; empty before a claim."
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "verification_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Code",
+            "description": "Six digits, present while a phone waits; compare with the phone."
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string",
+            "format": "date-time"
+          },
+          "poll_interval": {
+            "title": "Poll Interval",
+            "type": "integer",
+            "description": "Seconds between polls."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "device_label",
+          "platform",
+          "verification_code",
+          "expires_at",
+          "poll_interval"
+        ],
+        "title": "Pairing"
+      },
+      "PairingClaim": {
+        "properties": {
+          "claim_token": {
+            "title": "Claim Token",
+            "type": "string"
+          },
+          "verification_code": {
+            "title": "Verification Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string",
+            "format": "date-time"
+          },
+          "poll_interval": {
+            "title": "Poll Interval",
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claim_token",
+          "verification_code",
+          "expires_at",
+          "poll_interval"
+        ],
+        "title": "PairingClaim"
+      },
+      "PairingClaimRequest": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "device_label": {
+            "title": "Device Label",
+            "type": "string"
+          },
+          "device_platform": {
+            "title": "Device Platform",
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "PairingClaimRequest"
+      },
+      "PairingCreated": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string",
+            "enum": [
+              "pending",
+              "claimed",
+              "approved",
+              "used",
+              "denied",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "device_label": {
+            "title": "Device Label",
+            "type": "string",
+            "description": "What the claiming phone called itself; empty before a claim."
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "verification_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Code",
+            "description": "Six digits, present while a phone waits; compare with the phone."
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string",
+            "format": "date-time"
+          },
+          "poll_interval": {
+            "title": "Poll Interval",
+            "type": "integer",
+            "description": "Seconds between polls."
+          },
+          "code": {
+            "title": "Code",
+            "type": "string",
+            "description": "The one-time code, returned only here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "device_label",
+          "platform",
+          "verification_code",
+          "expires_at",
+          "poll_interval",
+          "code"
+        ],
+        "title": "PairingCreated"
+      },
+      "PairingRedeemRequest": {
+        "properties": {
+          "claim_token": {
+            "title": "Claim Token",
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claim_token"
+        ],
+        "title": "PairingRedeemRequest"
+      },
+      "PairingWaiting": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string",
+            "enum": [
+              "pending"
+            ]
+          },
+          "poll_interval": {
+            "title": "Poll Interval",
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "poll_interval"
+        ],
+        "title": "PairingWaiting"
+      },
       "PatchInput": {
         "properties": {
           "Operations": {
@@ -23079,6 +23295,596 @@
           }
         ],
         "summary": "Read Users Me",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing": {
+      "post": {
+        "description": "Create a one-time code for a phone to present. The calling device session is the only one that can read, approve or deny it, and the paired session inherits its user, SSO scope and authentication methods. Withdraws the session's previous open code.",
+        "operationId": "create_pairing_auth_pairing_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The token names no device session"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Device Pairing",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing/claim": {
+      "post": {
+        "description": "The phone presents a code. No authentication. The first presentation of a pending code claims it.",
+        "operationId": "claim_pairing_auth_pairing_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingClaim"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code is not valid"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code was already used"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code has expired"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Claim Pairing Code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing/redeem": {
+      "post": {
+        "description": "The waiting phone polls with its claim token. No authentication. After approval, returns the tokens of a new device session, once.",
+        "operationId": "redeem_pairing_auth_pairing_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingWaiting"
+                }
+              }
+            },
+            "description": "Awaiting approval"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing was denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code is not valid"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code was already used"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing code has expired"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Redeem Pairing",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing/{pairing_id}": {
+      "get": {
+        "description": "The state of a pairing, for the session that created it. Anyone else gets 404.",
+        "operationId": "get_pairing_auth_pairing__pairing_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pairing_id",
+            "required": true,
+            "schema": {
+              "title": "Pairing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing not found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Pairing",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing/{pairing_id}/approve": {
+      "post": {
+        "description": "Let the phone that claimed this pairing collect a session.",
+        "operationId": "approve_pairing_auth_pairing__pairing_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pairing_id",
+            "required": true,
+            "schema": {
+              "title": "Pairing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing has expired"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Pairing",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/pairing/{pairing_id}/deny": {
+      "post": {
+        "description": "Refuse a pairing that has not yet given out a session.",
+        "operationId": "deny_pairing_auth_pairing__pairing_id__deny_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pairing_id",
+            "required": true,
+            "schema": {
+              "title": "Pairing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not possible in the current state"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Pairing has expired"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Deny Pairing",
         "tags": [
           "Auth"
         ]

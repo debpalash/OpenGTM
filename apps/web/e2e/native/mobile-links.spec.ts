@@ -1,137 +1,26 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test"
-import { startBackend, USER, type Backend } from "./backend"
+import { expect, test, type Page } from "@playwright/test"
+import { startBackend, type Backend } from "./backend"
+import {
+  connect, connectAndSignIn, installShell, link, openUrl, relaunch, setShell, shellCalls, signIn, tapNotification, TOKEN
+} from "./shell"
 
 /**
- * Links and notification taps in the bundle the phone apps ship. Chromium
- * stands in for the webview and this file stands in for the native shell: it
- * provides the bridge Capacitor's plugins call on a device (PluginHeaders,
- * nativePromise, nativeCallback), so the App, push and secure-storage plugins
- * take the paths they take on Android, and a test can deliver what the operating system would: the URL
- * the app was launched with, `appUrlOpen`, the permission prompt's answer, a
- * device token, a tapped notification. What it cannot show is the operating
- * system routing a link to the app, or a notification arriving; see
- * apps/native/README.md.
+ * Links and notification taps in the bundle the phone apps ship, in the native
+ * shell of shell.ts. What it cannot show is the operating system routing a link
+ * to the app, or a notification arriving; see apps/native/README.md.
  */
-
-const SHELL = "e2e.shell"
-const TOKEN = "fcm-token-1"
-
-interface Shell { launchUrl: string; permission: string; answer: string; firebase: boolean; retainedTap: unknown }
-type ShellWindow = Window & { __deliver(plugin: string, event: string, data: unknown): void }
 
 let backend: Backend
 let other: Backend
 test.beforeEach(async ({ context }) => {
   backend = await startBackend(undefined, undefined, ["android"])
   other = await startBackend()
-  await context.addInitScript(([key, token]) => {
-    const state = (): Shell => ({
-      launchUrl: "", permission: "prompt", answer: "granted", firebase: true, retainedTap: null,
-      ...JSON.parse(localStorage.getItem(key) ?? "{}")
-    })
-    const update = (change: Partial<Shell>) => localStorage.setItem(key, JSON.stringify({ ...state(), ...change }))
-    const log = (call: string) => sessionStorage.setItem(key, JSON.stringify([...JSON.parse(sessionStorage.getItem(key) ?? "[]"), call]))
-    const listeners = new Map<string, Map<string, (data: unknown) => void>>()
-    let serial = 0
-    const deliver = (plugin: string, event: string, data: unknown) => {
-      for (const callback of listeners.get(`${plugin}.${event}`)?.values() ?? []) callback(data)
-    }
-    const methods = (...names: string[]) => [{ name: "addListener" }, ...["removeListener", ...names].map(name => ({ name, rtype: "promise" }))]
-    Object.assign(window, {
-      __deliver: deliver,
-      CapacitorCustomPlatform: { name: "android", plugins: {} },
-      Capacitor: {
-        PluginHeaders: [
-          { name: "App", methods: methods("getLaunchUrl") },
-          { name: "PushNotifications", methods: methods("register", "unregister", "checkPermissions", "requestPermissions", "createChannel") },
-          { name: "PushSupport", methods: methods("status") },
-          // On Android the secure-storage plugin calls its native half: here, the Keystore is localStorage.
-          { name: "SecureStorage", methods: methods("internalGetItem", "internalSetItem", "internalRemoveItem") }
-        ],
-        nativeCallback(plugin: string, _method: string, options: { eventName: string }, callback: (data: unknown) => void) {
-          const id = `listener-${++serial}`
-          const name = `${plugin}.${options.eventName}`
-          listeners.set(name, (listeners.get(name) ?? new Map()).set(id, callback))
-          // Like the device, a tap that started the app is held until someone listens for it.
-          const tap = state().retainedTap
-          if (name === "PushNotifications.pushNotificationActionPerformed" && tap) {
-            update({ retainedTap: null })
-            setTimeout(() => callback(tap))
-          }
-          return id
-        },
-        async nativePromise(plugin: string, method: string, options?: { eventName: string; callbackId: string; prefixedKey: string; data: string }) {
-          if (method === "removeListener") return void listeners.get(`${plugin}.${options!.eventName}`)?.delete(options!.callbackId)
-          if (plugin === "SecureStorage") {
-            const entry = `${key}.keystore:${options!.prefixedKey}`
-            if (method === "internalGetItem") return { data: localStorage.getItem(entry) }
-            if (method === "internalSetItem") return void localStorage.setItem(entry, options!.data)
-            const success = localStorage.getItem(entry) !== null
-            localStorage.removeItem(entry)
-            return { success }
-          }
-          log(`${plugin}.${method}`)
-          switch (`${plugin}.${method}`) {
-            case "App.getLaunchUrl": return { url: state().launchUrl }
-            case "PushSupport.status": return { configured: state().firebase }
-            case "PushNotifications.checkPermissions": return { receive: state().permission }
-            case "PushNotifications.requestPermissions": update({ permission: state().answer }); return { receive: state().permission }
-            case "PushNotifications.register": setTimeout(() => deliver("PushNotifications", "registration", { value: token })); return
-            default: return
-          }
-        }
-      }
-    })
-    try { localStorage.setItem("theme", "light") } catch { /* about:blank has no storage */ }
-  }, [SHELL, TOKEN])
-  await context.route(
-    url => !["127.0.0.1", "localhost"].includes(url.hostname) && url.protocol.startsWith("http"),
-    route => route.abort("blockedbyclient")
-  )
-  await context.routeWebSocket(/.*/, ws => ws.close())
+  await installShell(context)
 })
 test.afterEach(async () => { await Promise.all([backend.stop(), other.stop()]) })
 
-const link = (server: string, path: string) => `opengtm://open?server=${encodeURIComponent(server)}&path=${encodeURIComponent(path)}`
-const shellCalls = (page: Page) => page.evaluate(key => JSON.parse(sessionStorage.getItem(key) ?? "[]") as string[], SHELL)
-const setShell = (page: Page, change: Partial<Shell>) => page.evaluate(([key, value]) =>
-  localStorage.setItem(key as string, JSON.stringify({ ...JSON.parse(localStorage.getItem(key as string) ?? "{}"), ...(value as object) })), [SHELL, change] as const)
-/** The operating system hands the running app a link. */
-const openUrl = (page: Page, url: string) => page.evaluate(value => (window as unknown as ShellWindow).__deliver("App", "appUrlOpen", { url: value }), url)
-const tapNotification = (page: Page, data: Record<string, string>) => page.evaluate(value =>
-  (window as unknown as ShellWindow).__deliver("PushNotifications", "pushNotificationActionPerformed", { actionId: "tap", notification: { id: "m1", data: value } }), data)
-
-async function signIn(page: Page) {
-  await page.getByLabel("Username").fill(USER.username)
-  await page.getByLabel("Password", { exact: true }).fill(USER.password)
-  await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(page.locator("#main-content")).toBeVisible()
-}
-
-async function connect(page: Page, server = backend) {
-  await page.goto("/")
-  await page.getByLabel("Connect to a server").fill(server.origin)
-  await page.getByRole("button", { name: "Connect", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()
-}
-
-async function connectAndSignIn(page: Page) {
-  await connect(page)
-  await signIn(page)
-  await expect(page).toHaveURL(/\/overview$/)
-}
-
-/** The OS ends the app and starts it again, optionally from a link or a notification tap. */
-async function relaunch(context: BrowserContext, page: Page, start: Partial<Shell> = {}) {
-  await setShell(page, { launchUrl: "", retainedTap: null, ...start })
-  await page.close()
-  const next = await context.newPage()
-  await next.goto("/")
-  return next
-}
-
 test("a link for the connected server opens its screen while the app is running", async ({ page }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   const mark = backend.seen.length
   await openUrl(page, link(backend.origin, "/agents/42"))
   await expect(page).toHaveURL(/\/agents\/42$/)
@@ -145,7 +34,7 @@ test("a link for the connected server opens its screen while the app is running"
 })
 
 test("a link that starts the app opens its screen once the stored session is restored", async ({ page, context }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   const mark = backend.seen.length
   const launched = await relaunch(context, page, { launchUrl: link(backend.origin, "/agents/42") })
   await expect(launched).toHaveURL(/\/agents\/42$/)
@@ -160,7 +49,7 @@ test("a link that starts the app opens its screen once the stored session is res
 })
 
 test("signed out, a link goes through sign-in and then to its screen", async ({ page, context }) => {
-  await connect(page)
+  await connect(page, backend)
   await openUrl(page, link(backend.origin, "/agents/42"))
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()
   await signIn(page)
@@ -178,7 +67,7 @@ test("signed out, a link goes through sign-in and then to its screen", async ({ 
 })
 
 test("a link for another server asks first, and opens it only when the user agrees", async ({ page }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   await page.goto("/agents")
   await expect(page.locator("#main-content")).toBeVisible()
   const session = await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes("yupcha_token")).map(([, value]) => value).join())
@@ -224,7 +113,7 @@ test("with no server open, a link that starts the app asks before connecting", a
 })
 
 test("a link reaches allow-listed screens only and carries nothing a screen would act on", async ({ page }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   await page.goto("/agents")
   await expect(page.locator("#main-content")).toBeVisible()
   const mark = backend.seen.length
@@ -251,7 +140,7 @@ test("a link reaches allow-listed screens only and carries nothing a screen woul
 })
 
 test("notifications are asked for only on opt-in, registered for this server and account, and removed at sign-out", async ({ page, context }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   await page.goto("/settings?tab=notifications")
   const toggle = page.getByRole("switch", { name: "Notify this phone" })
   await expect(toggle).toBeVisible()
@@ -300,7 +189,7 @@ test("notifications are asked for only on opt-in, registered for this server and
 })
 
 test("a refused permission leaves notifications off", async ({ page }) => {
-  await connectAndSignIn(page)
+  await connectAndSignIn(page, backend)
   await setShell(page, { answer: "denied" })
   await page.goto("/settings?tab=notifications")
   const toggle = page.getByRole("switch", { name: "Notify this phone" })
@@ -317,7 +206,7 @@ for (const [name, prepare] of [
 ] as const) {
   test(`${name} offers no notification settings and never touches the push plugin`, async ({ page }) => {
     await prepare(page)
-    await connectAndSignIn(page)
+    await connectAndSignIn(page, backend)
     await page.goto("/settings?tab=notifications")
     await expect(page.getByRole("tab", { name: "AI Providers" })).toBeVisible()
     await page.waitForTimeout(500)

@@ -57,20 +57,24 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
   useEffect(() => {
     if (!open || !id || !status || OVER.has(status)) return
     const stop = new AbortController()
-    const timer = setTimeout(async () => {
+    // Each poll schedules the next, so nothing that re-renders the panel (the countdown does, every second) can put it off.
+    const poll = async () => {
       try {
         const next = await readPairing(id, stop.signal)
+        if (stop.signal.aborted) return
         setPairing(current => current?.id === id ? { ...next, code: current.code } : current)
       } catch (reason) {
         if (stop.signal.aborted) return
-        // The challenge is gone on the server: show it as expired. A network blip is retried by the next tick.
+        // The challenge is gone on the server: show it as expired. A network blip is retried by the next poll.
         if (reason instanceof PairingError && reason.kind === "expired") {
           setPairing(current => current?.id === id ? { ...current, status: "expired" } : current)
-        } else setNow(Date.now())
+        }
       }
-    }, interval * 1000)
+      timer = setTimeout(poll, interval * 1000)
+    }
+    let timer = setTimeout(poll, interval * 1000)
     return () => { clearTimeout(timer); stop.abort() }
-  }, [open, id, status, interval, now])
+  }, [open, id, status, interval])
 
   useEffect(() => {
     if (!open || !status || OVER.has(status)) return
@@ -108,7 +112,7 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
       <Button variant="outline" onClick={() => { setOpen(true); if (reach.pairable) void start() }}>
         <Smartphone aria-hidden="true" />Pair a phone
       </Button>
-      <p className="min-w-0 flex-1 text-xs text-muted-foreground">Sign in on your phone by scanning a code here, without typing your password on it.</p>
+      <p className="min-w-0 flex-1 text-xs text-muted-foreground">Sign in on your phone with a one-time code from here, without typing your password on it.</p>
     </div>
   }
 
@@ -133,8 +137,8 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
         : pairing.status === "pending" ? <div className="flex flex-wrap items-start gap-4">
           <QrCode value={pairingLink(server, code.current)} label="Pairing QR code" className="size-44 shrink-0 rounded-md border" />
           <div className="min-w-0 flex-1 space-y-2">
-            <p>On your phone, open OpenGTM, choose <strong>Pair with a computer</strong> and scan this code.</p>
-            <p>Or type this code on the phone:<br />
+            <p>Scan this code with your phone’s camera and open it in OpenGTM. The phone shows the server address and asks before it connects.</p>
+            <p>If the camera does not offer to open OpenGTM, open the app, choose <strong>Pair with a computer</strong> and enter the server address above and this code:<br />
               <code className="text-base font-semibold tracking-wider" data-testid="pair-code">{formatPairingCode(code.current)}</code></p>
             <p className="text-xs text-muted-foreground" role="timer" aria-live="off">It works once and expires in {remaining(pairing.expires_at, now)}.</p>
           </div>

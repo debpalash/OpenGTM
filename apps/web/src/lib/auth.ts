@@ -98,15 +98,32 @@ export async function restoreNativeSession(): Promise<boolean> {
   return remembered !== null && reopenConnection(remembered)
 }
 
+/** Whether this window is signed in to `server` right now. */
+export function signedInTo(server: string): boolean {
+  return connection === server && getToken() !== null
+}
+
 /**
  * Keep the session a phone was given by pairing with `server`, so that opening
- * that server finds it signed in. False when this shell has no credential store.
+ * that server finds it signed in. A session this phone still held for that
+ * server is replaced, and the server is asked to end it. Rejects when the
+ * session cannot be stored.
  */
-export async function keepPairedSession(server: string, tokens: { access_token: string; refresh_token: string }): Promise<boolean> {
+export async function keepPairedSession(server: string, tokens: { access_token: string; refresh_token: string }): Promise<void> {
   const mobile = mobileSession()
-  if (!mobile) return false
-  await mobile.storeFor(`yupcha_token:${server}`, { token: tokens.access_token, refresh: tokens.refresh_token, loginId: randomId() })
-  return true
+  if (!mobile) throw new Error("This device cannot store a session.")
+  const key = `yupcha_token:${server}`
+  const previous = await mobile.readFor(key)
+  try {
+    await mobile.storeFor(key, { token: tokens.access_token, refresh: tokens.refresh_token, loginId: randomId() })
+  } catch (reason) {
+    // A session this phone cannot keep is not left signed in on the server.
+    await revoke(server, tokens.access_token, tokens.refresh_token)
+    throw reason
+  }
+  // The account may differ: an offline start must not open the one remembered from before.
+  localStorage.removeItem(`opengtm.offline-identity:${server}`)
+  if (previous) await revoke(server, previous.token, previous.refresh)
 }
 
 export function getToken(): string | null {
@@ -200,6 +217,21 @@ function refused(): void {
 }
 
 const SIGN_OUT_TIMEOUT_MS = 4000
+
+/** Ask the server at `origin` to end a session. Best effort: one that cannot be told expires on its own. */
+async function revoke(origin: string, token: string, refresh?: string): Promise<void> {
+  try {
+    await fetch(`${origin}/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(refresh ? { refresh_token: refresh } : {}),
+      redirect: "error", credentials: "omit", keepalive: true,
+      signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS)
+    })
+  } catch {
+    // Offline or unreachable.
+  }
+}
 
 /**
  * Sign this device out: ask the server to revoke its session, then remove the

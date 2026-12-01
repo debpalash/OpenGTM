@@ -31,6 +31,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="opengtm" android:host="open" />
+                <!-- opengtm://pair?server=<origin>&code=<code>: the pairing QR code, read by the camera app.
+                     The web app shows the server and asks before it sends anything. -->
+                <data android:scheme="opengtm" android:host="pair" />
             </intent-filter>
 
         </activity>
