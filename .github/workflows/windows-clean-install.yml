@@ -477,6 +477,19 @@ jobs:
           if ($code -ne 0) { throw "The installer exited $code while opengtm.exe was running" }
           Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
 
+      # A program outside the installation, such as a virus scanner, can keep a file from being moved.
+      - id: blocked
+        name: An installer that cannot move an old file exits 2 and keeps the installation
+        if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
+        run: |
+          . apps\native\scripts\clean-install.ps1
+          Stop-OpenGTMApp
+          $file = Join-Path (Get-InstallDirectory) 'resources\app.asar'
+          $stream = [IO.File]::Open($file, 'Open', 'Read', 'Read')
+          try { $code = Install-OpenGTM $env:OPENGTM_INSTALLER } finally { $stream.Dispose() }
+          if ($code -ne 2) { throw "The installer exited $code with a file it could not move, expected 2" }
+          Test-Installation (Get-InstallerVersion $env:OPENGTM_INSTALLER) | Out-Null
+
       - id: recover
         name: Install once more with nothing running and read the records back
         if: ${{ !cancelled() && steps.upgrade.outcome == 'success' }}
@@ -502,6 +515,7 @@ jobs:
             updated = 'This computer after the upgrade: components updated, session and records kept'
             running = 'Installer exits 0 while the app window is open'
             held = "Installer exits 0 while the bundled CLI is running (informational, exit code $($steps.held.outputs.code))"
+            blocked = 'Installer exits 2 without waiting when an old file cannot be moved'
             recover = 'Installer exits 0 afterwards with nothing running, records kept'
           }
           $lines = @('### In-place upgrade', '', '| Step | Result |', '| --- | --- |')
