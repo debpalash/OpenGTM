@@ -73,7 +73,7 @@ operations log.
   `migrate` service applies schema changes with the owner role before the
   runtime services start.
 - **Rotate provider keys per workspace.** Keys entered in
-  **Settings → API Keys** are encrypted per workspace and never placed in queue
+  **Settings → AI Providers** and **Settings → Enrichment** are encrypted per workspace and never placed in queue
   payloads; prefer them over global `.env` keys when more than one team shares
   the install.
 - **Set a spend ceiling** on workbooks that use paid providers, so a runaway

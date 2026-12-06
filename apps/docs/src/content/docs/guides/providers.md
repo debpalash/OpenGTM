@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Providers fill fields. Most are free and keyless; the paid ones use your own
-API key at the vendor's direct price. Keys go in **Settings → API Keys**
-(encrypted per workspace) or in `.env`.
+API key at the vendor's direct price. Keys go in **Settings → Enrichment** (data providers) or **Settings → AI Providers** (models)
+(encrypted per workspace), or in `.env`.
 
 ## Paid, bring-your-own-key
 

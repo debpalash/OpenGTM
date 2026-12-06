@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`apps/mcp` is a Model Context Protocol server (JSON-RPC 2.0, protocol version
+The Go MCP server (`apps/backend-go/cmd/mcp`, binary `opengtm-mcp`) is a Model Context Protocol server (JSON-RPC 2.0, protocol version
 `2024-11-05`) that gives agents read access to leads and, when explicitly
 enabled, scoped write access.
 
@@ -26,7 +26,8 @@ Capabilities:
 
 | Capability | Unlocks | Role required at call time |
 |---|---|---|
-| `leads:read` | all read tools | any member |
+| `leads:read` | all read tools except `get_company` | any member |
+| `records:read` | `get_company` (accepted fields of a shared Company) | any member |
 | `leads:write` | `create_lead`, `update_lead` | editor |
 | `sequences:enroll` | `enroll_leads` | editor |
 | `workbooks:write` | `create_workbook` | editor |
@@ -42,7 +43,7 @@ extension), Cursor, Windsurf, or any stdio MCP client can run the Go MCP server 
 container:
 
 The same configuration is available as a copyable repository example at
-[`docs/examples/mcp-config.json`](https://github.com/debpalash/opengtm/blob/main/docs/examples/mcp-config.json).
+[`docs/examples/mcp-config.json`](https://github.com/debpalash/OpenGTM/blob/main/docs/examples/mcp-config.json).
 
 ```json
 {
@@ -50,7 +51,7 @@ The same configuration is available as a copyable repository example at
     "opengtm": {
       "command": "docker",
       "args": [
-        "compose", "-f", "/absolute/path/to/opengtm/docker-compose.yml",
+        "compose", "-f", "/absolute/path/to/OpenGTM/docker-compose.yml",
         "--profile", "mcp", "run", "--rm", "-T", "--no-deps", "-e", "OPENGTM_MCP_TOKEN",
         "mcp", "stdio"
       ],
@@ -75,7 +76,7 @@ against the `main` workspace.
 
 ## Tools
 
-Read tools (`leads:read`):
+Read tools (`leads:read`, plus `get_company` under `records:read`):
 
 | Tool | Arguments |
 |---|---|
@@ -85,6 +86,7 @@ Read tools (`leads:read`):
 | `enrich_company` | `lead_id` |
 | `verify_email` | `email` |
 | `get_hiring_signals` | `company`, `lead_id` |
+| `get_company` (`records:read`) | `company_id` |
 | `score_lead` | `lead_id` |
 
 Write tools appear in `tools/list` only when `MCP_WRITE_ENABLED=1` **and** the

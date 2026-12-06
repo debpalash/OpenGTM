@@ -63,7 +63,7 @@ suitable for short answers over saved facts, not for long research.
 | Provider or client | Windows local engine | Server backend (any client) | Status |
 | --- | --- | --- | --- |
 | Bundled local model | Default model provider, no key, offline | Not included | Tested on the local engine: `smoke-offline.py`. |
-| Cloud model providers (keys in **Settings → API Keys**) | Needs internet and your key | Needs internet and your key | Untested on the local engine. It runs the same backend code as a server. |
+| Cloud model providers (keys in **Settings → AI Providers**) | Needs internet and your key | Needs internet and your key | Untested on the local engine. It runs the same backend code as a server. |
 | Another OpenAI-compatible endpoint | The engine points this provider at the bundled model | Configurable on the server | Pointing the local engine at another endpoint is untested. |
 | Enrichment, search and scraping providers | Needs internet and your keys | Needs internet and your keys | Untested on the local engine. |
 | Built-in browser service | Included. Needs internet to reach sites. | Included | Untested on the local engine beyond start-up. |

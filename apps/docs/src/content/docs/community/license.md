@@ -6,7 +6,7 @@ sidebar:
 ---
 
 OpenGTM is licensed under the
-[GNU Affero General Public License v3.0](https://github.com/debpalash/opengtm/blob/main/LICENSE).
+[GNU Affero General Public License v3.0](https://github.com/debpalash/OpenGTM/blob/main/LICENSE).
 
 In plain terms:
 
@@ -29,7 +29,7 @@ licence. Contact legal@yupcha.com.
 ## Contributions
 
 Contributors sign the
-[Contributor License Agreement](https://github.com/debpalash/opengtm/blob/main/CLA.md).
+[Contributor License Agreement](https://github.com/debpalash/OpenGTM/blob/main/CLA.md).
 Contributors keep their copyright, and grant Yupcha the right to distribute
 their work under the AGPL and under commercial licences. Whatever Yupcha
 includes in the public source release stays available under the AGPL or
@@ -43,5 +43,5 @@ another OSI-approved licence.
   `REACHER_ENABLED=1`.
 - The n8n community node under `packages/n8n-nodes-yupcha` is MIT licensed so it
   can be published to the n8n registry.
-- Python and JavaScript dependencies carry their own licences; see `uv.lock`
-  and `bun.lock` for the exact versions shipped.
+- Python and JavaScript dependencies carry their own licences; see the Go
+  module files (`go.sum`), `bun.lock` and the browser service's `uv.lock` for the exact versions shipped.
