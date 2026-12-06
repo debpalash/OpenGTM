@@ -514,8 +514,8 @@ func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col colu
 		if e != nil {
 			return e
 		}
-		if b.BudgetMaxUsd.Valid && b.BudgetMaxUsd.Float64 > 0 {
-			r := b.BudgetMaxUsd.Float64 - b.BudgetSpentUsd.Float64
+		if ceil, _ := spend.Ceiling(b.BudgetMaxUsd); ceil > 0 {
+			r := ceil - b.BudgetSpentUsd.Float64
 			budgetRemaining = &r
 		}
 		return nil

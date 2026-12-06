@@ -96,7 +96,8 @@ func TestSeedWritesWhatPythonWrote(t *testing.T) {
 	var name, desc, status, src, cols string
 	var total, done int
 	var sync bool
-	var bmax, bspent float64
+	var bmax *float64 // NULL: the default spend ceiling applies (Python stored 0.0)
+	var bspent float64
 	var ws string
 	if err := own.QueryRow(ctx, `SELECT name, description, status, source_type, columns_config::text, total_rows, completed_rows, sync_to_leads,
 	   budget_max_usd, budget_spent_usd, workspace_id FROM workbooks WHERE id = $1`, wb.ID).Scan(&name, &desc, &status, &src, &cols, &total, &done, &sync, &bmax, &bspent, &ws); err != nil {
@@ -105,7 +106,7 @@ func TestSeedWritesWhatPythonWrote(t *testing.T) {
 	// Python set status "running" when it enqueued the run; here the run is started through the API
 	// (which flips the status), so the seed leaves "draft".
 	if name != wb.Name || desc != wb.Description || status != "draft" || src != wb.SourceType || total != wb.TotalRows ||
-		done != 0 || sync || bmax != wb.BudgetMax || bspent != wb.BudgetSpent || ws != wsID {
+		done != 0 || sync || bmax != nil || bspent != wb.BudgetSpent || ws != wsID {
 		t.Fatalf("workbook row: %q %q %q %q %d %d %v %v %v %q", name, desc, status, src, total, done, sync, bmax, bspent, ws)
 	}
 	if !reflect.DeepEqual(canon(t, []byte(cols)), canon(t, wb.ColumnsConfig)) {

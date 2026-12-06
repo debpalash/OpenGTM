@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/spend"
 )
 
 // Workbook telemetry (routers/workbooks.py: budget, cost, runs, activity, cell
@@ -300,10 +301,12 @@ func sumPresent(m map[string]int64, keys ...string) *int64 {
 // FastAPI raises TypeError (float - Decimal, a 500) when the cap is positive and
 // any exposure row exists; Go answers the figure (documented deviation).
 func BuildCost(maxUSD, spentUSD *float64, exposure map[string]int64) *Obj {
-	cap, spent := 0.0, 0.0
+	stored := pgtype.Float8{}
 	if maxUSD != nil {
-		cap = *maxUSD
+		stored = pgtype.Float8{Float64: *maxUSD, Valid: true}
 	}
+	cap, isDefault := spend.Ceiling(stored) // nil: never set, so the default ceiling
+	spent := 0.0
 	if spentUSD != nil {
 		spent = *spentUSD
 	}
@@ -321,6 +324,7 @@ func BuildCost(maxUSD, spentUSD *float64, exposure map[string]int64) *Obj {
 	}
 	o.Set("accounting_basis", "catalog_estimates_and_recorded_charges")
 	o.Set("unlimited", cap <= 0)
+	o.Set("ceiling_is_default", isDefault)
 	return o
 }
 
@@ -449,10 +453,8 @@ func f8(v pgtype.Float8) *float64 {
 
 func budgetBody(row gen.GetBudgetFieldsRow) *Obj {
 	o := NewObj()
-	capv, spent := 0.0, 0.0
-	if row.BudgetMaxUsd.Valid {
-		capv = row.BudgetMaxUsd.Float64
-	}
+	capv, _ := spend.Ceiling(row.BudgetMaxUsd)
+	spent := 0.0
 	if row.BudgetSpentUsd.Valid {
 		spent = row.BudgetSpentUsd.Float64
 	}

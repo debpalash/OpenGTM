@@ -76,8 +76,9 @@ operations log.
   **Settings → AI Providers** and **Settings → Enrichment** are encrypted per workspace and never placed in queue
   payloads; prefer them over global `.env` keys when more than one team shares
   the install.
-- **Set a spend ceiling** on workbooks that use paid providers, so a runaway
-  refresh cannot exhaust a vendor budget.
+- **Check the spend ceiling.** Workbooks default to $10 per run
+  (`DEFAULT_RUN_SPEND_CEILING_USD`, 0 = unlimited), so a runaway refresh cannot
+  exhaust a vendor budget. Raise it per workbook for larger runs.
 
 ## Before hosting mutually untrusted tenants
 

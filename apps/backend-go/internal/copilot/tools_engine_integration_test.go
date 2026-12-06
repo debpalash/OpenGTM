@@ -160,7 +160,7 @@ func toolSnapshot(t *testing.T, owner *pgxpool.Pool, ws string, before int64) ma
 			FROM jobs WHERE id > $1 AND (workspace_id = $2 OR payload::text LIKE $3) ORDER BY id`, before, ws, "%"+ws+"%"),
 		"workbooks": q(`SELECT name, description, status, source_type, action_idempotency_key, source_config::text AS source_config,
 			filter_criteria::text AS filter_criteria, columns_config::text AS columns_config, total_rows, completed_rows,
-			sync_to_leads, budget_max_usd, budget_spent_usd, refresh_policy::text AS refresh_policy
+			sync_to_leads, COALESCE(budget_max_usd, 0.0) AS budget_max_usd, budget_spent_usd, refresh_policy::text AS refresh_policy
 			FROM workbooks WHERE workspace_id = $1 ORDER BY name, id`, ws),
 		"collection_jobs": q(`SELECT query, intent, intent_details, status FROM collection_jobs WHERE workspace_id = $1 ORDER BY created_at, id`, ws),
 		"watches": q(`SELECT kind, target, resolved_cik, lead_id, signal_types::text AS signal_types, interval, enabled,

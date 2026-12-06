@@ -733,7 +733,7 @@ func (t *Turn) createNewSourceWorkbook(ctx context.Context, s sourceArgs) (strin
 		_, err := tx.Exec(ctx, `INSERT INTO workbooks (id, name, description, status, workspace_id, source_type, source_config,
 			filter_criteria, columns_config, total_rows, completed_rows, sync_to_leads, budget_max_usd, budget_spent_usd,
 			refresh_policy, action_idempotency_key, created_at, updated_at)
-			VALUES ($1, $2, $3, 'draft', $4, $5, $6::json, '{}'::json, $7::json, 0, 0, true, 0.0, 0.0, '{}'::json, $8,
+			VALUES ($1, $2, $3, 'draft', $4, $5, $6::json, '{}'::json, $7::json, 0, 0, true, NULL, 0.0, '{}'::json, $8,
 			        (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))`,
 			wbID, s.name, s.icp, t.WS, sourceType, cj, columns, s.key)
 		return err
