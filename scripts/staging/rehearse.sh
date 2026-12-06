@@ -459,10 +459,14 @@ cmd_seed() { init_evidence; check "seed the zero-key demo workbook and read it b
 # ------------------------------------------------------------------------------------------------- smoke
 
 smoke_auth_refusals() {
-  local a b c
+  local a b c probe
   a="$(http_code "$BASE_URL/auth/me")"
   b="$(http_code -H 'Authorization: Bearer forged.token.value' "$BASE_URL/auth/me")"
-  c="$(http_code -H 'Content-Type: application/json' -d '{"username":"second-admin","password":"0123456789abcdef","setup_token":"x"}' "$BASE_URL/auth/setup")"
+  # A throwaway password for the second-setup attempt, which must be refused (409); made per run so
+  # no credential-shaped literal lives in the repository.
+  probe="probe-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+  c="$(http_code -H 'Content-Type: application/json' \
+    -d "{\"username\":\"second-admin\",\"password\":\"$probe\",\"setup_token\":\"x\"}" "$BASE_URL/auth/setup")"
   [[ "$a" == "401" && "$b" == "401" && "$c" == "409" ]] || { echo "no token -> $a (want 401), forged -> $b (want 401), second /auth/setup -> $c (want 409)"; return 1; }
   echo "no token 401, forged token 401, second /auth/setup 409"
 }
