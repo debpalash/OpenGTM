@@ -489,9 +489,11 @@ function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
   const overCap = cap > 0 && spent >= cap
   const title = [
     `Spent: $${spent.toFixed(3)}`,
-    cap > 0 ? `Budget: $${cap.toFixed(2)}` : "Budget: unlimited",
+    cap > 0 ? `Spend limit: $${cap.toFixed(2)}${cost?.ceiling_is_default ? " (default)" : ""}` : "Spend limit: none (unlimited)",
+    overCap ? "Limit reached: paid steps are paused. Open Cost to raise it, or set 0 to remove it." : "",
+    !overCap && cap > 0 && est && est.worst_usd > cap - spent ? "Worst-case estimate exceeds the remaining limit; some paid cells may stop. Raise it in Cost." : "",
     est ? `Next run est: $${est.best_usd.toFixed(2)}–$${est.worst_usd.toFixed(2)} (${est.rows} rows)` : "",
-    "Click to set a budget",
+    "Click to change the spend limit",
   ].filter(Boolean).join("\n")
 
   return (

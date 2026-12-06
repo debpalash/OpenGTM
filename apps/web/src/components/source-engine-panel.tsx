@@ -150,16 +150,17 @@ function CostTab({ workbookId }: { workbookId: string }) {
           <div className="flex justify-between"><span className="text-muted-foreground">Accounted cost</span><span>${cost.budget_spent_usd.toFixed(4)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Reserved</span><span>${cost.reserved_usd.toFixed(4)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Uncertain exposure</span><span>${cost.uncertain_usd.toFixed(4)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Ceiling</span><span>{cost.unlimited ? "unlimited" : `$${cost.budget_max_usd.toFixed(2)}`}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Ceiling</span><span>{cost.unlimited ? "unlimited" : `$${cost.budget_max_usd.toFixed(2)} limit${cost.ceiling_is_default ? " (default)" : ""}`}</span></div>
           {!cost.unlimited && <div className="flex justify-between"><span className="text-muted-foreground">Remaining</span><span>${(cost.remaining_usd ?? 0).toFixed(3)}</span></div>}
         </div>
       )}
       {cost && cost.uncertain_usd > 0 && <p role="status" className="text-sm">Some provider outcomes are uncertain. Review provider usage before approving new attempts; this exposure still reduces available budget.</p>}
-      <label htmlFor={inputId} className="text-xs text-muted-foreground">Spend ceiling (USD, 0 = unlimited)</label>
+      <label htmlFor={inputId} className="text-xs text-muted-foreground">Spend ceiling (USD per workbook, 0 = unlimited)</label>
       <div className="flex gap-2">
         <BudgetInput id={inputId} type="number" min="0" step="0.01" disabled={saving || !cost || isError} aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined} value={cap ?? String(cost?.budget_max_usd ?? "")} onChange={(e) => setCap(e.target.value)} />
         <BudgetButton disabled={saving || !cost || isError} onClick={save}>{saving ? "Saving…" : "Save"}</BudgetButton>
       </div>
+      {cost?.ceiling_is_default && <p className="text-xs text-muted-foreground">This is the default limit, so a run cannot surprise you with a bill. Runs stop spending at the limit; raise it above, or enter 0 to remove it.</p>}
       {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Includes catalog estimates, not a vendor invoice. Reservations cover queued enrichment and agent calls; other execution paths may not be covered yet.</p>
     </div>
