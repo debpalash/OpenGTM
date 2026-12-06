@@ -397,6 +397,25 @@ jobs:
           mv "${files[@]}" $METADATA SHA256SUMS.txt ../staged/
           ls -l ../staged
           if [ -n "$(ls -A)" ]; then echo "Left out of the release:"; ls -l; fi
+      # A preview older than the newest one of its family must never be staged: publishing it later would sort it
+      # above the real newest and could take the Latest badge from the server release. Drafts count, so a late
+      # draft cannot hide behind an older published release.
+      - name: Refuse a preview older than the newest of its family
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          FAMILY: ${{ steps.release.outputs.family }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          newest=$(gh release list --limit 200 --json tagName --jq '.[].tagName' \
+            | grep -E "^${FAMILY}-v[0-9]" | grep -vxF "$TAG" | sed "s/^${FAMILY}-v//" | sort -V | tail -n 1 || true)
+          if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "$TAG is older than the existing ${FAMILY}-v$newest. Publish previews in version order." >&2
+            exit 1
+          fi
+          echo "Newest other $FAMILY release: ${newest:-none}; staging $VERSION."
       - name: Create or refresh the draft pre-release
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
         env:
@@ -412,6 +431,9 @@ jobs:
               exit 1
             fi
             gh release upload "$TAG" staged/* --clobber
+            gh release edit "$TAG" --prerelease --latest=false
           else
-            gh release create "$TAG" staged/* --draft --prerelease --verify-tag --title "$TITLE" --notes-file "$NOTES"
+            # Previews never become Latest: that badge belongs to the server release, and the updater finds
+            # desktop-v* releases by tag instead.
+            gh release create "$TAG" staged/* --draft --prerelease --latest=false --verify-tag --title "$TITLE" --notes-file "$NOTES"
           fi
