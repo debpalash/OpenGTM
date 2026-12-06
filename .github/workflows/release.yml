@@ -105,6 +105,8 @@ jobs:
       - name: Write the release body with the published image digests
         env:
           TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           base="https://github.com/debpalash/OpenGTM/blob/${TAG}"
@@ -119,6 +121,19 @@ jobs:
               echo "- v3.0.0 (Python) end of security support: 90 days after this release is published. If published on $(date -u +%F), that is **$(date -u -d '+90 days' +%F)**."
             fi
             echo "- Docs: https://opengtm.palash.dev"
+            # Desktop and mobile previews are tagged and published separately. Link the ones built from this exact
+            # commit when they exist, so the server release points at its matching apps. Absent ones are skipped.
+            while read -r sha ref; do
+              native="${ref#refs/tags/}"
+              native="${native%'^{}'}"
+              [ "$sha" = "$GITHUB_SHA" ] || continue
+              if gh release view "$native" --json url --jq .url > "$RUNNER_TEMP/native-url.txt" 2>/dev/null; then
+                case "$native" in
+                  desktop-v*) echo "- Desktop preview built from this commit: [${native}]($(cat "$RUNNER_TEMP/native-url.txt"))." ;;
+                  mobile-v*) echo "- Mobile preview built from this commit: [${native}]($(cat "$RUNNER_TEMP/native-url.txt"))." ;;
+                esac
+              fi
+            done < <(git ls-remote --tags origin | grep -E 'refs/tags/(desktop|mobile)-v' || true)
             echo
             echo "### Images (linux/amd64, linux/arm64)"
             echo
