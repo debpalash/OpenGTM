@@ -1,0 +1,28 @@
+# Compose override for the staging rehearsal (docs/releases/staging-rehearsal.md).
+#
+# Layered over the repository's docker-compose.yml so the stack runs the PUBLISHED images
+# (ghcr.io/debpalash/opengtm-*) instead of building them from source. scripts/staging/rehearse.sh copies this file
+# into the deployment checkout as docker-compose.staging.yml and writes COMPOSE_FILE and the OPENGTM_*_IMAGE
+# variables (tag plus digest) into that checkout's .env, so a plain `docker compose ...` uses it.
+#
+# Start with `docker compose up -d --no-build` so Compose never falls back to a source build.
+#
+# seed-go: SEED_START_RUN=0 seeds the demo workbook without starting its enrichment run, the same choice
+# scripts/release/rehearsal.compose.yml makes: the rehearsal needs data, not provider traffic.
+services:
+  migrate:
+    image: ${OPENGTM_MIGRATE_IMAGE:-ghcr.io/debpalash/opengtm-migrate:v4.0.0}
+  api-go:
+    image: ${OPENGTM_API_IMAGE:-ghcr.io/debpalash/opengtm-api:v4.0.0}
+  worker-go:
+    image: ${OPENGTM_WORKER_IMAGE:-ghcr.io/debpalash/opengtm-worker:v4.0.0}
+  scheduler-go:
+    image: ${OPENGTM_SCHEDULER_IMAGE:-ghcr.io/debpalash/opengtm-scheduler:v4.0.0}
+  seed-go:
+    image: ${OPENGTM_SCHEDULER_IMAGE:-ghcr.io/debpalash/opengtm-scheduler:v4.0.0}
+    environment:
+      SEED_START_RUN: "0"
+  mcp:
+    image: ${OPENGTM_MCP_IMAGE:-ghcr.io/debpalash/opengtm-mcp:v4.0.0}
+  browser:
+    image: ${OPENGTM_BROWSER_IMAGE:-ghcr.io/debpalash/opengtm-browser:v4.0.0}
