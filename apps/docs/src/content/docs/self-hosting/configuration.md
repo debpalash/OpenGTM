@@ -7,7 +7,7 @@ sidebar:
 
 Settings load from `.env` then `.env.local` (the latter wins) and from the
 environment. Provider keys can also be set per workspace in
-**Settings → API Keys**, which overrides these values.
+**Settings → AI Providers** and **Settings → Enrichment**, which override these values.
 
 ## Core
 

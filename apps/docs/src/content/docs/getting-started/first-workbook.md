@@ -12,13 +12,13 @@ the same things with buttons.
 ## 1. Log in
 
 ```bash
-export OPENGTM=http://localhost:8000
+export OPENGTM=http://localhost:3000   # Docker Compose (nginx); a `make run` build listens on :8000
 TOKEN=$(curl -s -X POST $OPENGTM/auth/token \
   -d 'username=<admin>&password=<password>' | jq -r .access_token)
 AUTH="Authorization: Bearer $TOKEN"
 ```
 
-Use the admin account you created at `/setup` on first run (only the optional `demo` profile seeds `admin` / `admin`; never use it on a reachable host).
+Use the admin account you created at `/setup` on first run (there is no default `admin` account).
 Requests are scoped to your active workspace; add `X-Workspace-Id: <id>` to
 target another one you belong to.
 

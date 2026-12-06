@@ -13,7 +13,7 @@ You can explore the zero-key demo before adding any provider keys.
 - Git and Docker with the Compose v2 plugin (`docker compose version`)
 - 2 CPU and about 4 GB RAM for a comfortable single-node install
 - An LLM key only if you want AI, research or agent features; add provider keys
-  under **Settings → API Keys** when you need them.
+  under **Settings → AI Providers** (models) or **Settings → Enrichment** (data providers) when you need them.
 
 ## Laptop
 

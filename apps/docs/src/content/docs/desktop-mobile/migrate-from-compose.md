@@ -93,7 +93,7 @@ nothing is enriched, scheduled or sent while you review. Check that:
 
 - your workspaces, workbooks and records are there,
 - run history and outreach history read back,
-- **Settings → API Keys** shows your saved provider keys masked, not as
+- **Settings → Enrichment** and **AI Providers** show your saved provider keys masked, not as
   `••••••••`. A fully masked key means the keys in the env file were not the
   ones the server used.
 
@@ -116,7 +116,7 @@ That backup contains the engine's keys, including the server's `SECRET_KEY`.
 
 | Server setting | In Desktop |
 | --- | --- |
-| Provider keys, SMTP, SSO and other settings that exist only as variables in `.env` | Not imported. Enter provider keys in **Settings → API Keys**. Keys saved there on the server are in the database and do come across. |
+| Provider keys, SMTP, SSO and other settings that exist only as variables in `.env` | Not imported. Enter provider keys in **Settings → Enrichment** (data providers) and **Settings → AI Providers** (models). Keys saved there on the server are in the database and do come across. |
 | Default model provider | The local engine uses its bundled model by default. |
 | `AUTOMATIONS_ENABLED`, `OUTREACH_PUBLIC_BASE_URL` | Outreach delivery is off until you give the engine a public origin. See the [native app guide](https://github.com/debpalash/OpenGTM/blob/main/apps/native/README.md#try-the-global-100-demo). |
 | Database passwords, `INTERNAL_SERVICE_TOKEN`, `BROWSER_SERVICE_TOKEN` | Replaced by new engine credentials. |

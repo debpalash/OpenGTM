@@ -6,7 +6,7 @@
 > webhooks, Airtable, Salesforce, HubSpot, and email sequencers.
 
 Documentation: https://opengtm.palash.dev/
-Source code: https://github.com/debpalash/opengtm
+Source code: https://github.com/debpalash/OpenGTM
 License: GNU AGPL v3
 REST API: https://opengtm.palash.dev/api/
 
@@ -28,10 +28,14 @@ REST API: https://opengtm.palash.dev/api/
 
 - OpenGTM is self-hostable and licensed under AGPLv3.
 - Users bring their own LLM, enrichment, and destination credentials.
-- A run estimate shows worst-case provider spend before execution.
-- A spend ceiling skips paid providers after the configured limit is reached.
+- A run estimate shows an estimated best-to-worst provider cost before execution.
+- A per-workbook spend ceiling (default: unlimited) refuses paid provider calls that would exceed it.
 - The REST API, webhooks, and MCP tools are not plan-gated.
-- Docker Compose includes the web app, FastAPI API, PostgreSQL, Redis, workers,
-  scheduler, nginx, and a seeded zero-key demo workbook.
+- Docker Compose includes the Go API with the embedded web UI, PostgreSQL, Redis,
+  worker, scheduler, an internal browser service and nginx. A zero-key demo is
+  available: Overview, Install Global 100 demo, or the optional `demo` Compose
+  profile after first-run setup.
+- Desktop (Windows, macOS, Linux) and mobile (Android, iOS) apps are previews that
+  connect to a server you host.
 - OpenGTM is not a drop-in replica of every Clay feature. See the repository
   roadmap for current limitations.
