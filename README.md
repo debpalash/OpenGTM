@@ -45,13 +45,22 @@
   </tr>
 </table>
 
-Give OpenGTM a market, a list, or a workbook. It finds companies and people,
-enriches rows through cost-ordered provider waterfalls, researches hard questions
-with cited agents, watches for buying intent, and sends qualified records to
-the tools your team already uses. Your data stays on your infrastructure;
-third-party calls use keys you choose. A zero-key demo is included.
+Give OpenGTM a market, a list, or a workbook. It finds companies and people.
+It fills in missing data from several providers, cheapest first (a "waterfall").
+AI agents research questions and cite their sources. OpenGTM watches for buying
+signals and sends qualified records to the tools your team already uses.
+Your data stays on your own servers. Calls to other services use API keys that
+you choose. A demo that needs no keys is included.
 
 [Configure Firecrawl search and Spicrawl research](docs/web-providers.md).
+
+## Get started
+
+Choose one path:
+
+- **One person on Windows:** [install the desktop app](#desktop-app) and choose **This computer**. The backend runs on your computer.
+- **Try it on a laptop (Windows, macOS or Linux):** [run the backend with Docker](#on-your-laptop), then open it in your browser.
+- **A team:** [run the backend with Docker on a Linux server](#on-a-server). Then connect with a browser, the [desktop app](#desktop-app) or the [mobile app](#mobile-app).
 
 ## Desktop app
 
@@ -78,7 +87,7 @@ The same workbench as the web app, in its own window. On Windows it can also run
 
 These are previews. The Windows installer and Linux packages are unsigned, and the Mac app is ad-hoc signed without Apple notarization. The local model is suited to short answers over saved facts; web research, enrichment and sending email need a network and your provider keys. A Linux build made from source with the engine archive can [run the local engine with Docker or Podman](apps/native/README.md#run-the-local-engine-on-linux); the Linux downloads do not include it.
 
-Guides: [install](https://opengtm.palash.dev/desktop-mobile/install-desktop/) · [support matrices](https://opengtm.palash.dev/desktop-mobile/support/) · [native app guide](apps/native/README.md)
+Guides: [install](apps/docs/src/content/docs/desktop-mobile/install-desktop.md) · [support matrices](apps/docs/src/content/docs/desktop-mobile/support.md) · [native app guide](apps/native/README.md)
 
 ## Mobile app
 
@@ -101,11 +110,11 @@ Check accounts and edit outreach drafts from your phone. The app connects to you
 
 - **Stay signed in**, and review or revoke every signed-in device in **Settings → Devices**.
 - **[Pair with your computer](apps/native/README.md#pair-a-phone-with-a-computer)** using a one-time code in place of a password.
-- **Keep drafts through lost connectivity** and review conflicting edits. Other actions need a connection.
-- **Open `opengtm://` links** straight to the matching screen.
+- **Keep drafts when the connection drops**, and review conflicting edits. Other actions need a connection.
+- **Open `opengtm://` links** directly on the matching screen.
 - **[Notifications](apps/native/README.md#phone-notifications)** are available in apps you build with your own Firebase or APNs credentials.
 
-The mobile apps have not been tested on physical devices. See the [install guide](https://opengtm.palash.dev/desktop-mobile/install-mobile/) and [support matrices](https://opengtm.palash.dev/desktop-mobile/support/).
+The mobile apps have not been tested on physical devices. See the [install guide](apps/docs/src/content/docs/desktop-mobile/install-mobile.md) and [support matrices](apps/docs/src/content/docs/desktop-mobile/support.md).
 
 ## Hosting
 
@@ -119,12 +128,18 @@ You run the backend; there is no managed OpenGTM cloud. Provider keys are option
 | [Install over SSH](#install-over-ssh-from-the-desktop-app) | A server set up from the desktop app | A Linux host running Docker |
 | [Lite mode](#low-memory-install) | Small machines | Docker; no browser-based scraping |
 
-The supported production shape is one host running the Compose stack, for a team you control. Already on Docker Compose and want it on your Windows machine? [Move the installation into Desktop](https://opengtm.palash.dev/desktop-mobile/migrate-from-compose/).
+The supported production setup is one host that runs the Compose stack, for a team you control. If you already run OpenGTM with Docker Compose, you can [move that installation into the Windows desktop app](apps/docs/src/content/docs/desktop-mobile/migrate-from-compose.md).
 
 ### Self-host with Docker
 
-You need **Git, Docker with Compose v2, and roughly 4 GB of available RAM**.
+You need **Git, Docker with Compose v2, and about 4 GB of free RAM**.
 No provider key is required to try the demo.
+
+| Your computer | Install first |
+| --- | --- |
+| Windows | [Git for Windows](https://git-scm.com/downloads) and [Docker Desktop](https://docs.docker.com/desktop/). Use PowerShell for the commands. |
+| macOS | Git (for example from the Xcode Command Line Tools) and [Docker Desktop](https://docs.docker.com/desktop/) |
+| Linux | Git, and [Docker Engine](https://docs.docker.com/engine/install/) with the Compose v2 plugin |
 
 #### On your laptop
 
@@ -144,13 +159,20 @@ Set-Location OpenGTM
 .\scripts\install.ps1
 ```
 
-Open **http://localhost:3000**. The first visit redirects to `/setup`: create the
-admin account there. The setup form asks for a one-time setup token, which the
-API prints once at startup (`docker compose logs api-go | grep -i 'setup token'`),
-or set `SETUP_TOKEN` in `.env` before the first start. No default admin account
-exists, and setup closes for good once an admin is created. The installer
-generates database, runtime-role, signing and service-token secrets, then starts
-the stack. It leaves an existing `.env` untouched.
+If PowerShell does not allow the script to run, use
+`powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1` instead.
+
+Open **http://localhost:3000**. The first visit opens `/setup`, where you create
+the admin account. The setup form asks for a one-time setup token. The API
+prints this token once at startup. To find it:
+
+- macOS or Linux: `docker compose logs api-go | grep -i 'setup token'`
+- Windows PowerShell: `docker compose logs api-go | Select-String 'setup token'`
+
+You can also set `SETUP_TOKEN` in `.env` before the first start. There is no
+default admin account. After the first admin is created, setup is closed
+permanently. The installer generates the database, runtime-role, signing and
+service-token secrets, then starts the stack. It does not change an existing `.env`.
 
 #### On a server
 
@@ -189,12 +211,12 @@ the example domain in both commands and Caddy config. The installer-generated
 secrets satisfy production startup checks; `PORT=127.0.0.1:3000` keeps the
 bundled HTTP listener private. PostgreSQL, Redis, and the API bind to loopback
 or the internal Compose network. Set up backups and review the
-[production checklist](https://opengtm.palash.dev/self-hosting/production/)
+[production checklist](apps/docs/src/content/docs/self-hosting/production.md)
 before inviting a team. Never expose port 3000 directly over the internet.
 
 For a new release, fetch its tag, check it out and run `docker compose up -d --build`
 (the `migrate` service applies schema changes before the API starts). Keep the existing
-`.env` and Docker volumes when upgrading. The [Docker guide](https://opengtm.palash.dev/self-hosting/docker/)
+`.env` and Docker volumes when upgrading. The [Docker guide](apps/docs/src/content/docs/self-hosting/docker.md)
 explains the services and scaling.
 
 #### Install over SSH from the desktop app
@@ -210,7 +232,7 @@ stack's containers versus about 113 MiB in lite mode, and 2.43 GB versus 0.52 GB
 images. Lite mode cannot run lead collection jobs or page scraping (they fail with
 a "browser service" error); everything else works. Numbers, caveats and the list
 of what is unavailable are in the
-[Docker guide](https://opengtm.palash.dev/self-hosting/docker/#low-memory-install).
+[Docker guide](apps/docs/src/content/docs/self-hosting/docker.md#low-memory-install).
 
 ### Upgrade an existing Python installation
 
@@ -275,12 +297,14 @@ docker compose down                       # stop without deleting data
 
 ### Build from source
 
-Needs Go, [Bun](https://bun.sh) and a Postgres/Redis (`make up` starts the compose stack).
-The web UI is embedded in the Go API binary, so one build gives one server:
+You need Go, [Bun](https://bun.sh), GNU Make, Bash, and PostgreSQL and Redis
+(`make up` starts them with the Compose stack). The web UI is embedded in the Go
+API binary, so one build gives one server. `make run`, `make dev` and `make kill`
+use Linux `/proc` and `setsid`, so run them on Linux. On Windows, use WSL 2.
 
 ```bash
 make build   # web UI + bin/opengtm-{api,worker,mcp,scheduler,seed,migrate} + bin/suppressnorm
-make run     # build, then start api + worker in the background (.run/*.pid, .run/*.log)
+make run     # build, then start api + worker + scheduler in the background (.run/*.pid, .run/*.log)
 make dev     # Vite dev server for apps/web (VITE_API_TARGET, default http://127.0.0.1:3000)
 make kill    # stop whatever make run / make dev started
 make up      # docker compose up -d --build
@@ -338,7 +362,7 @@ The preview keeps import and enrichment as separate actions.
 
 ## Try one account from research to outreach
 
-In a development build, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
+On a v4.0.0 or later server, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
 
 As a workspace administrator, choose **Draft outreach** on the company, edit the message, and save. Use **Edit draft** to revise it later. The new sequence starts with zero recipients. Drafting works with the model and email sender disconnected. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
 
@@ -353,8 +377,9 @@ As a workspace administrator, choose **Draft outreach** on the company, edit the
 - **Agent access:** use the same workspace through REST, webhooks, and an
   auditable MCP server with scoped read/write capabilities.
 
-Provider keys are optional at install. Add them under **Settings → API Keys**
-when you're ready to use paid or authenticated providers.
+Provider keys are optional at install. When you want to use paid or
+authenticated providers, add model keys under **Settings → AI Providers** and
+data provider keys under **Settings → Enrichment**.
 
 ## Connect an AI agent
 
@@ -377,7 +402,7 @@ read-only token first. The Go MCP server runs over stdio in a one-off container:
 }
 ```
 
-See the [MCP guide](https://opengtm.palash.dev/integrations/mcp/) for token
+See the [MCP guide](apps/docs/src/content/docs/integrations/mcp.md) for token
 creation, Codex/Claude/Pi/OpenCode setup, HTTP transport, and safe write scopes.
 
 ## How it fits together
@@ -413,13 +438,13 @@ show a benefit. See the [port notes](docs/go-port/) and
 
 ## Scope and contribution
 
-OpenGTM covers the discover → enrich → segment → act → learn loop. It is not a
-pixel-for-pixel Clay clone, and the provider catalog is still growing. Public
-multi-tenant hosting needs additional egress, identity, custody, restore, and
-security-review work beyond the supported team-controlled Compose deployment;
-see the [parity roadmap](docs/plans/clay-suite-parity.md).
+OpenGTM covers the discover → enrich → segment → act → learn loop. It is not an
+exact copy of Clay, and the list of providers is still growing. The supported
+deployment is a Compose stack for a team you control. Public multi-tenant hosting
+needs more work on network egress, identity, data custody, restore, and security
+review. See the [parity roadmap](docs/plans/clay-suite-parity.md).
 
 Issues, provider requests, docs fixes, and focused pull requests are welcome.
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under
-[GNU AGPL-3.0](LICENSE); network use of modified versions carries source
-availability obligations.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). OpenGTM is licensed under
+[GNU AGPL-3.0](LICENSE). If you modify OpenGTM and let others use it over a
+network, the license requires you to offer them the source code of your version.

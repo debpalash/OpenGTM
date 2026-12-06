@@ -9,13 +9,24 @@ later releases do not retag).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-11-30
+## [4.0.0] - 2026-12-01
 
-Go runtime cutover. More than 2,300 commits since v3.0.0 replace the Python application runtime with native Go
-services. This entry was prepared on 2026-11-30 for the `v4.0.0` tag; the images and the GitHub release exist once
-that tag's Release workflow has run, and the release page carries the image digests. Release notes, upgrade path and
-limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evidence:
+Go runtime cutover, released together with the first desktop and mobile app previews. More than 2,300 commits
+since v3.0.0 replace the Python application runtime with native Go services. This one entry covers every release
+published from 2026-11-29 to 2026-12-01; the server release page carries the image digests. Release notes,
+upgrade path and limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evidence:
 [#120](https://github.com/debpalash/OpenGTM/issues/120).
+
+| Release | Tag | Commit | What it ships |
+| --- | --- | --- | --- |
+| Server 4.0.0 | [`v4.0.0`][4.0.0] | `e16360c` | Images `opengtm-{api,worker,mcp,migrate,scheduler,browser}` (linux/amd64, linux/arm64) |
+| Desktop 0.1.22 (preview) | [`desktop-v0.1.22`][desktop-0.1.22] | `e16360c` | Windows x64, macOS arm64 and x64, Linux x64 (`.deb`, AppImage, `.tar.gz`) |
+| Mobile 0.1.22 (preview) | [`mobile-v0.1.22`][mobile-0.1.22] | `e16360c` | Android APK and unsigned AAB, iOS Simulator build and unsigned Xcode archive |
+| Desktop and mobile 0.1.21 (preview) | `desktop-v0.1.21`, `mobile-v0.1.21` | `c5f93d7` | Superseded by 0.1.22 |
+| Desktop and mobile 0.1.20 (preview) | `desktop-v0.1.20`, `mobile-v0.1.20` | `a4557e0` | First previews; superseded by 0.1.22 |
+
+The desktop and mobile apps keep their own version numbers and tags because installed desktop apps look for
+`desktop-v*` releases to update themselves. The 0.1.22 features that talk to a server need v4.0.0 or later.
 
 ### Upgrading from 3.0.0
 - Breaking: the Python API, worker and scheduler are gone, and so are their images. Follow
@@ -39,6 +50,17 @@ limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evi
   `openmemory.db` (details under "Changed" below).
 - linux/arm64: the fresh install and the fixture smoke tests pass on a native arm64 host; the upgrade and
   backup/restore drills run on linux/amd64 only.
+- Desktop and mobile apps are previews without production signing: the Windows installer and the Linux packages
+  are unsigned, the Mac ZIPs are ad-hoc signed without Apple notarization, and the iOS builds are unsigned.
+  The update digest detects a damaged or mismatched download but does not prove who built it.
+- Each Android preview APK is signed with its own development certificate, so an earlier preview must be
+  uninstalled before installing the next one.
+- Mobile notifications work only in apps built with the operator's own Firebase or APNs credentials; the
+  published previews contain none.
+- **This computer** (the local engine) ships in the Windows installer only. macOS and the published Linux
+  downloads connect to a remote server; a self-built Linux package can include the engine (#210).
+- `desktop-v0.1.21` was built before the Windows upgrade fix in #215; its installer cannot upgrade a 0.1.20
+  installation. Use 0.1.22.
 
 ### Added
 - Device sessions: every sign-in is a revocable session, listed in **Settings → Devices**, with rotating refresh
@@ -69,6 +91,36 @@ limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evi
   (linux/amd64, plus install and smoke on native linux/arm64, plus a no-push build of the release images), and
   the operator runbook `docs/operations/release-rehearsals.md`.
 - CI: Playwright and axe accessibility gate for the web app (#155); a CLA bot (#133, #136, #145, #153).
+- Workspace (web, desktop and mobile, #204): **Ask Assistant** on a company record prepares first-call questions
+  from the saved company facts, with public sources and research dates when available; quick chat from the chat
+  bubble shares its conversation and unsent text with full chat; **Draft outreach** on the company overview
+  saves an editable opt-in sequence with zero recipients, and a draft changed elsewhere reports the conflict;
+  **Connect a client** and **Copy company ID** give external agents an individually revocable MCP credential.
+
+#### Desktop app (preview 0.1.20 to 0.1.22)
+- Windows x64 installer with a bundled local engine (**This computer**: WSL 2 backend with the local model,
+  database, worker and MCP service), tray access, CLI and MCP support (#203). Grounded company research also
+  works offline on Windows with the bundled model (#204).
+- Apple silicon and Linux x64 clients that connect to an existing HTTPS backend or install one on a Linux host
+  over SSH (#203).
+- Quick chat from the chat bubble, the Workspace menu or the tray, plus an optional **Global quick chat
+  shortcut** (**Ctrl+Shift+Space**, **⌘⇧Space** on macOS) (#204).
+- **Settings → Devices** lists and revokes signed-in devices and pairs a phone with a one-time code (#217, #219).
+- Intel Mac ZIP, Linux `.deb` and AppImage downloads, and in-app updates for the Windows installer and the
+  AppImage, checked against the SHA-512 digest in `latest.yml` or `latest-linux.yml` (#209).
+- Local engine on Linux x64 and arm64 through Docker or Podman, for builds that include the engine archive
+  (#210).
+- `opengtm engine import-server` (see above, #213).
+
+#### Mobile app (preview 0.1.20 to 0.1.22)
+- Android 7.0+ and iOS clients for a reachable HTTPS deployment (#203): a release-mode preview APK, an unsigned
+  App Bundle, an iOS Simulator build and, since 0.1.21, an unsigned Xcode archive for maintainers to sign (#208).
+- Stay signed in across restarts; sign out or revoke the phone from **Settings → Devices** (#214, #217).
+- Pair with a computer using a one-time code in place of a password (#219).
+- Outreach drafts are kept on the phone through lost connectivity, with conflicting changes shown for review
+  (#212).
+- `opengtm://` links open the matching screen; opt-in notifications (#218).
+- Quick chat, grounded company research and editable outreach drafts from the web workspace (#204).
 
 ### Changed
 - `docker compose up` starts the Go stack: postgres, redis, a one-shot `migrate`, `api-go`, `worker-go`,
@@ -97,6 +149,13 @@ limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evi
   direct laptop/server install paths; updated the quickstart with generated credentials, a pinned GHCR image, and
   loopback-plus-TLS server setup; rewrote homepage and introduction copy around self-hosted lead sourcing, spend
   limits, and provider data boundaries.
+- README, launch kit and docs landing page images are retaken from the current UI by
+  `scripts/screenshots/capture.mjs`, with first desktop and mobile screenshots (#216).
+- Desktop and mobile: since 0.1.21 every artifact is built by the `Native app previews` workflow, which stages a
+  draft pre-release with `SHA256SUMS.txt` per `desktop-v*` or `mobile-v*` tag (#208). The 0.1.20 Windows
+  installer and Android packages were built on a developer machine. The Windows installer is named `OpenGTM-<version>-Windows-x64.exe`.
+- Desktop: local engine components are version 0.1.6; an existing **This computer** workspace is upgraded in place
+  when the engine is idle.
 
 ### Security
 - Supply chain (#158): govulncheck, CodeQL and gitleaks workflows; every GitHub Action pinned by commit SHA; ten
@@ -122,6 +181,12 @@ limitations: [`docs/releases/v4.0.0.md`](docs/releases/v4.0.0.md). Readiness evi
   network, which the binary refused without `OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK`, so the container kept restarting.
   It still has no published port and requires a workspace token.
 - `GET /health`, `GET /api` and the MCP `initialize` response report the release version (they still said `3.0.0`).
+- Desktop: the Windows installer completes an upgrade from 0.1.20. It removes the unused Capacitor files whose long
+  paths stopped the old uninstaller, and a silent install exits with code 2 instead of waiting on a message box
+  when the old uninstaller fails (#215).
+- Desktop: stopping the local engine ends every process of each service, so the browser service's port is free and
+  browser features work after a restart; a readiness probe that hits a port nothing listens on yet no longer aborts
+  the engine start (#221).
 
 ## [3.0.0] - 2026-09-24
 
@@ -179,4 +244,6 @@ node and Chrome extension. The items below were completed for this release.
 
 [Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.0.0...main
 [4.0.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.0.0
+[desktop-0.1.22]: https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22
+[mobile-0.1.22]: https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22
 [3.0.0]: https://github.com/debpalash/OpenGTM/releases/tag/v3.0.0
