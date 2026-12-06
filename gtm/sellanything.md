@@ -103,10 +103,12 @@ Much of the engine exists today: finding companies and people, filling in their 
 
 ## Decisions
 
+Decided on 6 December 2026:
+
 1. **Headline:** "Describe what you sell. Approve what it does. See the bill first."
-2. **Saying no to consumer selling** in public. Recommended: yes.
-3. **Timing:** launch once the first 30 days of work ship, rather than now, because the approval step is what makes the story true. Recommended: wait.
-4. **Start building**, approval step first.
+2. **Consumer selling** is out of scope, and we say so in public.
+3. **Timing:** we launch once the first 30 days of work ship, because the approval step is what makes the story true.
+4. **Building has started**, approval step first.
 
 ## Sources
 
