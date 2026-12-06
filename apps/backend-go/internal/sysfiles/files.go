@@ -248,17 +248,17 @@ func (f *FS) Open(rel string) (string, os.FileInfo, error) {
 	return p, st, nil
 }
 
-// OpenFile opens rel for reading. It opens with O_NOFOLLOW (the resolved path has
-// no symlinks left, so a link at the leaf means a swap) and re-checks, through /proc/self/fd,
+// OpenFile opens rel for reading. It refuses a symlink at the leaf (the resolved path has
+// no symlinks left, so a link there means a swap) and re-checks, through the opened handle,
 // that the opened file still lives inside the data dir.
 func (f *FS) OpenFile(rel string) (*os.File, os.FileInfo, error) {
 	p, _, err := f.Open(rel)
 	if err != nil {
 		return nil, nil, err
 	}
-	fh, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	fh, err := openNoFollow(p)
 	if err != nil {
-		if errors.Is(err, syscall.ELOOP) {
+		if errors.Is(err, errSymlinkLeaf) {
 			return nil, nil, ErrAccessDenied
 		}
 		if errors.Is(err, fs.ErrNotExist) {
@@ -273,7 +273,7 @@ func (f *FS) OpenFile(rel string) (*os.File, os.FileInfo, error) {
 	if err == nil {
 		if root, rerr := evalPartial(f.dir); rerr != nil {
 			err = rerr
-		} else if real, rerr := os.Readlink("/proc/self/fd/" + fmt.Sprint(fh.Fd())); rerr == nil && !inside(root, real) {
+		} else if real, rerr := openedPath(fh); rerr == nil && !inside(root, real) {
 			err = ErrAccessDenied
 		}
 	}
@@ -306,7 +306,7 @@ func (f *FS) Delete(rel string) error {
 	}
 	if st.IsDir() {
 		if err := os.Remove(p); err != nil {
-			if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) {
+			if isDirNotEmpty(err) {
 				return ErrNotEmpty
 			}
 			return err
@@ -344,14 +344,11 @@ func Stats(ctx context.Context, diskPath, projectRoot, databaseURL string, lim .
 	}
 	start, seen := time.Now(), 0
 	var s Stat
-	var sf syscall.Statfs_t
-	if err := syscall.Statfs(diskPath, &sf); err != nil {
+	du, err := diskUsage(diskPath)
+	if err != nil {
 		return s, err
 	}
-	bs := statBlockSize(&sf)
-	s.DiskTotal = sf.Blocks * bs
-	s.DiskUsed = (sf.Blocks - sf.Bfree) * bs
-	s.DiskFree = sf.Bavail * bs
+	s.DiskTotal, s.DiskUsed, s.DiskFree = du.total, du.used, du.free
 	_ = filepath.WalkDir(projectRoot, func(p string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
