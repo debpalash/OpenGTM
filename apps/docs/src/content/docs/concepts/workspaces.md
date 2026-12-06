@@ -46,7 +46,7 @@ id fails instead of falling back to a global tenant.
 
 ## Workspace secrets
 
-Provider keys and integration credentials entered in **Settings → API Keys**
+Provider keys and integration credentials entered in **Settings** (AI Providers, Enrichment, Integrations)
 are stored per workspace, encrypted with Fernet under `SECRETS_MASTER_KEY`
 (derived from `SECRET_KEY` when unset). Resolution falls back to the global
 setting or environment variable, so a single-tenant install can keep using

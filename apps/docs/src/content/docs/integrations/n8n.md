@@ -31,7 +31,7 @@ Create an **OpenGTM API** credential with:
 | Field | Value |
 |---|---|
 | Instance URL | Your OpenGTM base URL, e.g. `https://opengtm.example.com` (default `http://localhost:8000`) |
-| API Key | A bearer token from **Settings → API Keys** in OpenGTM |
+| API Key | A bearer token for your OpenGTM account, for example the `access_token` from `POST /auth/token` (see [REST API overview](/reference/api-overview/#authentication)). Access tokens expire; refresh them as described there |
 
 The node sends `Authorization: Bearer <API Key>` on every request.
 

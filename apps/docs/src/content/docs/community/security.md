@@ -13,7 +13,7 @@ requests on infrastructure you control. Coordinated disclosure is appreciated.
 **Do not open a public issue for a security vulnerability.**
 
 Report it privately through GitHub's
-[Report a vulnerability](https://github.com/debpalash/opengtm/security/advisories/new)
+[Report a vulnerability](https://github.com/debpalash/OpenGTM/security/advisories/new)
 form, or email **security@yupcha.com**. Include a description of the issue and
 its impact, steps to reproduce (a proof of concept is ideal), and the affected
 version or commit.

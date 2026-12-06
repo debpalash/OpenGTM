@@ -13,13 +13,10 @@ bun run --cwd apps/docs preview            # add --ignore-lock to run several pr
 
 ## REST API reference
 
-`openapi/openapi.json` is generated from the FastAPI app and rendered under
-`/api/`. Regenerate it whenever a router changes:
-
-```bash
-uv run python scripts/export_openapi.py          # rewrite the spec
-uv run python scripts/export_openapi.py --check  # CI: fail if stale
-```
+`openapi/openapi.json` is rendered under `/api/`. It is a snapshot exported from
+the 3.x Python app; the generator (`scripts/export_openapi.py`) was removed with
+that runtime and the Go API does not yet export its own spec, so edit or replace
+the file by hand and verify routes against a running server.
 
 ## Deploy
 

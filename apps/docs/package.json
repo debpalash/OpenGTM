@@ -9,8 +9,6 @@
     "build": "astro build",
     "preview": "astro preview",
     "lint": "astro check",
-    "openapi:sync": "cd ../.. && uv run python scripts/export_openapi.py",
-    "openapi:check": "cd ../.. && uv run python scripts/export_openapi.py --check",
     "cf:preview": "wrangler dev",
     "cf:deploy": "wrangler deploy",
     "og": "node scripts/og-image.mjs",
