@@ -49,6 +49,13 @@ func Process(ctx context.Context, tx pgx.Tx, wsID, uidValidity, uid string, raw 
 		}
 	}
 
+	if chosen == nil && len(records) == 0 {
+		handled, err := processReply(ctx, tx, wsID, uidValidity, uid, srcMID, raw)
+		if err != nil || handled {
+			return err
+		}
+	}
+
 	if chosen == nil {
 		in := outreachstore.InboundIn{WorkspaceID: wsID, IMAPUID: uid, UIDValidity: uidValidity, SourceMessageID: srcMID,
 			Kind: "unknown", Diagnostic: "no bounce record"}

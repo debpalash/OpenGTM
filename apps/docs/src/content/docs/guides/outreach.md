@@ -70,6 +70,31 @@ Two ingestion paths, both idempotent:
   `OUTREACH_INBOUND_POLL_ENABLED=1` and configure the workspace mailbox;
   messages are matched back to the originating send by Message-ID.
 
+## Reply handling
+
+When IMAP polling is on, replies to your sequence emails are matched to the
+send they answer (by the `In-Reply-To` / `References` Message-ID) and sorted
+into one class using fixed rules, with no model call:
+
+| Class | Typical signal | What happens |
+|---|---|---|
+| `unsubscribe` | "unsubscribe", "remove me", "stop", "take me off", and equivalents in Spanish, French, German, Portuguese, Italian, Dutch and Swedish | Sequence stops, and both the address you wrote to and the address that replied are added to the suppression list as a locked opt-out |
+| `wrong_person` | "wrong person", "no longer works here" | Sequence stops |
+| `not_now` | "not now", "circle back next quarter" | Sequence stops |
+| `interested` | "sounds good", "send pricing", "book a call" | Sequence stops |
+| `out_of_office` | `Auto-Submitted`, `X-Autoreply` or `Precedence: auto_reply` headers, or an "out of office" style subject | Sequence keeps going, but the contact's next step is pushed back 3 days (never earlier). Not counted as a reply |
+| `other` | anything else, including "not interested" | Sequence stops |
+
+Any human reply stops every pending step for that contact (the same
+enrollment, lead or address). The send is marked `replied` and shows up as a
+reply in the lead timeline and sequence stats. An unsubscribe check beats every
+other rule, so "wrong person, remove me" is treated as an unsubscribe. Only the
+new text of a reply is read: quoted text and the original message are ignored.
+
+Each reply is recorded once in the inbound ledger (kind `reply_<class>`, with the
+rule that fired), and processing the same message twice changes nothing.
+Replies that do not cite one of your sends are never acted on.
+
 ## Evidence-grounded drafts
 
 Chat's `draft_grounded_outreach` action writes a draft for one exact saved
