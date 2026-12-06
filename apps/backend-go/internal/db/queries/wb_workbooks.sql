@@ -25,7 +25,7 @@ INSERT INTO workbooks (id, name, description, status, workspace_id, source_type,
 VALUES (sqlc.arg(id)::text, sqlc.arg(name)::text, sqlc.arg(description)::text, 'draft',
         sqlc.arg(workspace_id)::text, sqlc.arg(source_type)::text, sqlc.arg(source_config)::json,
         sqlc.arg(filter_criteria)::json, sqlc.arg(columns_config)::json, 0, 0, true,
-        0.0, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
+        NULL, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
 RETURNING workbooks.*;
 
 -- name: UpdateWorkbookMeta :one

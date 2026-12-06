@@ -26,7 +26,7 @@ INSERT INTO workbooks (id, name, description, status, workspace_id, source_type,
 VALUES (sqlc.arg(id)::text, sqlc.arg(name)::text, sqlc.arg(description)::text, 'running',
         sqlc.arg(workspace_id)::text, 'ambitionbox', '{}'::json,
         '{}'::json, sqlc.arg(columns_config)::text::json, 0, 0, false,
-        0.0, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
+        NULL, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
 RETURNING name;
 
 -- name: AIInsertRun :exec
