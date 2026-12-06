@@ -1,8 +1,8 @@
-import { SectionDisclosure } from "@/components/section-disclosure"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/design-system/primitives"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import "./sources.css"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -18,7 +18,6 @@ import {
   DialogDescription
 } from "@/components/ui/dialog"
 import { getActiveWorkspace } from "@/lib/auth"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { SourceLogo } from "@/components/source-logo"
 import {
@@ -170,6 +169,7 @@ export default function SourcesPage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
+  const [category, setCategory] = useState("all")
   const [toggling, setToggling] = useState<Set<string>>(new Set())
   const [confirmAll, setConfirmAll] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -214,12 +214,15 @@ export default function SourcesPage() {
       })
     }
   }
-  const visible = sources.filter(
+  const needle = search.trim().toLowerCase()
+  const statusMatches = sources.filter(
     (source) =>
       (status === "all" || source.enabled === (status === "enabled")) &&
-      `${source.name} ${source.description}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
+      (!needle ||
+        `${source.name} ${source.description}`.toLowerCase().includes(needle))
+  )
+  const visible = statusMatches.filter(
+    (source) => category === "all" || (source.category || "other") === category
   )
   async function enableAll() {
     setBulkBusy(true)
@@ -235,30 +238,65 @@ export default function SourcesPage() {
   }
   const activeCount = sources.filter((s) => s.enabled).length
 
-  // Group sources by category
+  // Category chips count what the search and status filters leave, so a chip never promises hidden items.
+  const categoryCounts: Record<string, number> = {}
+  for (const source of statusMatches) {
+    const key = source.category || "other"
+    categoryCounts[key] = (categoryCounts[key] || 0) + 1
+  }
+  const categoryOrder = Object.keys(CATEGORY_CONFIG)
+  const allCategories = [
+    ...categoryOrder,
+    ...Array.from(new Set(sources.map((s) => s.category || "other"))).filter(
+      (key) => !categoryOrder.includes(key)
+    )
+  ].filter((key) => sources.some((s) => (s.category || "other") === key))
+  const categoryMeta = (key: string) =>
+    CATEGORY_CONFIG[key] || { label: key.replaceAll("_", " "), icon: Database }
+
   const grouped = visible.reduce<Record<string, Source[]>>((acc, source) => {
-    const cat = source.category || "other"
-    if (!acc[cat]) acc[cat] = []
-    acc[cat].push(source)
+    const key = source.category || "other"
+    ;(acc[key] ||= []).push(source)
     return acc
   }, {})
+  const orderedCategories = allCategories.filter((key) => grouped[key]?.length)
+  const filtered = Boolean(needle) || status !== "all" || category !== "all"
 
-  // Order categories
-  const categoryOrder = Object.keys(CATEGORY_CONFIG)
-  const orderedCategories = [
-    ...categoryOrder,
-    ...Object.keys(grouped).filter(
-      (category) => !categoryOrder.includes(category)
+  const renderTile = (source: Source) => {
+    const IconComponent = ICON_MAP[source.icon] || Database
+    const busy = toggling.has(source.id)
+    return (
+      <li key={source.id} className="sources-tile" data-enabled={source.enabled || undefined}>
+        <label htmlFor={`source-${source.id}`} className="sources-tile-hit">
+          <SourceLogo id={source.id} fallback={IconComponent} />
+          <span className="sources-tile-text">
+            <span className="sources-tile-name">{source.name}</span>
+            <span className="sources-tile-desc" title={source.description}>
+              {source.description}
+            </span>
+          </span>
+        </label>
+        <Switch
+          id={`source-${source.id}`}
+          aria-label={`${source.name} data source`}
+          aria-busy={busy || undefined}
+          disabled={busy || bulkBusy}
+          checked={source.enabled}
+          onCheckedChange={(checked) => void handleToggle(source.id, checked)}
+          className="shrink-0"
+        />
+      </li>
     )
-  ].filter((cat) => grouped[cat]?.length > 0)
+  }
 
   return (
-    <div className="workbench-page">
+    <div className="workbench-page sources-page">
       <PageHeader
         title="Data sources"
         actions={
           <Button
             variant="outline"
+            size="sm"
             disabled={
               query.isPending ||
               !visible.some((source) => !source.enabled) ||
@@ -266,125 +304,128 @@ export default function SourcesPage() {
             }
             onClick={() => setConfirmAll(true)}
           >
-            Enable matching sources
+            Enable {filtered ? "matching" : "all"}
           </Button>
         }
       />
-      <div className="workbench-toolbar">
-        <div className="workbench-search">
-          <Search aria-hidden="true" />
-          <Input
-            type="search"
-            aria-label="Search data sources"
-            placeholder="Search data sources…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+      <div className="sources-filters">
+        <div className="workbench-toolbar sources-toolbar">
+          <div className="workbench-search">
+            <Search aria-hidden="true" />
+            <Input
+              type="search"
+              aria-label="Search data sources"
+              placeholder="Search data sources…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <ToggleGroup
+            aria-label="Filter source status"
+            value={[status]}
+            onValueChange={(value) => {
+              const next = value[0]
+              if (next) setStatus(next)
+            }}
+            variant="outline"
+            size="sm"
+          >
+            <ToggleGroupItem value="all">All</ToggleGroupItem>
+            <ToggleGroupItem value="enabled">Enabled</ToggleGroupItem>
+            <ToggleGroupItem value="disabled">Disabled</ToggleGroupItem>
+          </ToggleGroup>
+          <span role="status" className="sources-count">
+            {query.data
+              ? `${visible.length} shown · ${activeCount}/${sources.length} on`
+              : "Loading…"}
+          </span>
         </div>
-        <Select value={status} onValueChange={(value) => value && setStatus(value)}>
-          <SelectTrigger aria-label="Filter source status" className="min-w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="enabled">Enabled</SelectItem>
-            <SelectItem value="disabled">Disabled</SelectItem>
-          </SelectContent>
-        </Select>
-        <span role="status" className="text-xs text-muted-foreground">
-          {query.data
-            ? `${visible.length} shown · ${activeCount} of ${sources.length} enabled`
-            : "Loading sources…"}
-        </span>
+        {allCategories.length > 1 ? (
+          <div className="sources-chips" role="toolbar" aria-label="Filter by category">
+            <button
+              type="button"
+              className="sources-chip"
+              aria-pressed={category === "all"}
+              onClick={() => setCategory("all")}
+            >
+              All <span className="sources-chip-count">{statusMatches.length}</span>
+            </button>
+            {allCategories.map((key) => {
+              const meta = categoryMeta(key)
+              const count = categoryCounts[key] || 0
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="sources-chip"
+                  aria-pressed={category === key}
+                  disabled={!count && category !== key}
+                  onClick={() => setCategory(category === key ? "all" : key)}
+                >
+                  <meta.icon aria-hidden="true" />
+                  {meta.label}
+                  <span className="sources-chip-count">{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
       </div>
-      {query.isPending ? (
-        <ViewState kind="loading" title="Loading data sources…" />
-      ) : query.isError ? (
-        <ErrorState error={query.error} retry={() => void query.refetch()} />
-      ) : !visible.length ? (
-        sources.length === 0 ? (
-          <ViewState
-            title="No data sources yet"
-            description="Connect a provider in Settings."
-            action={
-              <Button variant="outline" onClick={() => navigate("/settings")}>
-                Open settings
-              </Button>
-            }
-          />
-        ) : (
-          <ViewState
-            title="No matching sources"
-            description="Try another name or change the status filter."
-            action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSearch("")
-                  setStatus("all")
-                }}
-              >
-                Clear search and filters
-              </Button>
-            }
-          />
-        )
-      ) : null}
-      <div className="p-3 md:p-4 space-y-4">
-        {orderedCategories.map((category) => {
-          const config = CATEGORY_CONFIG[category] || {
-            label: category.replaceAll("_", " "),
-            icon: Database
-          }
-          const catSources = grouped[category]
-          const catActive = catSources.filter((s) => s.enabled).length
-
-          return (
-            <SectionDisclosure key={category} open={search.trim() || status !== "all" ? true : undefined}
-              label={<>
-                <config.icon aria-hidden="true" className="size-4 text-muted-foreground" />
-                <span>{config.label}</span>
-                <Badge variant="outline" aria-label={`${catActive} of ${catSources.length} enabled`}>{catActive}/{catSources.length}</Badge>
-              </>}>
-              <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3 mb-4">
-                {catSources.map((source) => {
-                  const IconComponent = ICON_MAP[source.icon] || Database
-                  return (
-                    <div
-                      key={source.id}
-                      className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-all duration-200 ${
-                        source.enabled
-                          ? "border-primary/20 bg-primary/[0.02]"
-                          : "border-border bg-background"
-                      }`}
-                    >
-                      <SourceLogo id={source.id} fallback={IconComponent} />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">
-                          {source.name}
-                        </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                          {source.description}
-                        </div>
-                      </div>
-                      <Switch
-                        id={`source-${source.id}`}
-                        aria-label={`${source.name} data source`}
-                        aria-busy={toggling.has(source.id) || undefined}
-                        disabled={toggling.has(source.id) || bulkBusy}
-                        checked={source.enabled}
-                        onCheckedChange={(checked) =>
-                          void handleToggle(source.id, checked)
-                        }
-                        className="shrink-0"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            </SectionDisclosure>
+      <div className="sources-scroll">
+        {query.isPending ? (
+          <ViewState kind="loading" title="Loading data sources…" />
+        ) : query.isError ? (
+          <ErrorState error={query.error} retry={() => void query.refetch()} />
+        ) : !visible.length ? (
+          sources.length === 0 ? (
+            <ViewState
+              title="No data sources yet"
+              description="Connect a provider in Settings."
+              action={
+                <Button variant="outline" onClick={() => navigate("/settings")}>
+                  Open settings
+                </Button>
+              }
+            />
+          ) : (
+            <ViewState
+              title="No matching sources"
+              description="Try another name or clear the filters."
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("")
+                    setStatus("all")
+                    setCategory("all")
+                  }}
+                >
+                  Clear search and filters
+                </Button>
+              }
+            />
           )
-        })}
+        ) : category !== "all" ? (
+          <ul className="sources-grid">{visible.map(renderTile)}</ul>
+        ) : (
+          orderedCategories.map((key) => {
+            const meta = categoryMeta(key)
+            const items = grouped[key]
+            const on = items.filter((s) => s.enabled).length
+            return (
+              <section key={key} className="sources-group" aria-label={meta.label}>
+                <h2 className="sources-group-head">
+                  <meta.icon aria-hidden="true" />
+                  <span>{meta.label}</span>
+                  <span className="sources-group-count" aria-label={`${on} of ${items.length} enabled`}>
+                    {on}/{items.length}
+                  </span>
+                </h2>
+                <ul className="sources-grid">{items.map(renderTile)}</ul>
+              </section>
+            )
+          })
+        )}
       </div>
       <Dialog
         open={confirmAll}
