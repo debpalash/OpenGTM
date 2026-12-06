@@ -300,23 +300,25 @@ func TestCostExposureMath(t *testing.T) {
 		exposure map[string]int64
 		want     string
 	}{
-		{"no exposure unlimited", nil, nil, nil,
-			`{"budget_max_usd":0.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true}`},
-		{"reserved plus dispatched", nil, telF(0.5), map[string]int64{"reserved": 2000, "dispatched": 1500000, "uncertain": 2500000},
-			`{"budget_max_usd":0.0,"budget_spent_usd":0.5,"reserved_usd":1.502,"uncertain_usd":2.5,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true}`},
-		{"only dispatched integer valued", nil, nil, map[string]int64{"dispatched": 1000000},
-			`{"budget_max_usd":0.0,"budget_spent_usd":0.0,"reserved_usd":1,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true}`},
+		{"no exposure unlimited", telF(0), nil, nil,
+			`{"budget_max_usd":0.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true,"ceiling_is_default":false}`},
+		{"reserved plus dispatched", telF(0), telF(0.5), map[string]int64{"reserved": 2000, "dispatched": 1500000, "uncertain": 2500000},
+			`{"budget_max_usd":0.0,"budget_spent_usd":0.5,"reserved_usd":1.502,"uncertain_usd":2.5,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true,"ceiling_is_default":false}`},
+		{"only dispatched integer valued", telF(0), nil, map[string]int64{"dispatched": 1000000},
+			`{"budget_max_usd":0.0,"budget_spent_usd":0.0,"reserved_usd":1,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true,"ceiling_is_default":false}`},
+		{"never set reads as the $10 default", nil, telF(0.5), map[string]int64{"dispatched": 1000000},
+			`{"budget_max_usd":10.0,"budget_spent_usd":0.5,"reserved_usd":1,"uncertain_usd":0.0,"remaining_usd":8.5,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":true}`},
 		{"capped no exposure", telF(12.5), telF(1.23456789), nil,
-			`{"budget_max_usd":12.5,"budget_spent_usd":1.2346,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":11.265432,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`},
+			`{"budget_max_usd":12.5,"budget_spent_usd":1.2346,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":11.265432,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`},
 		// FastAPI answers 500 here (float - Decimal); Go computes the figure (documented deviation).
 		{"capped with exposure", telF(10), telF(1), map[string]int64{"reserved": 2000000, "uncertain": 500000},
-			`{"budget_max_usd":10.0,"budget_spent_usd":1.0,"reserved_usd":2,"uncertain_usd":0.5,"remaining_usd":6.5,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`},
+			`{"budget_max_usd":10.0,"budget_spent_usd":1.0,"reserved_usd":2,"uncertain_usd":0.5,"remaining_usd":6.5,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`},
 		{"overspent goes negative", telF(1), telF(3), nil,
-			`{"budget_max_usd":1.0,"budget_spent_usd":3.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":-2.0,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`},
+			`{"budget_max_usd":1.0,"budget_spent_usd":3.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":-2.0,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`},
 		{"negative cap is unlimited", telF(-5), nil, nil,
-			`{"budget_max_usd":-5.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true}`},
+			`{"budget_max_usd":-5.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true,"ceiling_is_default":false}`},
 		{"settled and released are not exposure", telF(2), nil, map[string]int64{},
-			`{"budget_max_usd":2.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":2.0,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`},
+			`{"budget_max_usd":2.0,"budget_spent_usd":0.0,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":2.0,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`},
 	} {
 		b, err := json.Marshal(BuildCost(tc.max, tc.spent, tc.exposure))
 		if err != nil {

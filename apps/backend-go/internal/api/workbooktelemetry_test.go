@@ -378,7 +378,7 @@ func TestTrace404(t *testing.T) {
 func TestCostAndBudgetBytes(t *testing.T) {
 	e := newTelEnv(t)
 	_, body := e.get("alice", "ws-alpha", telBase+"/cost")
-	want := `{"budget_max_usd":0.0,"budget_spent_usd":0.0,"reserved_usd":0.002,"uncertain_usd":1e-06,"remaining_usd":null,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":true}`
+	want := `{"budget_max_usd":10.0,"budget_spent_usd":0.0,"reserved_usd":0.002,"uncertain_usd":1e-06,"remaining_usd":9.997999,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":true}`
 	if body != want {
 		t.Errorf("\n got %s\nwant %s", body, want)
 	}
@@ -387,7 +387,7 @@ func TestCostAndBudgetBytes(t *testing.T) {
 		t.Errorf("put: %d %s", code, body)
 	}
 	_, body = e.get("alice", "ws-alpha", "/api/workbooks/wb-alpha-1/cost")
-	want = `{"budget_max_usd":12.5,"budget_spent_usd":1.2346,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":11.265432,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`
+	want = `{"budget_max_usd":12.5,"budget_spent_usd":1.2346,"reserved_usd":0.0,"uncertain_usd":0.0,"remaining_usd":11.265432,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`
 	if body != want {
 		t.Errorf("\n got %s\nwant %s", body, want)
 	}
@@ -400,7 +400,7 @@ func TestCostCappedWithExposureAnswers200NotPython500(t *testing.T) {
 		t.Fatal(code)
 	}
 	code, body := e.get("alice", "ws-alpha", telBase+"/cost")
-	want := `{"budget_max_usd":10.0,"budget_spent_usd":0.0,"reserved_usd":0.002,"uncertain_usd":1e-06,"remaining_usd":9.997999,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false}`
+	want := `{"budget_max_usd":10.0,"budget_spent_usd":0.0,"reserved_usd":0.002,"uncertain_usd":1e-06,"remaining_usd":9.997999,"accounting_basis":"catalog_estimates_and_recorded_charges","unlimited":false,"ceiling_is_default":false}`
 	if code != 200 || body != want {
 		t.Errorf("%d\n got %s\nwant %s", code, body, want)
 	}
@@ -465,7 +465,7 @@ func TestBudgetWritesNothingForForeignWorkbookOrViewer(t *testing.T) {
 		t.Errorf("rejected writes changed updated_at")
 	}
 	_, body := e.get("alice", "ws-alpha", "/api/workbooks/wb-alpha-1/cost")
-	if !strings.Contains(body, `"budget_max_usd":0.0`) {
+	if !strings.Contains(body, `"budget_max_usd":10.0`) { // never set: the $10 default
 		t.Errorf("cap changed: %s", body)
 	}
 }
