@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.debpalash/opengtm",
+  "title": "OpenGTM",
+  "description": "Self-hosted GTM: search leads, companies and workbooks, estimate run cost. Your own server.",
+  "websiteUrl": "https://opengtm.palash.dev/integrations/mcp/",
+  "repository": {
+    "url": "https://github.com/debpalash/OpenGTM",
+    "source": "github",
+    "subfolder": "apps/backend-go/cmd/mcp"
+  },
+  "version": "4.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{host}/mcp",
+      "variables": {
+        "host": {
+          "description": "Hostname (and optional port) of your own OpenGTM MCP server, behind your TLS proxy. OpenGTM is self-hosted: there is no shared hosted instance.",
+          "isRequired": true,
+          "placeholder": "gtm.example.com"
+        }
+      },
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token minted in your OpenGTM workspace (POST /api/mcp/tokens). Capabilities: leads:read, records:read for the read tools; write capabilities need MCP_WRITE_ENABLED on the server.",
+          "isRequired": true,
+          "isSecret": true,
+          "value": "Bearer {token}",
+          "variables": {
+            "token": {
+              "description": "OpenGTM MCP token (starts with ycp_)",
+              "isRequired": true,
+              "isSecret": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

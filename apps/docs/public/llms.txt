@@ -6,6 +6,7 @@
 > webhooks, Airtable, Salesforce, HubSpot, and email sequencers.
 
 Documentation: https://opengtm.palash.dev/
+Full documentation in one file: https://opengtm.palash.dev/llms-full.txt
 Source code: https://github.com/debpalash/OpenGTM
 License: GNU AGPL v3
 REST API: https://opengtm.palash.dev/api/

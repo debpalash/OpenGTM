@@ -54,6 +54,28 @@ func parseTransport(args []string) (sse bool, port int, err error) {
 	return false, 0, nil
 }
 
+const defaultHTTPPort = 3101
+
+// parseHTTPTransport reads `--http [port]` (the Streamable HTTP transport); the
+// port rules are --sse's, with its own default.
+func parseHTTPTransport(args []string) (on bool, port int, err error) {
+	for i, a := range args {
+		if a != "--http" {
+			continue
+		}
+		port = defaultHTTPPort
+		if i+1 < len(args) && isDigits(args[i+1]) {
+			p, perr := strconv.Atoi(args[i+1])
+			if perr != nil || p < 1 || p > 65535 {
+				return false, 0, fmt.Errorf("invalid --http port %q", args[i+1])
+			}
+			port = p
+		}
+		return true, port, nil
+	}
+	return false, 0, nil
+}
+
 func isDigits(s string) bool {
 	if s == "" {
 		return false
@@ -346,6 +368,7 @@ func (s *stopReader) Read(p []byte) (int, error) {
 var (
 	startStdio = runStdio
 	startSSE   = runSSE
+	startHTTP  = runHTTP
 )
 
 func runStdio(ctx context.Context, cfg config.MCP, get func(string) string, stdout, stderr io.Writer) error {
@@ -377,6 +400,16 @@ func runSSE(ctx context.Context, cfg config.MCP, get func(string) string, host s
 	return mcp.ListenSSE(ctx, mcp.SSEHandler(rt.srv, rt.deps), host, port)
 }
 
+func runHTTP(ctx context.Context, cfg config.MCP, get func(string) string, host string, port int, _ io.Writer) error {
+	rt, err := openRuntime(ctx, cfg, get)
+	if err != nil {
+		return err
+	}
+	defer rt.close()
+	slog.Info("mcp streamable http server starting", "host", host, "port", port)
+	return mcp.ListenHTTP(ctx, mcp.StreamableHTTPHandler(rt.srv, rt.deps), host, port)
+}
+
 // run is main without os.Exit; it returns the process exit code.
 func run(args []string, get func(string) string, stdout, stderr io.Writer) int {
 	cfg, err := config.LoadMCPFrom(get)
@@ -393,11 +426,20 @@ func run(args []string, get func(string) string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "mcp:", err)
 		return 1
 	}
+	httpOn, httpPort, err := parseHTTPTransport(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "mcp:", err)
+		return 1
+	}
+	if sse && httpOn {
+		fmt.Fprintln(stderr, "mcp: choose one of --sse and --http")
+		return 1
+	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(stderr, nil)))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	go func() { <-ctx.Done(); stop() }() // a second signal takes the default action
-	if sse {
+	if sse || httpOn {
 		if !loopbackHost(cfg.SSEHost) && !cfg.SSEAllowNonLoopback {
 			fmt.Fprintf(stderr, "mcp: refusing to bind SSE to non-loopback host %q; set OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK=true to override\n", cfg.SSEHost)
 			return 1
@@ -406,7 +448,11 @@ func run(args []string, get func(string) string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "mcp: refusing OPENGTM_MCP_SSE_ALLOW_NONLOOPBACK=true with MCP_REQUIRE_AUTH=false: a keyless server must stay on loopback")
 			return 1
 		}
-		err = startSSE(ctx, cfg, get, cfg.SSEHost, port, stderr)
+		if httpOn {
+			err = startHTTP(ctx, cfg, get, cfg.SSEHost, httpPort, stderr)
+		} else {
+			err = startSSE(ctx, cfg, get, cfg.SSEHost, port, stderr)
+		}
 	} else {
 		err = startStdio(ctx, cfg, get, stdout, stderr)
 	}
