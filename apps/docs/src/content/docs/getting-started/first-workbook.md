@@ -74,7 +74,8 @@ curl -s $OPENGTM/api/workbooks/$WB/run/estimate -H "$AUTH" | jq
 
 The response prices the run as worst case (every paid provider tried per row)
 and best case (cheapest paid hit first), with a per-column breakdown. With no
-paid keys configured both numbers are zero. Set a ceiling if you want one:
+paid keys configured both numbers are zero. Every workbook stops at a $10
+ceiling by default. Change it if you want:
 
 ```bash
 curl -s -X PUT $OPENGTM/api/workbooks/$WB/budget -H "$AUTH" \

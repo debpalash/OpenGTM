@@ -46,9 +46,14 @@ count.
 
 ## The ceiling
 
-`PUT /api/workbooks/{id}/budget` with `{"max_usd": 5}` sets a spend ceiling
-(0 means unlimited). `GET .../cost` returns the ceiling, the amount spent, and
-the remainder. Once the remainder is smaller than a provider's price, the
+Every workbook has a spend ceiling, and a workbook that never set one gets the
+default of $10, so a run cannot surprise you with a bill. Raise it with
+`PUT /api/workbooks/{id}/budget` and `{"max_usd": 50}`, or send `{"max_usd": 0}`
+to remove it on purpose (0 means unlimited). In the app, open the Cost tab of
+the source engine panel. Operators change the default for every workbook that
+never set one with `DEFAULT_RUN_SPEND_CEILING_USD` (0 means unlimited by
+default). `GET .../cost` returns the ceiling, whether it is the default
+(`ceiling_is_default`), the amount spent, and the remainder. Once the remainder is smaller than a provider's price, the
 planner drops that provider from every chain. Agent columns additionally
 respect their own `policy.max_cost_usd` and never exceed the workbook's
 headroom.
