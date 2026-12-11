@@ -273,5 +273,11 @@ func (h *Handler) owner(ctx context.Context, raw []byte) (string, error) {
 			return ref.WorkspaceID, nil
 		}
 	}
-	return "", nil
+	return replyOwner(ctx, func(mid string) (string, error) { // a human reply cites our send by In-Reply-To / References
+		ref, err := outreachstore.LookupSendAnyWorkspace(ctx, h.Pool, mid)
+		if err != nil || ref == nil {
+			return "", err
+		}
+		return ref.WorkspaceID, nil
+	}, raw)
 }
