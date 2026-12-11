@@ -12,9 +12,9 @@
 # The api image embeds the web UI: the `web` named build context (compose: additional_contexts,
 # ./apps/web) is built with Bun and baked in via the `webui` build tag. worker/mcp need no `web`.
 #
-# The toolchain tag must match `toolchain` in go.mod (go1.27.4). Binaries are
+# The toolchain tag must match `toolchain` in go.mod (go1.27.5). Binaries are
 # static (CGO off), stripped, and run as the distroless non-root user.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 FROM golang:${GO_VERSION} AS build
 WORKDIR /src

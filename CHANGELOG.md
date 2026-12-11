@@ -9,6 +9,11 @@ later releases do not retag).
 
 ## [Unreleased]
 
+### Security
+
+- Go toolchain go1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, -7038, -7039, -7049, -7051 and -7052
+  (`net/http`, HTTP/2, `mime/multipart`, `encoding/json`).
+
 ## [4.0.0] - 2026-12-01
 
 Go runtime cutover, released together with the first desktop and mobile app previews. More than 2,300 commits
