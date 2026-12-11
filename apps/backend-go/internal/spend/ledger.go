@@ -181,9 +181,7 @@ func reserve(ctx context.Context, tx pgx.Tx, r Reservation, scoped bool) (Admiss
 		return Admission{Reason: "cell_budget"}, nil
 	}
 	capF, spentF := 0.0, 0.0
-	if budget.BudgetMaxUsd.Valid {
-		capF = budget.BudgetMaxUsd.Float64
-	}
+	capF, _ = Ceiling(budget.BudgetMaxUsd) // NULL = never set = the default ceiling
 	if budget.BudgetSpentUsd.Valid {
 		spentF = budget.BudgetSpentUsd.Float64
 	}

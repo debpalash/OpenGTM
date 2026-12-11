@@ -781,6 +781,8 @@ export interface CostInfo {
   accounting_basis: "catalog_estimates_and_recorded_charges"
   remaining_usd: number | null
   unlimited: boolean
+  /** True when no ceiling was ever set, so the instance default (DEFAULT_RUN_SPEND_CEILING_USD, $10) applies. */
+  ceiling_is_default?: boolean
 }
 
 export async function fetchWorkbookCost(workbookId: string): Promise<CostInfo> {
@@ -789,7 +791,7 @@ export async function fetchWorkbookCost(workbookId: string): Promise<CostInfo> {
   const cost = await res.json()
   const nonnegative = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0
   if (!cost || ![cost.budget_max_usd, cost.budget_spent_usd, cost.reserved_usd, cost.uncertain_usd].every(nonnegative) ||
-      typeof cost.unlimited !== "boolean" || cost.unlimited !== (cost.budget_max_usd === 0) ||
+      typeof cost.unlimited !== "boolean" || (cost.ceiling_is_default !== undefined && typeof cost.ceiling_is_default !== "boolean") || cost.unlimited !== (cost.budget_max_usd === 0) ||
       cost.accounting_basis !== "catalog_estimates_and_recorded_charges" ||
       (cost.unlimited ? cost.remaining_usd !== null : typeof cost.remaining_usd !== "number" || !Number.isFinite(cost.remaining_usd))) {
     throw new Error("Server returned invalid budget balances")

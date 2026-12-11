@@ -13,6 +13,7 @@
       "accounting_basis": "catalog_estimates_and_recorded_charges",
       "budget_max_usd": 4.9e-07,
       "budget_spent_usd": 1.2346,
+      "ceiling_is_default": false,
       "remaining_usd": -1.234567,
       "reserved_usd": 0.0,
       "uncertain_usd": 0.0,

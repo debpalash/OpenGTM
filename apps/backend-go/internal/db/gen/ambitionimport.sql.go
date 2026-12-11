@@ -109,7 +109,7 @@ INSERT INTO workbooks (id, name, description, status, workspace_id, source_type,
 VALUES ($1::text, $2::text, $3::text, 'running',
         $4::text, 'ambitionbox', '{}'::json,
         '{}'::json, $5::text::json, 0, 0, false,
-        0.0, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
+        NULL, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
 RETURNING name
 `
 

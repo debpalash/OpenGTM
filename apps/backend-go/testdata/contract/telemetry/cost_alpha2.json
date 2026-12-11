@@ -11,12 +11,13 @@
   "response": {
     "body": {
       "accounting_basis": "catalog_estimates_and_recorded_charges",
-      "budget_max_usd": 0.0,
+      "budget_max_usd": 10.0,
       "budget_spent_usd": 0.0,
-      "remaining_usd": null,
+      "ceiling_is_default": true,
+      "remaining_usd": 9.997999,
       "reserved_usd": 0.002,
       "uncertain_usd": 1e-06,
-      "unlimited": true
+      "unlimited": false
     },
     "headers": {
       "content-type": "application/json"

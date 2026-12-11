@@ -119,7 +119,7 @@ INSERT INTO workbooks (id, name, description, status, workspace_id, source_type,
 VALUES ($1::text, $2::text, $3::text, 'draft',
         $4::text, $5::text, $6::json,
         $7::json, $8::json, 0, 0, true,
-        0.0, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
+        NULL, 0.0, '{}'::json, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))
 RETURNING workbooks.id, workbooks.name, workbooks.description, workbooks.status, workbooks.workspace_id, workbooks.source_type, workbooks.source_config, workbooks.filter_criteria, workbooks.columns_config, workbooks.total_rows, workbooks.completed_rows, workbooks.sync_to_leads, workbooks.budget_max_usd, workbooks.budget_spent_usd, workbooks.refresh_policy, workbooks.created_at, workbooks.updated_at, workbooks.last_run_at, workbooks.action_idempotency_key, workbooks.record_type
 `
 

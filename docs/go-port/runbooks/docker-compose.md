@@ -18,7 +18,7 @@ Plan 15 removed the Python services. The stack builds from a clean checkout: not
 | `mcp` | target `mcp` | `mcp` | SSE on `mcp:3100`, internal only; stdio: `docker compose --profile mcp run --rm -T --no-deps mcp stdio` |
 | `reacher`, `providersim` | upstream / Go | `reacher` / `bench` | optional |
 
-The Go Dockerfile pins `golang:1.27.4` (matches `toolchain` in `apps/backend-go/go.mod`), builds with
+The Go Dockerfile pins `golang:1.27.5` (matches `toolchain` in `apps/backend-go/go.mod`), builds with
 `CGO_ENABLED=0 -trimpath`, and runs as `nonroot` on `gcr.io/distroless/static-debian12`.
 
 ## Release image names

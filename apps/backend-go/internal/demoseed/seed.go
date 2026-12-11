@@ -167,7 +167,7 @@ func (r APIRunner) StartRun(ctx context.Context, t RunTarget) error {
 func ensureWorkbook(ctx context.Context, tx pgx.Tx, ws, id, name, description string) (bool, error) {
 	tag, err := tx.Exec(ctx, `INSERT INTO workbooks (id, name, description, status, workspace_id, source_type, source_config,
 	    filter_criteria, columns_config, total_rows, completed_rows, sync_to_leads, budget_max_usd, budget_spent_usd, refresh_policy)
-	  VALUES ($1, $2, $3, 'draft', $4, 'empty', '{}', '{}', $5::json, $6, 0, false, 0, 0, '{}')
+	  VALUES ($1, $2, $3, 'draft', $4, 'empty', '{}', '{}', $5::json, $6, 0, false, NULL, 0, '{}')
 	  ON CONFLICT (id) DO NOTHING`, id, name, description, ws, string(ColumnsJSON()), len(companies))
 	if err != nil {
 		return false, fmt.Errorf("demoseed: insert workbook: %w", err)

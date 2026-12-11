@@ -724,7 +724,7 @@ func (t *Turn) createPeopleWorkbook(ctx context.Context, a map[string]any) (stri
 		_, err = sp.Exec(ctx, `INSERT INTO workbooks (id, name, description, status, workspace_id, source_type, source_config,
 			filter_criteria, columns_config, total_rows, completed_rows, sync_to_leads, budget_max_usd, budget_spent_usd,
 			refresh_policy, action_idempotency_key, created_at, updated_at)
-			VALUES ($1, $2, $3, 'draft', $4, 'people_research', $5::json, '{}'::json, $6::json, $7, 0, false, 0.0, 0.0,
+			VALUES ($1, $2, $3, 'draft', $4, 'people_research', $5::json, '{}'::json, $6::json, $7, 0, false, NULL, 0.0,
 			        '{}'::json, $8, (now() AT TIME ZONE 'utc'), (now() AT TIME ZONE 'utc'))`,
 			wbID, wbName, desc, t.WS, cfgJSON, peopleColumns, len(rows), key)
 		var pgErr *pgconn.PgError
