@@ -126,19 +126,19 @@
   "connectors": [],
   "errors": [
    {
-    "path": "/home/user/code/OpenGTM/legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/company_size/leadmagic_company.yaml",
+    "path": "legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/company_size/leadmagic_company.yaml",
     "error": "connector signature is unsigned:"
    },
    {
-    "path": "/home/user/code/OpenGTM/legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/email/leadmagic.yaml",
+    "path": "legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/email/leadmagic.yaml",
     "error": "connector signature is unsigned:"
    },
    {
-    "path": "/home/user/code/OpenGTM/legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/phone/leadmagic_mobile.yaml",
+    "path": "legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/phone/leadmagic_mobile.yaml",
     "error": "connector signature is unsigned:"
    },
    {
-    "path": "/home/user/code/OpenGTM/legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/phone/prospeo_mobile.yaml",
+    "path": "legacy/python/apps/api/services/leadgen/enrichment/declarative/manifests/phone/prospeo_mobile.yaml",
     "error": "connector signature is unsigned:"
    }
   ]

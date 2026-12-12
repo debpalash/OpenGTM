@@ -1381,8 +1381,8 @@ The existing `go.work` only contains `use .` and is no longer needed.
 ### 3. Copy packages from maps-scraper-pro
 
 ```bash
-PRO=/home/giorgos/Development/github.com/gosom/maps-scraper-pro
-DST=/home/giorgos/Development/github.com/gosom/google-maps-scraper
+PRO=$HOME/Development/github.com/gosom/maps-scraper-pro
+DST=$HOME/Development/github.com/gosom/google-maps-scraper
 
 # Merge SaaS postgres into existing postgres/ (add as a new file, same package)
 cp $PRO/postgres/postgres.go $DST/postgres/pool.go

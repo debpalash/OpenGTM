@@ -1,5 +1,5 @@
 # Generator for python_vectors.json (run from legacy/python):
-#   cd legacy/python && PYTHONPATH=. uv run python /home/user/code/OpenGTM/apps/backend-go/internal/playbooks/testdata/gen_vectors.py.txt > .../python_vectors.json
+#   cd legacy/python && PYTHONPATH=. uv run python ../../apps/backend-go/internal/playbooks/testdata/gen_vectors.py.txt > .../python_vectors.json
 # Posts raw bodies through FastAPI so 422 bodies are exactly what the app emits.
 import json, sys
 from fastapi import FastAPI, Request
