@@ -9,10 +9,59 @@ later releases do not retag).
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-12
+
+This release includes the Go server and web app, the [desktop preview 0.1.23][desktop-0.1.23]
+and the [mobile preview 0.1.23][mobile-0.1.23]. All three use the same source revision.
+[Watch the 60-second tour](https://github.com/debpalash/OpenGTM/blob/v4.1.0/docs/assets/opengtm-60s.mp4).
+
+### Added
+
+- Open a workbook with 25 sample companies in one click from a new workspace, or import your own CSV.
+  Loading the sample needs no API key and starts no enrichment jobs.
+- MCP clients can connect over Streamable HTTP at `/mcp` with `opengtm-mcp --http`.
+  Four new read tools let agents search companies, list workbooks, check run status and estimate cost.
+  The existing stdio and SSE transports remain available.
+- The inbound mail poller now matches replies to sent messages. A reply stops further scheduled outreach
+  to that contact. An out-of-office response defers the next step for at least three days, and an
+  unsubscribe also adds the recipient and replying address to the workspace suppression list.
+- The Go API now builds natively on Windows. The Windows desktop preview bundles local engine 0.1.7.
+- Six [workflow guides](https://opengtm.palash.dev/guides/playbooks/) cover prospecting, agencies,
+  local services, partnerships, buying signals and MCP agents.
+
+### Changed
+
+- A compact navigation rail and expandable controls simplify 20 workspace pages. The sidebar remembers
+  your preferred layout. Data sources now appear in a searchable gallery with pinned filters.
+- **Paid workbook runs** default to a $10 ceiling when the workbook has no explicit limit.
+  Review the Cost tab before starting a run. Existing explicit limits still apply.
+- The frontend CI job now checks 78 views for excess copy, duplicate controls, overflow, small mobile
+  targets and broken watch states. The [UI audit](https://github.com/debpalash/OpenGTM/blob/v4.1.0/docs/audits/ui-ux-2026-12-12/README.md)
+  includes screenshots and local performance measurements.
+
+### Fixed
+
+- Legacy lead search now queries the whole workspace before applying the result limit. CSV exports from
+  the table use the same filters, up to 10,000 rows.
+- Touching a workbook row checkbox no longer selects every row. Narrow screens keep selection controls
+  and watch actions within reach. The workspace can open even when a theme or scale script fails to load.
+- Drafts retain newer edits made in another tab. Changes to filters clear stale selections, and campaign
+  actions respect the selected recipients.
+
 ### Security
 
 - Go toolchain go1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, -7038, -7039, -7049, -7051 and -7052
   (`net/http`, HTTP/2, `mime/multipart`, `encoding/json`).
+
+### Upgrading from 4.0.0
+
+- Back up PostgreSQL, `.env` and `data/`. Keep the same `SECRET_KEY`. Upgrade the server and workers
+  together using the 4.1.0 images listed on the [release page][4.1.0]. This release adds no schema migrations.
+- Set `DEFAULT_RUN_SPEND_CEILING_USD` on the API and workers to change the default ceiling.
+  An explicit `0` allows unlimited spend by default. Missing or invalid values use $10.
+- Upgrade the server before using the new clients so filtered exports match the table. The apps remain
+  previews. The Android APK uses a new development certificate, so sync any drafts and uninstall the old
+  preview first. The iOS device archive requires signing. See the preview downloads for platform instructions.
 
 ## [4.0.0] - 2026-12-01
 
@@ -247,7 +296,10 @@ node and Chrome extension. The items below were completed for this release.
 - Private submodule pointers (`packages/proxy-manager`, `data_collector`);
   both integrations remain optional and degrade to no-ops when absent.
 
-[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.0.0...main
+[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.1.0...main
+[4.1.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.1.0
+[desktop-0.1.23]: https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23
+[mobile-0.1.23]: https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23
 [4.0.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.0.0
 [desktop-0.1.22]: https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22
 [mobile-0.1.22]: https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22

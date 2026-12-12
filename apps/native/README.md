@@ -4,7 +4,7 @@ The Electron desktop app and Capacitor mobile apps ship the OpenGTM React workbe
 
 ## Downloads
 
-Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22). Each release lists its artifacts, signing status and SHA-256 checksums.
+Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23). Each release lists its artifacts, signing status and SHA-256 checksums.
 
 | Client | Install and open |
 | --- | --- |
