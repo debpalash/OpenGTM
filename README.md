@@ -11,9 +11,17 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/opengtm-desktop-workspace.png" alt="OpenGTM desktop window connected to a server, showing the Companies table of the Global 100 demo workspace with the server address under the workspace name" width="1000" />
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/opengtm-desktop-workspace.png" />
+    <img src="docs/assets/opengtm-tour.gif" alt="A phone-sized browser shows a daily watch and a funding signal for Northwind Logistics. On desktop, the user opens the company’s research brief and personalizes an email draft." width="960" />
+  </picture>
 </p>
-<p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
+<p align="center">
+  <a href="docs/assets/opengtm-watch.mp4"><strong>Watch for funding on mobile</strong> · 19s</a>
+  &nbsp;·&nbsp;
+  <a href="docs/assets/opengtm-outreach.mp4"><strong>Turn research into an outreach draft on desktop</strong> · 24s</a><br />
+  <sub>Full-speed MP4 walkthroughs of the web app with sample data. No email was sent.</sub>
+</p>
 
 <p align="center">
   <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22"><strong>Download for Windows, macOS and Linux</strong></a>
@@ -65,6 +73,11 @@ Choose one path:
 ## Desktop app
 
 The same workbench as the web app, in its own window. On Windows it can also run the whole backend on your computer.
+
+<p align="center">
+  <img src="docs/assets/opengtm-desktop-workspace.png" alt="OpenGTM desktop window connected to a server, showing the Companies table of the Global 100 demo workspace with the server address under the workspace name" width="1000" />
+</p>
+<p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
 
 | Your computer | Download from [desktop 0.1.22](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22) | Where the backend runs |
 | --- | --- | --- |
@@ -445,6 +458,9 @@ needs more work on network egress, identity, data custody, restore, and security
 review. See the [parity roadmap](docs/plans/clay-suite-parity.md).
 
 Issues, provider requests, docs fixes, and focused pull requests are welcome.
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). OpenGTM is licensed under
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). For interface changes, see the
+[UI audit and clutter checks](docs/audits/ui-ux-2026-12-12/README.md).
+
+OpenGTM is licensed under
 [GNU AGPL-3.0](LICENSE). If you modify OpenGTM and let others use it over a
 network, the license requires you to offer them the source code of your version.
