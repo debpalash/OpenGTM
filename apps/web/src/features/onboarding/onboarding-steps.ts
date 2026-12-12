@@ -52,7 +52,7 @@ export function nextTask(state: OnboardingState, overview: RecordOverview, insid
     const actions: StepAction[] = []
     if (overview.companies) actions.push({ kind: "link", label: "Review companies", to: "/companies?sort=updated" })
     if (overview.people) actions.push({ kind: "link", label: "Review people", to: "/people?sort=updated" })
-    return { title: "Select rows, then choose More → Create audience. No keys or sends.", actions }
+    return { title: "Select → More → Create audience", actions }
   }
   const workbook = sample ? overview.workbooks.find(book => book.id === sample) : overview.workbooks[0]
   const id = sample || workbook?.id
