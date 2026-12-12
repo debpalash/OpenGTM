@@ -27,7 +27,7 @@ test("a single result has a clear preview label and no browsing hints", async ({
     ...workbookDetail, query_total_rows: 1, rows: workbookDetail.rows.slice(0, 1)
   } }))
   await page.goto(url)
-  await page.getByRole("button", { name: "Preview Northwind Logistics", exact: true }).click()
+  await page.getByRole("button", { name: /^Preview Northwind Logistics(?: |$)/ }).click()
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByRole("button", { name: "Close preview" })).toBeVisible()
   await expect(dialog.getByRole("button", { name: /^(Next|Previous) item$/ })).toHaveCount(0)

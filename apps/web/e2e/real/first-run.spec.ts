@@ -209,14 +209,14 @@ async function journey(page: Page) {
   const editor = page.getByRole("textbox", { name: "Edit Company" })
   await editor.fill("Stripe Study")
   await editor.press("Enter")
-  await expect(page.getByRole("button", { name: "Preview Stripe Study", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Preview Stripe Study\b/ })).toBeVisible()
   expect(await state()).toMatch(/^draft 0\//)
   await page.locator('[data-grid-row="0"][data-col-id]').filter({ hasText: /^Stripe Study$/ }).last().evaluate(el => {
     const clipboardData = new DataTransfer()
     clipboardData.setData("text/plain", "Stripe")
     el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }))
   })
-  await expect(page.getByRole("button", { name: "Preview Stripe", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Preview Stripe(?! Study)\b/ })).toBeVisible()
   expect(await state()).toMatch(/^draft 0\//)
   // The run goes through a review dialog (estimate), then "Start run".
   // OPENGTM_E2E_SKIP_RUN=1 skips it (no outbound provider traffic) when you only want the route sweep.

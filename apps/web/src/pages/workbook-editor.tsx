@@ -397,13 +397,14 @@ function RecordPreviewButton({ row, condensed, onPreview }: { row: WorkbookLeadR
   // The grid cell is the keyboard stop. Space opens the same preview there.
   return (
     <button type="button" tabIndex={-1} aria-haspopup="dialog"
-      aria-label={`Preview ${name}`} title={`Preview ${name} (Space)`} className="workbook-preview-trigger"
+      title={`Preview ${name} (Space)`} className="workbook-preview-trigger"
       onClick={event => {
         if (event.shiftKey) event.currentTarget.closest("td")?.focus()
         else onPreview()
       }}>
+      <span className="sr-only">{condensed ? `Preview ${name}` : "Preview "}</span>
       {!condensed && <span className="workbook-record-identity">
-        <strong>{name}</strong>
+        <strong>{name}</strong>{" "}
         {detail && detail !== name && <span>{detail}</span>}
       </span>}
       {condensed
