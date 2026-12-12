@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
-import { ArrowRight, Check, ChevronDown, Circle, Loader2, Table2, X } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, Circle, Loader2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { getActiveWorkspace } from "@/lib/auth"
@@ -17,6 +17,31 @@ import {
   writeDismissed
 } from "./onboarding-steps"
 import "./get-started.css"
+
+// First four rows of demoseed. Keep this preview local so visiting Overview
+// never creates a workbook, contacts a company or needs provider credentials.
+const previewRows = [
+  ["Stripe", "stripe.com"],
+  ["Notion", "notion.so"],
+  ["Figma", "figma.com"],
+  ["Vercel", "vercel.com"]
+] as const
+
+function SamplePreview() {
+  return (
+    <table className="getstarted-preview" aria-label="Sample workbook preview">
+      <thead><tr><th scope="col">Company</th><th scope="col">Website</th></tr></thead>
+      <tbody>
+        {previewRows.map(([name, website]) => (
+          <tr key={website}>
+            <th scope="row"><span aria-hidden="true">{name[0]}</span>{name}</th>
+            <td>{website}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 function subscribeDismissal(notify: () => void) {
   window.addEventListener(DISMISS_EVENT, notify)
@@ -126,11 +151,13 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
             <span style={{ width: `${state.total ? (state.done_count / state.total) * 100 : 0}%` }} />
           </div>
           {firstRun && !expanded && (
-            <div className="getstarted-welcome">
-              <Table2 aria-hidden="true" />
-              <h3>Explore 25 sample companies</h3>
-              <p>No API key needed.</p>
-            </div>
+            <>
+              <div className="getstarted-welcome">
+                <h3>Explore 25 sample companies</h3>
+                <p>Open the list without running enrichment. <span>No API key needed.</span></p>
+              </div>
+              <SamplePreview />
+            </>
           )}
           <ol id="getstarted-steps" className="getstarted-steps">
             {visibleSteps.map((step) => (

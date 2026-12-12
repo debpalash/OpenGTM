@@ -19,15 +19,22 @@
 .dark .gtm-shell-search { background: rgb(255 255 255 / 0.04); }
 
 /* Each area gets one place on the rail. Full destinations open beside it. */
-.gtm-dashboard { --gtm-sidebar-width-icon: 4rem; --gtm-rail-accent:#185d63; }
+.gtm-dashboard { --gtm-sidebar-width-icon: 4.75rem; --gtm-rail-accent:#185d63; }
 .dark .gtm-dashboard { --gtm-rail-accent:#7edad1; }
-[data-collapsible="icon"] :is([data-slot="sidebar-header"],[data-slot="sidebar-footer"],[data-slot="sidebar-content"]) { padding-inline:12px; }
+[data-collapsible="icon"] :is([data-slot="sidebar-header"],[data-slot="sidebar-footer"],[data-slot="sidebar-content"]) { padding-inline: .375rem; }
+[data-collapsible="icon"] [data-slot="sidebar-content"] { overflow-y: auto; }
 [data-collapsible="icon"] [data-sidebar="menu-button"] {
-  width:40px !important; height:40px !important; padding:0 !important;
+  width:100%; height:40px; padding:0;
   justify-content:center; gap:0; color:var(--muted-foreground);
 }
 [data-collapsible="icon"] [data-sidebar="menu-button"] > svg { width:18px; height:18px; color:inherit; }
-[data-collapsible="icon"] [data-sidebar="menu-button"] > :is(span:not(.gtm-shell-logo,.gtm-rail-dot,[data-slot="avatar"]), .gtm-shell-logo ~ svg, [data-slot="avatar"] ~ svg) { display:none; }
+[data-collapsible="icon"] [data-sidebar="menu-button"] > :is(span:not(.gtm-shell-logo,.gtm-rail-dot,.gtm-rail-label,[data-slot="avatar"]), .gtm-shell-logo ~ svg, [data-slot="avatar"] ~ svg) { display:none; }
+[data-collapsible="icon"] [data-sidebar="menu-button"]:has(.gtm-rail-label) {
+  flex-direction: column;
+  gap: 4px;
+  height: 3.25rem;
+}
+.gtm-rail-label { font-size: .6875rem; line-height: 1.25; font-weight: 500; }
 [data-collapsible="icon"] [data-sidebar="menu-button"]:is([data-active=true],[data-popup-open]) {
   background:color-mix(in srgb,var(--gtm-rail-accent) 10%,transparent); color:var(--gtm-rail-accent);
 }
@@ -168,6 +175,10 @@
 /* Content headings provide the title. Collections use the toolbar to save a row. */
 .gtm-launch:has(.gtm-page-enter h1:not(.sr-only)) .gtm-current-page,
 .gtm-launch[data-sky] .gtm-current-page { display:none; }
+/* Keep the page title when space is shared with the labeled rail. People
+   switching between workspaces still need to see which one is active. */
+.gtm-launch:not(:has(.gtm-page-enter h1:not(.sr-only)),[data-sky]) .gtm-workspace-name[data-single=true],
+.gtm-workspace-name[data-single=true] + .gtm-current-page::before { display:none; }
 .gtm-topbar { padding-inline:16px; background:transparent; min-height:var(--gtm-toolbar-height); gap:6px; }
 @media(max-width:767px) {
   .gtm-topbar { padding-inline: 10px; gap: 2px; }

@@ -54,7 +54,9 @@ test("the data step offers an import and the sample, then the sample workbook on
   ])
   const after = buildSteps(make([], "sample-abc"))
   expect(after[0].actions[0]).toEqual({ kind: "link", label: "Open sample workbook", to: "/workbooks/sample-abc" })
-  expect(after[3].actions).toEqual([{ kind: "link", label: "Run the sample workbook", to: "/workbooks/sample-abc" }])
+  const resume = buildSteps(make(["data", "data_source"], "sample-abc")).find(step => !step.done)
+  expect(resume?.id).toBe("enrichment")
+  expect(resume?.actions).toEqual([{ kind: "link", label: "Continue sample workbook", to: "/workbooks/sample-abc" }])
   expect(buildSteps(make([]))[3].actions).toEqual([{ kind: "link", label: "Open workbooks", to: "/workbooks" }])
 })
 

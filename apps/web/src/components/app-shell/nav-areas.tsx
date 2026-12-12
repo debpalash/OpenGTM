@@ -57,7 +57,7 @@ export function useAreaDisclosure(pathname: string) {
 interface NavAreasProps {
   areas: NavigationArea[]
   pathname: string
-  /** Desktop rail: show every page as an icon with a tooltip, no disclosure. */
+  /** Desktop rail: a compact label per area with a menu for its pages. */
   iconOnly: boolean
   disclosure: ReturnType<typeof useAreaDisclosure>
   activeTasks: number
@@ -77,6 +77,7 @@ export function NavAreas({ areas, pathname, iconOnly, disclosure, activeTasks, o
           <DropdownMenuTrigger aria-label={label}
             render={<SidebarMenuButton tooltip={label} isActive={current} className="gtm-rail-group" />}>
             <area.icon aria-hidden="true" />
+            {area.placement === "main" && <span className="gtm-rail-label">{area.label}</span>}
             {area.pages.some(page => taskBadge(page.to)) && <span className="gtm-rail-dot" title={activeTasks + " active tasks"} />}
           </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align={area.placement === "footer" ? "end" : "start"} sideOffset={12} className="min-w-48">
@@ -96,7 +97,7 @@ export function NavAreas({ areas, pathname, iconOnly, disclosure, activeTasks, o
       return <SidebarGroup key={area.id}><SidebarMenu><SidebarMenuItem>
         <SidebarMenuButton isActive={isNavigationActive(pathname, page.to)} render={<NavLink to={page.to} />}
           className="gtm-nav-area-link" tooltip={page.label} aria-label={iconOnly ? page.label : undefined} onClick={onNavigate}>
-          <area.icon aria-hidden="true" /><span>{area.label}</span>
+          <area.icon aria-hidden="true" /><span className={iconOnly ? "gtm-rail-label" : undefined}>{iconOnly ? page.label : area.label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem></SidebarMenu></SidebarGroup>
     }
