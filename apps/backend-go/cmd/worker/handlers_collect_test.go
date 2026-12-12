@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
@@ -15,14 +14,32 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/telemetry"
 )
 
-type noWeb struct{}
-
-func (noWeb) Search(context.Context, string, int) []leadweb.Hit                { return nil }
-func (noWeb) Fetch(context.Context, string, int, time.Duration) (string, bool) { return "", false }
-
 func envMap(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 var _ = envMap
+
+func TestRestrictedDiscoveryCannotBypassSearchPolicy(t *testing.T) {
+	cfg := config.Config{SecretKey: "a-strong-secret-key-of-32-bytes-or-more", AppEnv: "test"}
+	sh, err := newWorkerShared(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, browser := range []string{"", "http://browser.invalid"} {
+		get := envMap(map[string]string{"SEARCH_SEARX_ONLY": "1", "SEARXNG_URL": "https://search.example",
+			"BROWSER_SERVICE_URL": browser, "BROWSER_SERVICE_TOKEN": "test-token"})
+		d, _, err := liveCollectDeps(cfg, nil, telemetry.NewLogger(io.Discard), get, nil, sh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		disc := d.For("workspace").Discovery
+		if _, err := disc.Maps(t.Context(), "company", "city", 1); err == nil {
+			t.Fatal("map search must be unavailable under restricted search")
+		}
+		if _, err := disc.DecisionMakers(t.Context(), "company", 1); err == nil {
+			t.Fatal("direct people search must be unavailable under restricted search")
+		}
+	}
+}
 
 func TestCollectHandlersRegistration(t *testing.T) {
 	log := telemetry.NewLogger(io.Discard)
@@ -55,7 +72,7 @@ func TestSourceHealthHandler(t *testing.T) {
 	if err := got["source_health_check"](context.Background(), &queue.Claim{Type: "source_health_check"}); !queue.IsPermanent(err) {
 		t.Fatalf("without a prober: %v", err)
 	}
-	if got := leadgenHandlers(config.Config{}, nil, log, leadgenOpts{prober: collect.NativeProber{Web: noWeb{}}}); got["source_health_check"] == nil {
+	if got := leadgenHandlers(config.Config{}, nil, log, leadgenOpts{prober: nativeProber(&leadweb.Web{Search: &leadweb.Searcher{}})}); got["source_health_check"] == nil {
 		t.Fatal("the in-process probe handler is not registered")
 	}
 }

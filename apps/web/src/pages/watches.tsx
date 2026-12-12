@@ -241,7 +241,7 @@ function WatchListView({
       />
       {!canEdit && (
         <p className="text-xs text-muted-foreground">
-          Read only. Editors can manage watches.
+          Read only. Editors manage watches.
         </p>
       )}
       <Separator />
@@ -378,7 +378,7 @@ function WatchRow({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Delete watch?"
-        description={`This permanently deletes the watch on “${watch.target}”. Its detected signals are kept.`}
+        description={`Permanently stop watching “${watch.target}”? Existing signals stay.`}
         confirmLabel="Delete"
         destructive
         pending={del.isPending}
@@ -585,7 +585,7 @@ function WatchBuilder({
         <SectionDisclosure
           label={leadId || createWebhook
             ? [leadId && `Lead ${leadId}`, createWebhook && "Webhook"].filter(Boolean).join(" · ")
-            : "Link a lead or forward signals"}
+            : "Link a lead or webhook"}
           open={showOptions}
           onOpenChange={setShowOptions}
         >
@@ -616,10 +616,10 @@ function WatchBuilder({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col">
                   <Label htmlFor="watch-webhook-switch" className="text-xs">
-                    Create webhook rule
+                    Forward signals to a webhook
                   </Label>
                   <span className="text-xs text-muted-foreground">
-                    Forward detected signals to a webhook (requires Automations).
+                    Creates an Automations rule.
                   </span>
                 </div>
                 <Switch
@@ -887,11 +887,9 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 icon={Radar}
                 title="No signals yet"
                 description={
-                  queued ? "Checking for new signals…" : !watch.enabled
-                    ? "This watch is paused."
-                    : editAllowed
-                    ? "Run “Poll now” or wait for the next scheduled poll to detect signals."
-                    : "No signals have been detected for this watch yet."
+                  !watch.enabled ? "Watch paused." : !queued && editAllowed
+                    ? "Use “Poll now” to check early."
+                    : undefined
                 }
               />
             ) : (
@@ -906,7 +904,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
             title="Delete watch?"
-            description={`This permanently deletes the watch on “${watch.target}”.`}
+            description={`Permanently stop watching “${watch.target}”? Existing signals stay.`}
             confirmLabel="Delete"
             destructive
             pending={del.isPending}

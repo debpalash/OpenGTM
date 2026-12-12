@@ -30,8 +30,8 @@ export function FeatureDisabled({
   const body =
     detail ??
     (variant === "dependency"
-      ? "Ask your admin to enable the Postgres lead store."
-      : "Ask your admin to enable this feature.")
+      ? "Requires the Postgres lead store. Contact your admin."
+      : "Ask your admin to enable it.")
 
   return (
     <div className="flex h-full min-h-[40vh] flex-col items-center justify-center gap-3 p-8 text-center">

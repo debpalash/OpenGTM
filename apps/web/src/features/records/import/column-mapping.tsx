@@ -1,23 +1,22 @@
 import { useId, useState } from "react"
 import { Button, Input } from "@/design-system/primitives"
-import type { ImportInspection } from "@/lib/record-import"
+import type { ImportProfile } from "@/lib/record-import"
 import type { RecordKind } from "@/lib/records"
-import {
-  importTargets,
-  mappingGroup,
-  mappingIssues,
-  mappingWarnings,
-  MAPPING_GROUPS
-} from "./mapping"
+import { importTargets, MAPPING_GROUPS } from "./mapping"
+import { customTarget, type ImportPlan } from "./preflight"
+
+const sections = ["Fix first", "Review values", ...MAPPING_GROUPS]
 
 export function ColumnMapping({
-  inspection,
+  profile,
+  plan,
   mapping,
   kind,
   disabled,
   onChange
 }: {
-  inspection: ImportInspection
+  profile: ImportProfile
+  plan: ImportPlan
   mapping: Record<string, string>
   kind: RecordKind
   disabled: boolean
@@ -27,44 +26,31 @@ export function ColumnMapping({
     [search, setSearch] = useState("")
   // Keep inputs in place while typing. Regroup only on an explicit action;
   // moving a keyed row between parent sections otherwise destroys its focus.
-  const [groups, setGroups] = useState(() =>
-    Object.fromEntries(
-      inspection.columns.map((column) => [
-        column.name,
-        mappingGroup(mapping[column.name] ?? column.target, kind)
-      ])
-    )
-  )
-  const needsRegroup = inspection.columns.some(
-    (column) =>
-      groups[column.name] !==
-      mappingGroup(mapping[column.name] ?? column.target, kind)
-  )
-  const issues = mappingIssues(inspection.columns, mapping, kind)
-  const warnings = mappingWarnings(inspection.columns, mapping, kind)
-  const visible = inspection.columns.filter((column) =>
-    `${column.name} ${mapping[column.name]}`
-      .toLocaleLowerCase()
-      .includes(search.toLocaleLowerCase())
-  )
+  const [groups, setGroups] = useState(() => plan.fields.map((field) => field.section))
+  const needsRegroup = plan.fields.some((field) => groups[field.index] !== field.section)
+  const query = search.toLocaleLowerCase()
+  const visible = query ? plan.fields.filter(({ column, target }) =>
+    `${column.name} ${target}`.toLocaleLowerCase().includes(query)
+  ) : plan.fields
   return (
     <section className="import-column-task" aria-label="Column mapping">
       <div className="record-import-section">
         <h2>Match your columns</h2>
-        <p>Choose a field, or clear to ignore.</p>
+        <p>Custom fields keep unrecognized columns. Skip a column to leave it out.</p>
       </div>
       <div className="import-mapping-summary">
         <span>
-          {inspection.rows.toLocaleString()} rows · {inspection.columns.length}{" "}
-          columns
+          {profile.rows.toLocaleString()} {profile.rows === 1 ? "row" : "rows"} ·{" "}
+          {plan.fields.length} {plan.fields.length === 1 ? "column" : "columns"} ·{" "}
+          {plan.custom} custom · {plan.ignored} skipped
         </span>
         <span
           role="status"
-          className={issues.size ? "import-mapping-issue" : undefined}
+          className={plan.blocked ? "import-mapping-issue" : undefined}
         >
-          {issues.size
-            ? `${issues.size} columns need attention`
-            : "Mappings ready to validate"}
+          {plan.conflicts
+            ? `${plan.conflicts} ${plan.conflicts === 1 ? "column needs" : "columns need"} attention`
+            : plan.blocked ? "No mapped data" : "Ready to validate"}
         </span>
       </div>
       <div className="import-mapping-tools">
@@ -81,16 +67,7 @@ export function ColumnMapping({
           variant="outline"
           size="sm"
           disabled={disabled || !needsRegroup}
-          onClick={() =>
-            setGroups(
-              Object.fromEntries(
-                inspection.columns.map((column) => [
-                  column.name,
-                  mappingGroup(mapping[column.name] ?? column.target, kind)
-                ])
-              )
-            )
-          }
+          onClick={() => setGroups(plan.fields.map((field) => field.section))}
         >
           Regroup fields
         </Button>
@@ -100,15 +77,13 @@ export function ColumnMapping({
           <option key={target} value={target} />
         ))}
       </datalist>
-      {warnings.map((warning) => (
+      {plan.warnings.map((warning) => (
         <p key={warning} className="record-import-warning">
           {warning}
         </p>
       ))}
-      {MAPPING_GROUPS.map((group) => {
-        const columns = visible.filter(
-          (column) => groups[column.name] === group
-        )
+      {sections.map((group) => {
+        const columns = visible.filter((field) => groups[field.index] === group)
         if (!columns.length) return null
         return (
           <section
@@ -117,14 +92,11 @@ export function ColumnMapping({
             aria-label={`${group} mappings`}
           >
             <h3>
-              {group}
+              {group === "Fix first" && !columns.some((field) => field.issue) ? "Resolved" : group}
               <span>{columns.length}</span>
             </h3>
-            {columns.map((column) => {
-              const index = inspection.columns.indexOf(column),
-                target = mapping[column.name] ?? column.target
-              const issue = issues.get(column.name),
-                changed = target !== column.target
+            {columns.map(({ index, column, target, stats, group: owner, issue, ranges }) => {
+              const changed = target !== column.target
               return (
                 <div className="import-mapping-row" key={column.name}>
                   <div className="import-source-column">
@@ -140,7 +112,8 @@ export function ColumnMapping({
                               custom: "Custom field",
                               chosen: "Saved mapping"
                             }[column.match]}
-                      {column.precision_sensitive ? " · Exact ID" : ""}
+                      {" · "}{stats.filled.toLocaleString()} filled
+                      {column.precision_sensitive ? " · Long number" : ""}
                     </span>
                     {column.samples.length > 0 && (
                       <>
@@ -151,7 +124,6 @@ export function ColumnMapping({
                         <details>
                           <summary>
                             Source samples
-                            {column.precision_sensitive ? " · exact ID" : ""}
                           </summary>
                           {column.samples.map((sample) => (
                             <p key={sample.row}>
@@ -168,7 +140,7 @@ export function ColumnMapping({
                   </div>
                   <div className="import-target-column">
                     <label htmlFor={`${id}-${index}`}>
-                      OpenGTM field · {mappingGroup(target, kind)}
+                      OpenGTM field · {owner}
                       <span className="sr-only"> for {column.name}</span>
                     </label>
                     <Input
@@ -194,6 +166,45 @@ export function ColumnMapping({
                         {issue}
                       </p>
                     )}
+                    {ranges && (
+                      <p className="import-value-warning">
+                        {stats.ranges} size {stats.ranges === 1 ? "range" : "ranges"} in an exact count.
+                      </p>
+                    )}
+                    {target && stats.markers > 0 && (
+                      <p className="import-value-warning">
+                        {stats.markers} possible export {stats.markers === 1 ? "error" : "errors"} from row {stats.firstMarker}. Re-export the original values or skip.
+                      </p>
+                    )}
+                    <div className="import-field-actions">
+                      {ranges && (
+                        <Button size="sm" variant="outline" disabled={disabled}
+                          onClick={() => onChange(column.name, "company.company_size")}>
+                          Use company size
+                        </Button>
+                      )}
+                      {(issue || !target) && (
+                        <Button size="sm" variant="outline" disabled={disabled}
+                          aria-label={`Keep ${column.name} as custom`}
+                          onClick={() => onChange(column.name, customTarget(column.name, kind, mapping))}>
+                          Keep as custom
+                        </Button>
+                      )}
+                      {changed && (
+                        <Button size="sm" variant="ghost" disabled={disabled}
+                          aria-label={`Restore ${column.name}`}
+                          onClick={() => onChange(column.name, column.target)}>
+                          Restore
+                        </Button>
+                      )}
+                      {target && (
+                        <Button size="sm" variant="ghost" disabled={disabled}
+                          aria-label={`Skip ${column.name}`}
+                          onClick={() => onChange(column.name, "")}>
+                          Skip
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               )
@@ -203,11 +214,11 @@ export function ColumnMapping({
       })}
       {!visible.length && (
         <p className="record-import-hint">
-          No matching columns. Clear the search to see all mappings.
+          No matches. Clear the search.
         </p>
       )}
       <p className="record-import-hint">
-        Custom fields use company.field, person.field or employment.field.
+        Custom fields: {kind === "company" ? "company.field" : "company.field, person.field or employment.field"}.
       </p>
     </section>
   )

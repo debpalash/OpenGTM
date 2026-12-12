@@ -1,0 +1,135 @@
+---
+import Workbench from '../../layouts/Workbench.astro';
+import { recipes } from '../../../../backend-go/internal/wbregistry/registry.json';
+const { categories, items } = recipes;
+---
+<Workbench title="Open-source GTM playbooks" description="Inspect reusable OpenGTM workbook recipes, provider order and output steps before creating a workbook.">
+  <h1>Playbooks</h1>
+  <section class="panel stack" id="kit" hidden>
+    <h2>Kit</h2>
+    <ol id="selection"></ol>
+    <div class="actions">
+      <button class="primary" id="copy">Copy kit link</button>
+      <button id="clear">Clear kit</button>
+      <small>Recipes only</small>
+    </div>
+    <input aria-label="Kit link" readonly hidden id="manual" />
+  </section>
+  <p id="notice" role="status"></p>
+  <div class="actions">
+    <label>Search<input id="search" type="search" placeholder="Hiring, CRM, funding…" /></label>
+    <label>Category<select id="category">
+      <option value="">All categories</option>
+      {Object.entries(categories).map(([id, category]) => <option value={id}>{category.label}</option>)}
+    </select></label>
+    <p role="status" id="total">{items.length} playbooks</p>
+  </div>
+  <p id="empty" hidden>No playbooks match. <button id="reset">Clear filters</button></p>
+  <div class="catalog">
+    {items.map(recipe => (
+      <article data-category={recipe.category} data-slug={recipe.slug} data-description={recipe.description}>
+        <h2><a href={`/playbooks/${recipe.slug}/`}>{recipe.name}</a></h2>
+        <span class="eyebrow">{categories[recipe.category as keyof typeof categories].label}</span>
+        <button aria-pressed="false" aria-label={`Add to kit: ${recipe.name}`}>+ Kit</button>
+      </article>
+    ))}
+  </div>
+</Workbench>
+<style>
+  label { flex: 1 1 13rem; }
+  h1 { margin-bottom: 1.25rem; }
+  .catalog, #empty { margin-top: 1.5rem; }
+  #kit, #notice { margin-bottom: 1.25rem; }
+  #selection { padding-left: 1.35rem; }
+  #selection :global(li) { margin-top: .55rem; }
+  #selection :global(button) { margin-left: .6rem; font-size: .85rem; min-height: 2rem; padding: .25rem .6rem; }
+  article { display: grid; grid-template-columns: minmax(0, 1fr) 9rem 5rem; gap: .5rem; align-items: center; border-top: 1px solid var(--og-line); padding-block: .5rem; }
+  article button[aria-pressed='true'] { background: var(--sl-color-accent-low); }
+  article h2 { font-size: 1.06rem; letter-spacing: -.015em; font-weight: 500; }
+  article a { color: inherit; display: block; padding-block: .5rem; text-decoration: none; }
+  @media (max-width: 38rem) {
+    article { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; }
+    article button { grid-area: 1 / 2 / 3; }
+    article a { padding-block: .25rem; }
+  }
+</style>
+<script>
+  const search = document.querySelector<HTMLInputElement>('#search')!;
+  const category = document.querySelector<HTMLSelectElement>('#category')!;
+  const cards = document.querySelectorAll<HTMLElement>('[data-category]');
+  const catalog = new Map(Array.from(cards, card => [card.dataset.slug!, card] as const));
+  const selected = new Set(new URLSearchParams(location.search).getAll('play').filter(slug => catalog.has(slug)));
+  const notice = document.getElementById('notice')!;
+  const manual = document.querySelector<HTMLInputElement>('#manual')!;
+  const selection = document.getElementById('selection')!;
+  const copy = document.getElementById('copy')!;
+  function updateKit() {
+    const url = new URL('/playbooks/', location.origin);
+    manual.hidden = true;
+    selection.replaceChildren();
+    document.getElementById('kit')!.hidden = !selected.size;
+    for (const slug of selected) {
+      url.searchParams.append('play', slug);
+      const item = document.createElement('li');
+      const link = catalog.get(slug)!.querySelector('a')!;
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove ${link.textContent} from kit`);
+      remove.onclick = () => {
+        selected.delete(slug);
+        updateKit();
+        (selection.querySelector('button') ?? search).focus();
+      };
+      item.append(link.cloneNode(true), remove);
+      selection.append(item);
+    }
+    for (const [slug, card] of catalog) {
+      const button = card.querySelector('button')!;
+      button.textContent = selected.has(slug) ? '− Kit' : '+ Kit';
+      button.setAttribute('aria-pressed', String(selected.has(slug)));
+      button.setAttribute('aria-label', `${selected.has(slug) ? 'Remove from kit' : 'Add to kit'}: ${card.querySelector('a')!.textContent}`);
+      button.onclick = () => {
+        if (selected.has(slug)) selected.delete(slug);
+        else selected.add(slug);
+        updateKit();
+      };
+    }
+    history.replaceState(null, '', url);
+    manual.value = url.href;
+    notice.textContent = selected.size ? `Kit: ${selected.size}` : '';
+  }
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(manual.value);
+      notice.textContent = 'Kit link copied.';
+    } catch {
+      manual.hidden = false;
+      manual.select();
+      notice.textContent = 'Select Copy on your device.';
+    }
+  };
+  document.getElementById('clear')!.onclick = () => {
+    selected.clear();
+    updateKit();
+    search.focus();
+  };
+  updateKit();
+  function filter() {
+    let count = 0;
+    const term = search.value.toLowerCase().trim();
+    cards.forEach(card => {
+      card.hidden = (!!category.value && category.value !== card.dataset.category) ||
+        !card.querySelector('h2')!.textContent.toLowerCase().includes(term) && !card.dataset.description!.toLowerCase().includes(term);
+      if (!card.hidden) count++;
+    });
+    document.querySelector('#total')!.textContent = `${count} / ${cards.length}`;
+    document.getElementById('empty')!.hidden = count !== 0;
+  }
+  document.getElementById('reset')!.onclick = () => {
+    category.value = search.value = '';
+    filter();
+    search.focus();
+  };
+  search.oninput = category.onchange = filter;
+  filter();
+</script>

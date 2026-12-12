@@ -4,7 +4,7 @@ The Electron desktop app and Capacitor mobile apps ship the OpenGTM React workbe
 
 ## Downloads
 
-Get the [desktop preview](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24) or [mobile preview](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24). Each release lists its artifacts, signing status and SHA-256 checksums.
+Choose the newest `desktop-v` [desktop preview](https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Desktop&expanded=true) or `mobile-v` [mobile preview](https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Mobile&expanded=true). Each release lists its artifacts, signing status and SHA-256 checksums.
 
 | Client | Install and open |
 | --- | --- |
@@ -21,12 +21,20 @@ macOS, Linux and mobile clients connect to your OpenGTM HTTPS server. Windows al
 
 The [support matrices](../docs/src/content/docs/desktop-mobile/support.md) ([published copy](https://opengtm.palash.dev/desktop-mobile/support/)) list which devices, offline features, providers and backend versions are tested, and which are not.
 
+## Clean a list offline
+
+In source builds, choose **Clean CSV** from the launcher, Workspace menu or tray. **Ctrl+Shift+O** (**⌘⇧O** on Mac) brings the same tool window forward without changing your active workspace. No server, sign-in or WSL required.
+
+Drop one UTF-8 CSV or TSV, paste spreadsheet rows with headers, or try the sample. Choose the website column. **Save unique** keeps the first row per valid host; **Full report** includes duplicate references and rows to review. Exact Global 100 matches come from the bundled snapshot, not live verification. Files stay on this computer. **Clear** removes the current list from the window.
+
 ## Start on Windows
 
 1. Run the Windows x64 installer from the desktop release. The preview installer is unsigned. The **This computer** backend requires WSL 2.
 2. Open **OpenGTM → This computer**. On first use the app verifies the bundled archive and imports the private `OpenGTM-Desktop` WSL distribution. Allow space for both the installer and the expanded distribution. The end-user machine needs neither Docker nor a separately installed database, model, or language runtime.
 3. Create your administrator and workspace. **This computer** handles first-run authorization inside the local engine. The local API listens on `127.0.0.1:43123`.
 4. Use **Workspace → New connection window** to open another server. Each window has its own login session and destination. Closing the UI leaves jobs running. **Workspace → Stop local engine** drains the instance.
+
+Source builds restore the window size and position. Check the title for the current server. If automatic reconnect fails, **Stop reopening on launch** keeps the shortcut and saved session without retrying it next time.
 
 Click the OpenGTM icon in the Windows notification area to bring your workspace forward. In the workspace menu (…), enable **Keep in taskbar tray on close** to hide the final window and reopen it from the icon. Right-click the icon for a new connection window or **Quit**.
 
@@ -78,7 +86,7 @@ On desktop, choose **Quick chat** from the Workspace menu or the tray. Enable **
 
 ## Connect a desktop or phone
 
-Enter the origin of the server, for example `https://gtm.example.org`, then sign in with an account on that server. Browser-based self-hosting instructions are in the [repository guide](../../README.md#run-it). If the backend restricts CORS, include the origins you support in its comma-separated `CORS_ORIGINS`, alongside the website origin. Desktop uses `opengtm-app://workspace`, Android uses `https://localhost`, and iOS uses `capacitor://localhost`. The reverse proxy must pass API requests, events and WebSocket upgrades.
+Enter the origin of the server, for example `https://gtm.example.org`, then sign in with an account on that server. Browser-based self-hosting instructions are in the [repository guide](../../README.md#self-host-with-docker). If the backend restricts CORS, include the origins you support in its comma-separated `CORS_ORIGINS`, alongside the website origin. Desktop uses `opengtm-app://workspace`, Android uses `https://localhost`, and iOS uses `capacitor://localhost`. The reverse proxy must pass API requests, events and WebSocket upgrades.
 
 <p align="center">
   <img src="../../docs/assets/opengtm-desktop-connect.png" alt="Desktop connection picker titled Open a workspace, with This computer, Install on a server via SSH, and a Connect to a server field holding an example HTTPS address" width="820" />

@@ -1,3 +1,4 @@
+import Papa from "papaparse"
 import type { ImportResult, RecordImport, RecordKind } from "./records"
 
 export interface ImportColumn {
@@ -30,6 +31,95 @@ export async function readImportFile(file: File): Promise<string> {
 }
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value)
+
+export interface ImportColumnStats {
+  filled: number
+  markers: number
+  firstMarker?: number
+  ranges: number
+}
+export interface ImportProfile {
+  rows: number
+  columns: Map<string, ImportColumnStats>
+  markers: number
+  emptyColumns: number
+  possibleDelimiterMismatch: boolean
+}
+
+// Count across the entire file, not just the inspector's three samples. Never
+// use parsed values to build the request: numeric JSON IDs must stay exact.
+export function profileImport(text: string, json: boolean): ImportProfile {
+  const columns = new Map<string, ImportColumnStats>()
+  let rows = 0, markers = 0, possibleDelimiterMismatch = false
+  function addColumn(name: string) {
+    const stats = { filled: 0, markers: 0, ranges: 0 }
+    columns.set(name, stats)
+    return stats
+  }
+  function countValue(stats: ImportColumnStats, value: unknown) {
+    if (value == null || value === "") return
+    stats.filled++
+    if (typeof value !== "string") return
+    const token = value.trim()
+    if (/^(?:\[object Object\]|#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!))$/i.test(token)) {
+      stats.firstMarker ??= rows
+      stats.markers++
+      markers++
+    } else if (/^\d[\d,]*\s*(?:[-–—]\s*\d[\d,]*|\+)$/.test(token)) {
+      stats.ranges++
+    }
+  }
+  function nextRow(width: number) {
+    if (width > 256) throw new Error("Use up to 256 columns per row.")
+    if (++rows > 10000) throw new Error("Split the export into batches of up to 10,000 rows.")
+  }
+  if (json) {
+    const data: unknown = JSON.parse(text)
+    if (!Array.isArray(data)) throw new Error("JSON must be an array of row objects.")
+    for (const row of data) {
+      if (!object(row)) throw new Error("JSON must be an array of row objects.")
+      const keys = Object.keys(row)
+      nextRow(keys.length)
+      for (const name of keys) countValue(columns.get(name) ?? addColumn(name), row[name])
+    }
+  } else {
+    // Match encoding/csv: comma delimiter, CRLF normalized, skip blank lines
+    // but count a quoted empty record. Array mode preserves duplicate headers.
+    const csv = text.replaceAll("\r\n", "\n")
+    let fields: ImportColumnStats[] | undefined
+    let cursor = 0
+    Papa.parse<string[]>(csv, {
+      delimiter: ",",
+      newline: "\n",
+      fastMode: false,
+      step({ data, meta, errors }) {
+        const start = cursor
+        cursor = meta.cursor
+        if (errors.length) throw new Error(`Check the CSV quotes near record ${rows + 1}.`)
+        if (start === csv.length || csv[start] === "\n") return
+        if (!fields) {
+          if (data.length > 256) throw new Error("Use up to 256 CSV columns.")
+          possibleDelimiterMismatch = data.length === 1 && /[;\t]/.test(data[0])
+          fields = data.map((name, i) => {
+            if (!name.trim()) throw new Error(`Give column ${i + 1} a header and select the CSV again.`)
+            if (columns.has(name)) throw new Error(`Column ${i + 1} repeats a header. Rename it and select the CSV again.`)
+            return addColumn(name)
+          })
+          return
+        }
+        if (data.length !== fields.length)
+          throw new Error(`Data row ${rows + 1} has ${data.length} fields. Check the commas and quotes; expected ${fields.length}.`)
+        nextRow(data.length)
+        for (let i = 0; i < data.length; i++) countValue(fields[i], data[i])
+      }
+    })
+  }
+  if (!rows || !columns.size) throw new Error("Choose a file with columns and at least one data row.")
+  let emptyColumns = 0
+  for (const stats of columns.values()) if (!stats.filled) emptyColumns++
+  return { rows, columns, markers, emptyColumns, possibleDelimiterMismatch }
+}
+
 const count = (value: unknown): value is number =>
   typeof value === "number" &&
   Number.isSafeInteger(value) &&

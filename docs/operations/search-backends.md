@@ -1,12 +1,45 @@
 # Web search backends
 
-Search-driven enrichment (web_search, the sourcing scrapers, search-based providers) picks a backend in this order:
+- Collection and source health use keyless search through the browser service, then the configured
+  `SEARCH_FALLBACK_ORDER` engines. Most fallbacks require a key; Keenable also offers an opt-in public endpoint.
+- Provider `WebSearch` tries a SearXNG pool (`SEARXPOOL_URL`), then direct SearXNG (`SEARXNG_URL`),
+  then DDGS with the same `SEARCH_BACKENDS` selection. It does not use the collection API fallback chain.
 
-1. A SearXNG pool (`SEARXPOOL_URL`), then a direct SearXNG (`SEARXNG_URL`), when one is reachable.
-2. Keyless search through the browser service (ddgs fans a query out to `BROWSER_SEARCH_BACKENDS`, default
-   `duckduckgo, google, bing, brave, mojeek, yahoo`).
-3. Keyed engines, in `SEARCH_FALLBACK_ORDER` (SerpAPI, Bing, Google CSE, Brave, Serping, Serply, Firecrawl, Keenable),
-   used only when a key is configured.
+`SEARCH_BACKENDS` selects collection's keyless engines. `BROWSER_SEARCH_BACKENDS` is the service default
+for requests that omit their engine list. Both default to `duckduckgo, brave, mojeek, yahoo`.
+The installed DDGS version disables the Google and Bing text adapters. An unsupported selection does
+not authorize trying other engines. Use `auto` only if every available adapter is acceptable.
+
+## Restrict web discovery to one SearXNG instance
+
+Set `SEARCH_SEARX_ONLY=true` and an explicit `SEARXNG_URL` on the API and workers, then restart them.
+Use an operator-controlled HTTPS endpoint with JSON search enabled. Credentials, query strings and
+fragments are not accepted in the URL. No pool, DDGS, proxy manager or search API fallback is tried,
+even if the server is down or returns no matches. Collection skips the direct Maps and decision-maker
+browser adapters. External document catalog search is unavailable. The browser is optional for search;
+it is still needed for browser-based page extraction.
+
+By default the instance selects its own upstream engines. Set `SEARXPOOL_DEFAULT_ENGINES` explicitly
+to narrow them. **SearXNG can forward queries and log them.** Review its configuration. This is not
+offline mode: website visits, DNS, AI, other enrichment providers and destinations have separate
+egress paths. Restrict outbound network access independently for sensitive deployments.
+
+## Check live results without paying for a fallback
+
+Use the restricted settings above, or run your browser service with `BROWSER_SERVICE_URL` and
+`BROWSER_SERVICE_TOKEN` set. From `apps/backend-go`:
+
+```sh
+OPENGTM_LIVE_SOURCES=clutch,g2,indiamart go test -count=1 -v ./internal/collect -run '^TestLiveRegistrySources$'
+```
+
+This sends two fixed public company searches per source, not your records. It uses the restricted
+SearXNG route when selected, otherwise `SEARCH_BACKENDS`,
+but no search API keys, customer data, saved results, or upstream proxy settings. `all` includes
+opt-in directories and excludes LinkedIn and the generic contact-list query. A match means at least
+one qualifying link, not a verified company or contact. `best` is the larger of the two distinct
+link counts. An unavailable search with no positive evidence is **inconclusive**, not a zero.
+The test fails if nothing matches; inspect the individual rows for partial coverage.
 
 ## What to expect from keyless search
 
@@ -14,12 +47,11 @@ The keyless backends are public search pages. From a server or datacentre addres
 answers 429, Mojeek 403, DuckDuckGo 202 or a timeout. That is the engines' policy, not a bug here, and the product does
 not try to get around it (no fingerprint spoofing, no proxy rotation to defeat a block).
 
-**The honest answer is your own search API key or your own SearXNG instance.** Either one makes search reliable and
-is the only thing that fixes blocked keyless search:
+If keyless search is blocked, configure a fallback for the affected workflow:
 
 - Set one of the keys in `.env` (`SERPAPI_KEY`, `BRAVE_SEARCH_KEY`, `BING_SEARCH_KEY`, `GOOGLE_CSE_KEY` with `GOOGLE_CSE_ID`,
   `SERPINGAPI_API_KEY`, `SERPLY_API_KEY`, ...).
-- Or run SearXNG and set `SEARXNG_URL` (or `SEARXPOOL_URL` for a pool).
+- For provider `WebSearch`, run SearXNG and set `SEARXNG_URL` (or `SEARXPOOL_URL` for a pool).
 
 ## How the keyless path behaves when a backend says no
 

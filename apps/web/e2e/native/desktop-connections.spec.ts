@@ -109,6 +109,37 @@ test("a stale Mac shortcut can be removed without clearing another server or a s
   expect(requests).toEqual([stale + "/auth/setup/status"])
 })
 
+test("stopping a failed remote resume keeps the shortcut available for keyboard search", async ({ page }) => {
+  await desktop(page, false)
+  const origin = "https://offline.example.org"
+  await page.goto("/connections")
+  await page.evaluate(server => {
+    localStorage.setItem("opengtm.servers", JSON.stringify([
+      "https://one.example.org", "https://two.example.org", "https://three.example.org", server,
+    ]))
+    localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin: server, managed: false }))
+  }, origin)
+  const probes: string[] = []
+  page.on("request", request => {
+    if (request.url() === origin + "/auth/setup/status") probes.push(request.url())
+  })
+  await page.goto("/connections?resume=1")
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await page.getByRole("button", { name: "Stop reopening on launch" }).click()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem("opengtm.last-connection"))).toBeNull()
+  await page.reload()
+  const shortcut = page.getByRole("button", { name: origin, exact: true })
+  await expect(shortcut).toHaveCount(0)
+  await page.getByRole("button", { name: /Find all/ }).press("Enter")
+  const search = page.getByRole("searchbox")
+  await expect(search).toBeFocused()
+  await search.fill("OFFLINE")
+  await search.press("ArrowDown")
+  await expect(shortcut).toBeFocused()
+  expect(probes).toHaveLength(2)
+})
+
 test("a Windows user can stop a broken engine reopening without losing This computer", async ({ page }, testInfo) => {
   await desktop(page, true)
   await page.goto("/connections")

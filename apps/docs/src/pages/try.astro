@@ -1,0 +1,156 @@
+---
+import Workbench from '../layouts/Workbench.astro';
+import CopyText from '../components/CopyText.astro';
+import { accounts } from '../lib/accounts';
+const sectors = [...new Set(accounts.map(row => row.sector))].sort();
+---
+<Workbench title="Explore the Global 100 research demo" description="Explore saved company profiles, inspect the evidence and edit a sample introduction. No installation, account or API key.">
+  <h1>Global 100</h1>
+  <p class="intro">Check a source, edit a draft, share the example. {accounts[0].year} snapshot · No live lookups or sends.</p>
+  <noscript>Enable JavaScript to search and edit the examples.</noscript>
+  <div class="split" id="explorer" data-accounts={JSON.stringify(accounts)}>
+    <section class="stack" aria-label="Find a company">
+      <div class="filters">
+        <label>Search<input id="search" type="search" placeholder="Company…" autocomplete="off" /></label>
+        <label>Sector<select id="sector"><option value="">All sectors</option>{sectors.map(sector => <option>{sector}</option>)}</select></label>
+      </div>
+      <div class="actions">
+        <label class="brief-filter"><input type="checkbox" id="briefs" /> With drafts</label>
+        <small role="status" id="count"></small>
+      </div>
+      <a class="skip" href="#detail">Skip to selected company</a>
+      <div id="list" class="list">
+        {accounts.map(row => (
+          <button type="button" data-domain={row.domain}>
+            <span><strong>{row.name}</strong><small>{row.domain}</small></span>
+            {row.brief && <span class="badge">Draft</span>}
+          </button>
+        ))}
+      </div>
+      <p id="empty" hidden>No matching accounts in this snapshot. <button id="reset">Clear filters</button></p>
+      <div class="actions">
+        <button id="export">Export CSV</button>
+        <a href="/tools/clean-company-list/">Clean CSV</a>
+      </div>
+    </section>
+    <article class="panel stack" id="detail" tabindex="-1" aria-labelledby="company" hidden>
+      <p class="eyebrow" id="sector-label"></p>
+      <h2 id="company" aria-live="polite"></h2>
+      <p id="description"></p>
+      <p class="hint" id="facts"></p>
+      <a id="source" target="_blank" rel="noreferrer"></a>
+      <div class="stack" id="research">
+        <details><summary>Research angle</summary>
+          <p id="teams"></p>
+          <p id="hypothesis"></p>
+        </details>
+        <a id="evidence" target="_blank" rel="noreferrer"></a>
+        <label>Draft · unsaved<textarea id="draft" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+        <div class="actions"><CopyText target="draft" label="Copy draft" /><button id="restore">Reset</button></div>
+      </div>
+      <p id="no-brief">No draft. <button id="show-briefs">Browse drafts</button></p>
+      <div class="actions">
+        <input type="hidden" id="share" />
+        <CopyText target="share" label="Copy example link" />
+        <small>Links exclude edits.</small>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/getting-started/quickstart/">Self-host OpenGTM</a>
+        <a href="/playbooks/pre-call-account-briefs/">Pre-call playbook →</a>
+      </div>
+    </article>
+  </div>
+</Workbench>
+<style>
+  .filters { display: grid; grid-template-columns: 1.2fr 1fr; gap: .7rem; }
+  .filters label { min-width: 0; }
+  .brief-filter { display: flex; align-items: center; gap: .5rem; }
+  .brief-filter input { margin: 0; width: 1.15rem; height: 1.15rem; min-height: 0; accent-color: var(--action); }
+  #count { margin-left: auto; }
+  .list { max-height: 31rem; overflow-y: auto; padding: .3rem; border-block: 1px solid var(--og-line); }
+  .list button { display: flex; width: 100%; align-items: center; justify-content: space-between; text-align: left; border: 1px solid transparent; gap: .4rem; overflow-wrap: anywhere; }
+  .list button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--og-run); }
+  .list small, article > small, article a { display: block; }
+  .badge { font: .75rem var(--sl-font-mono); color: var(--sl-color-accent-high); }
+  #research { padding-block: 1rem; border-block: 1px solid var(--og-line); }
+  #research a { display: inline-block; }
+  @media (max-width:46rem) { .list { max-height: 10rem; } }
+</style>
+<script>
+  import type { Account } from '../lib/accounts';
+  import { downloadCsv } from '../lib/download';
+  import Papa from 'papaparse';
+  const byId = (id: string) => document.getElementById(id)!;
+  const accounts: Account[] = JSON.parse(byId('explorer').dataset.accounts!);
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#list button'));
+  const search = byId('search') as HTMLInputElement;
+  const sector = byId('sector') as HTMLSelectElement;
+  const briefs = byId('briefs') as HTMLInputElement;
+  const draft = byId('draft') as HTMLTextAreaElement;
+  const share = byId('share') as HTMLInputElement;
+  const edits = new Map<string, string>();
+  const requested = new URLSearchParams(location.search).get('account');
+  let selected = accounts.find(row => row.domain === requested) ?? accounts[0];
+
+  function display(row: Account) {
+    selected = row;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.domain === row.domain));
+    byId('company').textContent = row.name;
+    byId('sector-label').textContent = `${row.sector} / ${row.country}`;
+    byId('description').textContent = row.description;
+    byId('facts').textContent = `${row.industry} · ${row.employees.toLocaleString()} employees`;
+    const source = byId('source') as HTMLAnchorElement;
+    source.href = row.source;
+    source.textContent = 'Fortune ↗';
+    byId('research').hidden = !row.brief;
+    byId('no-brief').hidden = !!row.brief;
+    if (row.brief) {
+      byId('teams').textContent = row.brief.teams;
+      byId('hypothesis').textContent = `Hypothesis: ${row.brief.hypothesis}`;
+      const evidence = byId('evidence') as HTMLAnchorElement;
+      evidence.href = row.brief.source;
+      evidence.textContent = `Source · ${row.brief.date} ↗`;
+      draft.value = edits.get(row.domain) ?? row.brief.draft ?? '';
+    }
+    const url = new URL('/try/', location.origin);
+    url.searchParams.set('account', row.domain);
+    share.value = url.href;
+    if (location.search !== url.search) history.replaceState(null, '', url);
+  }
+
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    const visible = accounts.filter((row, index) => {
+      const match = (!briefs.checked || !!row.brief) && (!sector.value || row.sector === sector.value) &&
+        [row.name, row.domain, row.country, row.industry].some(value => value.toLowerCase().includes(query));
+      buttons[index].hidden = !match;
+      return match;
+    });
+    const download = byId('export') as HTMLButtonElement;
+    download.disabled = !visible.length;
+    download.onclick = () => downloadCsv('opengtm-accounts.csv', Papa.unparse(visible.map(row => ({
+      company: row.name, website: row.domain, industry: row.industry, sector: row.sector,
+      country: row.country, employees: row.employees, description: row.description,
+      source_url: row.source, research_source_url: row.brief?.source ?? '', snapshot_year: row.year,
+    })), { escapeFormulae: true }));
+    byId('count').textContent = `${visible.length} of ${accounts.length}`;
+    byId('empty').hidden = visible.length > 0;
+    byId('list').hidden = byId('detail').hidden = !visible.length;
+    if (visible.length) {
+      display(visible.includes(selected) ? selected : visible[0]);
+      const current = buttons[accounts.indexOf(selected)];
+      byId('list').scrollTop = current.offsetTop - buttons[accounts.indexOf(visible[0])].offsetTop;
+    }
+  }
+  buttons.forEach((button, index) => button.onclick = () => display(accounts[index]));
+  draft.oninput = () => edits.set(selected.domain, draft.value);
+  byId('restore').onclick = () => { edits.delete(selected.domain); display(selected); };
+  search.oninput = sector.onchange = briefs.onchange = filter;
+  for (const id of ['reset', 'show-briefs']) byId(id).onclick = () => {
+    sector.value = search.value = '';
+    briefs.checked = id === 'show-briefs';
+    filter();
+    search.focus();
+  };
+  filter();
+</script>

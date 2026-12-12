@@ -29,6 +29,7 @@ import { useRole } from "@/lib/automation-hooks"
 import { useTaskAction, clearTasks } from "@/lib/task-actions"
 import { ErrorState } from "@/components/states"
 import { NativeSelect } from "@/components/ui/native-select"
+import { SectionDisclosure } from "@/components/section-disclosure"
 
 // ── Status Helpers ───────────────────────────────────────────────
 
@@ -105,51 +106,100 @@ function ResearchPlaybooksPanel({ open }: { open: boolean }) {
     if (!name.trim() || steps.some(step => !step.name.trim() || step.prompt_template.trim().length < 10)) return
     try {
       const saved = await create.mutateAsync({ name: name.trim(), prompt_template: steps[0].prompt_template.trim(), steps, description: "Reusable multi-step account research play", max_steps: 4, cell_budget_usd: 0.10 })
-      setSelectedId(saved.id); setName(""); toast.success("Research playbook created")
+      setSelectedId(saved.id); setName(""); toast.success("Playbook created")
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create playbook") }
   }
   const run = async () => {
     if (!selectedId || !audienceId) return
     try {
       const started = await launch.mutateAsync({ id: selectedId, audience_id: audienceId, max_members: maxMembers })
-      setSelectedRunId(started.id); toast.success("Audience research queued")
+      setSelectedRunId(started.id); toast.success("Research queued")
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not start playbook") }
   }
   const saveSchedule = async () => {
     if (!selectedId) return
     try {
       await patchPlaybook.mutateAsync({ id: selectedId, body: { schedule_audience_id: scheduleEnabled ? audienceId : null, schedule_interval_minutes: scheduleEnabled ? scheduleMinutes : null } })
-      toast.success(scheduleEnabled ? "Recurring playbook scheduled" : "Playbook schedule disabled")
+      toast.success(scheduleEnabled ? "Schedule saved" : "Schedule disabled")
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save schedule") }
   }
     const retrySelectedRun = async () => {
     if (!selectedRunId) return
     try {
       await retryRun.mutateAsync()
-      toast.success("Retrying failed profiles in this run")
+      toast.success("Retrying failed profiles")
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not retry playbook run") }
     }
     const cancelSelectedRun = async () => {
       if (!selectedRunId) return
       try {
         await cancelRun.mutateAsync()
-        toast.success("Playbook run cancelled; completed profiles were preserved")
+        toast.success("Run cancelled. Completed profiles kept.")
       } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel playbook run") }
     }
 
   return <div id="task-playbooks" hidden={!open}>
     {open && <div className="grid gap-3 px-3 pb-4 xl:grid-cols-[1fr_1fr]">
-      {!!capabilities.length && <div className="flex flex-wrap gap-2 xl:col-span-2">{capabilities.map(capability => <Badge key={capability.id} variant={capability.maturity === "supported" ? "default" : "secondary"} title={capability.features.join(", ")}>{capability.id.replaceAll("_", " ")} · {capability.maturity}</Badge>)}</div>}
+      {!!capabilities.length && <div className="xl:col-span-2">
+        <SectionDisclosure label="Capabilities">
+          <div className="flex flex-wrap gap-2">{capabilities.map(capability => <Badge key={capability.id} variant={capability.maturity === "supported" ? "default" : "secondary"} title={capability.features.join(", ")}>{capability.id.replaceAll("_", " ")} · {capability.maturity}</Badge>)}</div>
+        </SectionDisclosure>
+      </div>}
       <Card><CardContent className="space-y-3 p-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <NativeSelect aria-label="Research playbook" value={selectedId ?? ""} onChange={e => { setSelectedId(e.target.value || null); setSelectedRunId(null) }}><option value="">Select playbook</option>{playbooks.data?.map(p => <option key={p.id} value={p.id}>{p.name} · v{p.version}</option>)}</NativeSelect>
           <NativeSelect aria-label="Target audience" value={audienceId} onChange={e => setAudienceId(e.target.value)}><option value="">Select audience</option>{audiences.data?.map(a => <option key={a.id} value={a.id}>{a.name} ({a.member_count})</option>)}</NativeSelect>
           <div className="flex gap-1"><Input aria-label="Maximum profiles" type="number" min={1} max={1000} value={maxMembers} onChange={e => setMaxMembers(Math.max(1, Math.min(1000, Number(e.target.value))))} className="h-8 w-20" /><Button size="sm" className="h-8" disabled={!selectedId || !audienceId || launch.isPending} onClick={run}><Send className="mr-1 size-3" />Run</Button></div>
         </div>
-        {selectedId && <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-xs"><CalendarClock className="size-4 text-muted-foreground" /><label className="flex items-center gap-2"><input type="checkbox" checked={scheduleEnabled} onChange={e => setScheduleEnabled(e.target.checked)} className="size-4" /> Recurring</label><Input aria-label="Schedule interval minutes" type="number" min={15} max={10080} value={scheduleMinutes} onChange={e => setScheduleMinutes(Math.max(15, Math.min(10080, Number(e.target.value))))} disabled={!scheduleEnabled} className="h-8 w-28" /><span className="text-muted-foreground">minutes · current audience</span><Button size="sm" variant="outline" className="ml-auto h-8" disabled={scheduleEnabled && !audienceId || patchPlaybook.isPending} onClick={saveSchedule}>{patchPlaybook.isPending && <Loader2 className="size-3 animate-spin" />} Save schedule</Button>{selectedPlaybook?.next_run_at && <span className="w-full text-xs text-muted-foreground">Next run {new Date(selectedPlaybook.next_run_at).toLocaleString()}</span>}</div>}
-        <div className="rounded-md border p-2"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-medium">Compose multi-step playbook</p><Button size="sm" variant="ghost" className="h-7" disabled={steps.length >= 8} onClick={() => setSteps(current => [...current, { key: `step_${Date.now()}`, name: `Step ${current.length + 1}`, prompt_template: "Research the next question using prior step outputs and cite evidence.", output_format: "text" as const }])}><Plus className="size-3" /> Step</Button></div><Input value={name} onChange={e => setName(e.target.value)} placeholder="Playbook name" className="mb-2 h-8" /><div className="max-h-80 space-y-2 overflow-y-auto">{steps.map((step, index) => <div key={`${step.key}-${index}`} className="rounded-md border bg-muted/20 p-2"><div className="mb-1 flex items-center gap-2"><GripVertical className="size-3 text-muted-foreground" /><Input aria-label={`Step ${index + 1} name`} value={step.name} onChange={e => setSteps(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: e.target.value } : item))} className="h-7" /><code className="text-xs text-muted-foreground">{`{${step.key}}`}</code>{steps.length > 1 && <Button aria-label={`Remove step ${index + 1}`} size="sm" variant="ghost" className="size-7 p-0" onClick={() => setSteps(current => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-3" /></Button>}</div><Textarea aria-label={`Step ${index + 1} prompt`} value={step.prompt_template} onChange={e => setSteps(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt_template: e.target.value } : item))} rows={2} className="text-xs" /></div>)}</div><div className="mt-2 flex items-center justify-between"><p className="text-xs text-muted-foreground">Reference profile fields and prior outputs by {"{key}"}. $0.10 total cap/profile.</p><Button size="sm" variant="outline" disabled={!name.trim() || create.isPending || steps.some(step => !step.name.trim() || step.prompt_template.trim().length < 10)} onClick={add}>Create {steps.length}-step play</Button></div></div>
+        {selectedId && <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-xs">
+          <CalendarClock className="size-4 text-muted-foreground" />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={scheduleEnabled} onChange={e => setScheduleEnabled(e.target.checked)} className="size-4" /> Repeat every</label>
+          <Input aria-label="Schedule interval minutes" type="number" min={15} max={10080} value={scheduleMinutes} onChange={e => setScheduleMinutes(Math.max(15, Math.min(10080, Number(e.target.value))))} disabled={!scheduleEnabled} className="h-8 w-28" />
+          <span className="text-muted-foreground">min · current audience</span>
+          <Button size="sm" variant="outline" className="ml-auto h-8" disabled={scheduleEnabled && !audienceId || patchPlaybook.isPending} onClick={saveSchedule}>{patchPlaybook.isPending && <Loader2 className="size-3 animate-spin" />} Save schedule</Button>
+          {selectedPlaybook?.next_run_at && <span className="w-full text-xs text-muted-foreground">Next: {new Date(selectedPlaybook.next_run_at).toLocaleString()}</span>}
+        </div>}
+        <SectionDisclosure label="New playbook · $0.10 max/profile">
+          <div className="mb-2 flex items-center gap-2">
+            <Input aria-label="Playbook name" value={name} onChange={e => setName(e.target.value)} placeholder="Playbook name" className="h-8" />
+            <Button size="sm" variant="ghost" className="h-7" disabled={steps.length >= 8} onClick={() => setSteps(current => [...current, { key: `step_${Date.now()}`, name: `Step ${current.length + 1}`, prompt_template: "Research the next question using prior step outputs and cite evidence.", output_format: "text" as const }])}><Plus className="size-3" /> Step</Button>
+          </div>
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {steps.map((step, index) => <div key={`${step.key}-${index}`} className="rounded-md border bg-muted/20 p-2">
+              <div className="mb-1 flex items-center gap-2">
+                <GripVertical className="size-3 text-muted-foreground" />
+                <Input aria-label={`Step ${index + 1} name`} value={step.name} onChange={e => setSteps(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: e.target.value } : item))} className="h-7" />
+                <code className="text-xs text-muted-foreground">{`{${step.key}}`}</code>
+                {steps.length > 1 && <Button aria-label={`Remove step ${index + 1}`} size="sm" variant="ghost" className="size-7 p-0" onClick={() => setSteps(current => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-3" /></Button>}
+              </div>
+              <Textarea aria-label={`Step ${index + 1} prompt`} value={step.prompt_template} onChange={e => setSteps(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt_template: e.target.value } : item))} rows={2} className="text-xs" />
+            </div>)}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{"{key}"} = profile field or earlier result</p>
+            <Button size="sm" variant="outline" disabled={!name.trim() || create.isPending || steps.some(step => !step.name.trim() || step.prompt_template.trim().length < 10)} onClick={add}>Create ({steps.length} {steps.length === 1 ? "step" : "steps"})</Button>
+          </div>
+        </SectionDisclosure>
       </CardContent></Card>
-      <Card><CardContent className="p-3"><div className="mb-2 flex items-center gap-2"><div className="flex flex-1 gap-2 overflow-x-auto">{runRows.map(run => <button key={run.id} onClick={() => setSelectedRunId(run.id)} className={cn("shrink-0 rounded-md border px-2 py-1 text-xs", selectedRunId === run.id && "border-primary bg-primary/5")}><span className="font-medium">{run.status}</span> · {run.succeeded}/{run.attempted}</button>)}{runs.hasNextPage && <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" disabled={runs.isFetchingNextPage} onClick={() => runs.fetchNextPage()}>{runs.isFetchingNextPage && <Loader2 className="mr-1 size-3 animate-spin" />}Older runs</Button>}</div>{selectedRun && ["pending", "running"].includes(selectedRun.status) && <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={cancelRun.isPending} onClick={cancelSelectedRun}>{cancelRun.isPending ? <Loader2 className="mr-1 size-3 animate-spin" /> : <StopCircle className="mr-1 size-3" />}Cancel</Button>}{selectedRun && ["failed", "completed_with_errors", "cancelled"].includes(selectedRun.status) && <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={retryRun.isPending} onClick={retrySelectedRun}>{retryRun.isPending ? <Loader2 className="mr-1 size-3 animate-spin" /> : <RefreshCw className="mr-1 size-3" />}Retry unfinished</Button>}</div><div className="max-h-48 space-y-2 overflow-y-auto">{resultRows.map(result => <div key={result.id} className="rounded-md border p-2"><div className="flex items-center gap-2"><a href={`/leads/${result.lead_id}`} className="text-xs font-medium hover:underline">Lead {result.lead_id}</a><ExternalLink className="size-3" /><Badge variant={result.status === "success" ? "default" : "secondary"} className="text-xs">{result.status}</Badge></div><p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">{result.value || result.error || "Waiting…"}</p></div>)}{results.hasNextPage && <Button size="sm" variant="outline" className="w-full" disabled={results.isFetchingNextPage} onClick={() => results.fetchNextPage()}>{results.isFetchingNextPage && <Loader2 className="mr-1 size-3 animate-spin" />}Load more results</Button>}{selectedRunId && !results.isLoading && !resultRows.length && <p className="py-8 text-center text-xs text-muted-foreground">Results will appear as profiles complete.</p>}{!selectedRunId && <p className="py-8 text-center text-xs text-muted-foreground">Run a playbook to inspect evidence-backed profile results.</p>}</div></CardContent></Card>
+      <Card><CardContent className="p-3">
+        <div className="mb-2 flex items-center gap-2">
+          <div className="flex flex-1 gap-2 overflow-x-auto">
+            {runRows.map(run => <button key={run.id} onClick={() => setSelectedRunId(run.id)} className={cn("shrink-0 rounded-md border px-2 py-1 text-xs", selectedRunId === run.id && "border-primary bg-primary/5")}><span className="font-medium">{run.status}</span> · {run.succeeded}/{run.attempted}</button>)}
+            {runs.hasNextPage && <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" disabled={runs.isFetchingNextPage} onClick={() => runs.fetchNextPage()}>{runs.isFetchingNextPage && <Loader2 className="mr-1 size-3 animate-spin" />}Older runs</Button>}
+          </div>
+          {selectedRun && ["pending", "running"].includes(selectedRun.status) && <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={cancelRun.isPending} onClick={cancelSelectedRun}>{cancelRun.isPending ? <Loader2 className="mr-1 size-3 animate-spin" /> : <StopCircle className="mr-1 size-3" />}Cancel</Button>}
+          {selectedRun && ["failed", "completed_with_errors", "cancelled"].includes(selectedRun.status) && <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={retryRun.isPending} onClick={retrySelectedRun}>{retryRun.isPending ? <Loader2 className="mr-1 size-3 animate-spin" /> : <RefreshCw className="mr-1 size-3" />}Retry unfinished</Button>}
+        </div>
+        <div className="max-h-48 space-y-2 overflow-y-auto">
+          {resultRows.map(result => <div key={result.id} className="rounded-md border p-2">
+            <div className="flex items-center gap-2"><a href={`/leads/${result.lead_id}`} className="text-xs font-medium hover:underline">Lead {result.lead_id}</a><ExternalLink className="size-3" /><Badge variant={result.status === "success" ? "default" : "secondary"} className="text-xs">{result.status}</Badge></div>
+            <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">{result.value || result.error || "Waiting…"}</p>
+          </div>)}
+          {results.hasNextPage && <Button size="sm" variant="outline" className="w-full" disabled={results.isFetchingNextPage} onClick={() => results.fetchNextPage()}>{results.isFetchingNextPage && <Loader2 className="mr-1 size-3 animate-spin" />}More results</Button>}
+          {selectedRunId && !results.isLoading && !resultRows.length && <p className="py-8 text-center text-xs text-muted-foreground">No results yet</p>}
+          {!selectedRunId && <p className="py-8 text-center text-xs text-muted-foreground">No run selected</p>}
+        </div>
+      </CardContent></Card>
     </div>}
   </div>
 }
@@ -362,7 +412,7 @@ export default function AgentsPage() {
             <div className="text-center py-16 space-y-3">
               <Zap className="size-12 mx-auto text-muted-foreground/20" />
               <p className="text-sm text-muted-foreground">
-                {filter !== "all" ? "No tasks match this filter" : canEdit ? "No tasks yet." : "No tasks yet."}
+                {filter !== "all" ? "No matching tasks" : "No tasks yet"}
               </p>
             </div>
           ) : view === "list" ? (

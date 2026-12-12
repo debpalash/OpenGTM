@@ -113,7 +113,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
     dirty: dirty || !!unknown,
     busy,
     message: unknown
-      ? "A provider save outcome is unknown. Leaving discards this draft, but does not undo any saved settings."
+      ? "Save unconfirmed. Leaving discards only the draft, not saved settings."
       : undefined
   })
   const qc = useQueryClient()
@@ -203,7 +203,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
       setReceipt(
         kind === "default"
           ? `${provider.name} is the default provider.`
-          : "Changes saved. Connection has not been tested."
+          : "Saved. Connection untested."
       )
       toast.success(
         kind === "default"
@@ -250,21 +250,21 @@ export function ProviderCard({ provider }: { provider: Provider }) {
       if (unknown.kind === "default") {
         setUnknown(null)
         if (current.default_provider === provider.id) {
-          setReceipt(`${provider.name} is currently the default provider.`)
+          setReceipt(`${provider.name} is the default provider.`)
         } else
           setReceipt(
-            "Current settings loaded. This provider is not the default. Setting it again is a new request."
+            "Not the default. Retrying sends a new request."
           )
       } else if (unknown.hasKey) {
         setReceipt(
-          "Current settings loaded. The API key cannot be verified from its masked value. Saving a new key explicitly replaces the saved key."
+          "Masked keys can’t be verified. Saving a new key replaces the stored key."
         )
       } else {
         setUnknown(null)
         setReceipt(
           draft.dirty || apiKey
-            ? "Saved settings loaded. Your unsaved changes are kept."
-            : "Saved settings match your draft. Connection has not been tested."
+            ? "Settings loaded. Draft kept."
+            : "Saved settings match. Connection untested."
         )
       }
     } catch (error) {
@@ -311,7 +311,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 type={showKey ? "text" : "password"}
                 placeholder={
                   provider.api_key_masked ||
-                  (provider.configured && !baseURLEditable ? "Saved key" : "Enter API key...")
+                  (provider.configured && !baseURLEditable ? "Saved key" : undefined)
                 }
                 autoComplete="new-password"
                 spellCheck={false}
@@ -378,7 +378,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 id={`provider-${provider.id}-base-url-help`}
                 className="text-xs text-muted-foreground break-words"
               >
-                Enter the OpenAI-compatible endpoint, including /v1. A model ID is required.
+                OpenAI-compatible URL with /v1. Model ID required.
                 {(baseUrl !== baseUrlDraft.baseline || unknown) && baseUrlDraft.baseline &&
                   ` Saved base URL: ${baseUrlDraft.baseline}.`}
               </p>
@@ -404,7 +404,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 setTestResult(null)
                 setReceipt("")
               }}
-              placeholder={provider.default_model || "Enter model ID"}
+              placeholder={provider.default_model ? undefined : "Model ID"}
               aria-describedby={`provider-${provider.id}-model-help`}
               className="text-xs"
             />
@@ -480,15 +480,14 @@ export function ProviderCard({ provider }: { provider: Provider }) {
 
           <p className="text-xs text-muted-foreground">
             {unknown
-              ? "Resolve the previous save before testing. "
-              : dirty ? "Save changes before testing. " : ""}
+              ? "Check the last save before testing. "
+              : dirty ? "Save before testing. " : ""}
             Provider tests may incur charges.
           </p>
           {unknown && (
             <div className="space-y-2 rounded-md border bg-muted/30 p-2">
               <p className="text-xs">
-                Check saved settings before deciding whether to save again.
-                Discarding a draft does not undo settings already saved.
+                Check before retrying. Discarding won’t undo a save.
               </p>
               <Button
                 variant="outline"
@@ -516,7 +515,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           )}
           {!canManage && (
             <p role="status" className="text-xs text-muted-foreground">
-              View only. An instance admin manages provider settings.
+              View only. Instance admins can edit.
               {dirty
                 ? " Your draft is kept."
                 : ""}
@@ -562,8 +561,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           <DialogHeader>
             <DialogTitle>Discard provider draft?</DialogTitle>
             <DialogDescription>
-              Discard the draft for {provider.name}. Any settings already saved
-              remain in effect; this does not undo an earlier save.
+              Saved settings for {provider.name} won’t change.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -590,7 +588,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 setTestResult(null)
                 setShowKey(false)
                 setReceipt(
-                  "Draft discarded. Any settings already saved remain in effect."
+                  "Draft discarded. Saved settings unchanged."
                 )
                 void qc.invalidateQueries({ queryKey: queryKeys.providers })
               }}

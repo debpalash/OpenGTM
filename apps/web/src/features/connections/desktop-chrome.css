@@ -29,10 +29,44 @@ body:has(.desktop-caption[data-mac="true"]) {
   color: var(--foreground);
 }
 body:has(.gtm-topbar) .desktop-caption-drag { display: none; }
+/* Reserve the same space in the signed-in toolbar that the fixed caption uses. */
+body:has(.desktop-caption-server) {
+  --caption-server-width: clamp(88px, 25vw - 100px, 220px);
+}
+.desktop-caption-server { display: none; }
+body:has(.gtm-topbar) .desktop-caption-server {
+  display: block;
+  position: fixed;
+  top: 0;
+  right: calc(var(--caption-right) + 42px);
+  z-index: 29;
+  max-width: calc(var(--caption-server-width) - 4px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: .75rem;
+  line-height: var(--gtm-toolbar-height);
+  color: var(--muted-foreground);
+  app-region: no-drag;
+}
+body:has(.gtm-topbar) .desktop-caption button {
+  top: calc((var(--gtm-toolbar-height) - 32px) / 2);
+}
 body:has(.desktop-caption) .gtm-topbar {
   min-height: 36px;
-  padding-right: calc(var(--caption-right) + 46px);
+  padding-right: calc(var(--caption-right) + 46px + var(--caption-server-width, 0px));
   app-region: drag;
+}
+body:has(.desktop-caption) .gtm-current-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 860px) {
+  body:has(.desktop-caption) .gtm-topbar { gap: 2px; }
+}
+@media (max-width: 767px) {
+  /* The sidebar no longer sits below the Mac window controls. */
+  body:has(.desktop-caption[data-mac="true"]) .gtm-topbar { padding-left: 86px; }
 }
 body:has(.desktop-caption) .gtm-topbar :is(button, a, input, [role="status"], [role="button"]) {
   app-region: no-drag;

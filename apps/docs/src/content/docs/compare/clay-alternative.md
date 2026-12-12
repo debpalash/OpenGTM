@@ -9,10 +9,15 @@ outbound workflows while retaining control of infrastructure, data, and keys.
 
 ## The short answer
 
-Choose OpenGTM when self-hosting, BYOK provider access, auditable cell
-provenance, API access, and explicit spend ceilings matter more than a fully
-managed service. Choose a managed platform when you prefer vendor-operated
-infrastructure, bundled data credits, and a larger polished integration catalog.
+Choose OpenGTM if you want to run the database, inspect the code and own the
+deployment. Choose Clay if you want managed infrastructure and bundled data
+credits. [Clay's free plan](https://www.clay.com/pricing) also lists waterfalls
+and bring-your-own keys. Neither feature alone is a reason to switch.
+
+[Clay shares table structures with one sample row](https://university.clay.com/docs/workbook-table-sharing-guide).
+OpenGTM's [public playbooks](/playbooks/) share built-in recipes only, without
+customer rows or your edits. Preview the columns and check the version installed
+on your server before creating a workbook.
 
 ## Comparison
 
@@ -22,7 +27,7 @@ infrastructure, bundled data credits, and a larger polished integration catalog.
 | Is the source available? | Yes, AGPLv3 | Usually proprietary |
 | Who holds provider keys? | You | Vendor, BYOK, or both |
 | Can I inspect cost before a run? | Yes, with a per-column estimate | Varies |
-| Can I set a hard spend ceiling? | Yes | Varies |
+| Does an estimate cap every charge? | No. Review unpriced providers and separate model or destination fees. | Varies |
 | Are API, webhooks, and MCP plan-gated? | No | Often plan-dependent |
 | Is every integration equally mature? | No; see the roadmap | Varies by vendor |
 | Who operates upgrades and backups? | You | The vendor |
@@ -49,6 +54,7 @@ compliance. Read the [production guide](/self-hosting/production/) and
 
 ## Try the zero-key demo
 
-The Docker quickstart seeds a populated workbook backed by free, no-key
-providers. Follow the [installation guide](/getting-started/quickstart/) and
-inspect cell provenance and spend controls before connecting paid providers.
+[Explore the Global 100 snapshot](/try/) or [clean a CSV](/tools/clean-company-list/)
+in your browser. After [installation](/getting-started/quickstart/), the
+25-company sample starts with names and websites, not completed enrichment.
+Use the separate Global 100 demo for saved research and drafts.

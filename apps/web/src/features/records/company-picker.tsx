@@ -29,7 +29,7 @@ export function CompanyPicker({
     <div className="record-company-picker">
       <Field
         label="Search companies"
-        description="Search the full company collection; shows up to 20 matches."
+        description="Up to 20 matches across all companies."
       >
         {(control) => (
           <Input
@@ -48,8 +48,8 @@ export function CompanyPicker({
         label="Current company"
         description={
           knownEmployer
-            ? "To remove the current employer, choose End current employment below."
-            : "An employer can be added later; a role may exist on its own."
+            ? "To remove this employer, choose End current employment."
+            : "You can save a role without an employer."
         }
       >
         {(control) => (
@@ -93,7 +93,7 @@ export function CompanyPicker({
         </p>
       )}
       {!query.isFetching && !query.isError && query.data?.total === 0 && (
-        <p>No companies match this search.</p>
+        <p>No matching companies.</p>
       )}
     </div>
   )

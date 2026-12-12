@@ -3,6 +3,7 @@ package leadweb
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,20 +44,30 @@ type SearchOptions struct {
 	NoProxy    bool
 }
 
-// KeyedConfigured reports whether an opt-in API fallback can search without
-// the browser sidecar. It does not expose keys or configuration details.
-func (s *Searcher) KeyedConfigured() bool {
-	return s != nil && s.keyed != nil && len(s.keyed.Configured()) > 0
+// CanSearchWithoutBrowser reports whether a search route exists without DDGS.
+func (s *Searcher) CanSearchWithoutBrowser() bool {
+	return s != nil && (s.cfg.SearxOnly || s.keyed != nil && len(s.keyed.Configured()) > 0)
 }
+
+// SearxOnly also gates discovery adapters that bypass the shared searcher.
+func (s *Searcher) SearxOnly() bool { return s.cfg.SearxOnly }
 
 // Text is a web search; news is News. Failures degrade to an empty result.
 func (s *Searcher) Text(ctx context.Context, query string, o SearchOptions) []Hit {
-	return s.run(ctx, "text", query, o)
+	hits, _ := s.run(ctx, "text", query, o, s.cfg.CacheEnabled)
+	return hits
+}
+
+// ProbeText runs a fresh search with the same engine preferences and backoff
+// as collection. A transport failure isn't evidence that a source is empty.
+func (s *Searcher) ProbeText(ctx context.Context, query string, n int) ([]Hit, error) {
+	return s.run(ctx, "text", query, SearchOptions{MaxResults: n}, false)
 }
 
 // News is a news search (no keyed fallback, as legacy).
 func (s *Searcher) News(ctx context.Context, query string, o SearchOptions) []Hit {
-	return s.run(ctx, "news", query, o)
+	hits, _ := s.run(ctx, "news", query, o, s.cfg.CacheEnabled)
+	return hits
 }
 
 func backendList(b string) []string {
@@ -81,42 +92,58 @@ func (s *Searcher) attempts(proxy browserclient.ProxyURL) []browserclient.ProxyU
 			}
 		}
 	}
-	if len(seq) == 0 {
-		seq = []browserclient.ProxyURL{""}
-	}
 	return seq
 }
 
-func (s *Searcher) run(ctx context.Context, method, query string, o SearchOptions) []Hit {
+func (s *Searcher) run(ctx context.Context, method, query string, o SearchOptions, cache bool) ([]Hit, error) {
 	n := o.MaxResults
 	if n <= 0 {
 		n = 10
 	}
-	key := CacheKey(o.Workspace, method, query, n, s.cfg.SearchBackends)
-	if s.cfg.CacheEnabled {
+	var key string
+	if cache {
+		key = CacheKey(o.Workspace, method, query, n, s.cfg.SearchBackends)
 		if hits, ok := s.cache.Get(key); ok {
-			return hits
+			return hits, nil
 		}
 	}
-	proxy := o.Proxy
-	if proxy == "" && !o.NoProxy {
-		proxy = browserclient.ProxyURL(s.proxies.Get(ctx, ""))
+	if s.cfg.SearxOnly {
+		hits, err := s.searx.search(ctx, query, method, n)
+		if err == nil && cache {
+			s.cache.Put(key, hits, len(hits) == 0)
+		}
+		return hits, err
 	}
+	var answered bool
 	if !s.backoff.Blocked(ddgsHost) {
+		proxy := o.Proxy
+		if proxy == "" && !o.NoProxy && slices.Contains(s.cfg.SearchAttemptOrder, "proxy") {
+			proxy = browserclient.ProxyURL(s.proxies.Get(ctx, ""))
+		}
 		for _, attempt := range s.attempts(proxy) {
-			hits, failed, block := s.ddgs(ctx, method, query, n, attempt)
-			if len(hits) > 0 {
+			out, err := s.browser.Search(ctx, browserclient.SearchRequest{
+				Query: query, Method: method, MaxResults: n, Backends: backendList(s.cfg.SearchBackends),
+				UpstreamProxy: attempt, Timeout: 3 * max(s.cfg.DDGSTimeout, time.Second),
+			})
+			if err != nil {
+				continue // A browser-service outage isn't a proxy or engine failure.
+			}
+			if out.Error == "" || out.Error == "no_results" {
+				answered = true
+			}
+			if out.Error == "" && len(out.Hits) > 0 {
+				hits := toHits(out.Hits)
 				if attempt != "" {
 					s.proxies.Report(ctx, string(attempt), true)
 				}
 				s.backoff.RecordSuccess(ddgsHost)
-				if s.cfg.CacheEnabled {
+				if cache {
 					s.cache.Put(key, hits, false)
 				}
-				return hits
+				return hits, nil
 			}
-			if failed {
-				s.backoff.Record(ddgsHost, block)
+			if out.Error != "" {
+				s.backoff.Record(ddgsHost, out.Error == "rate_limited" || out.Error == "timeout")
 				if attempt != "" {
 					s.proxies.Report(ctx, string(attempt), false)
 				}
@@ -125,39 +152,19 @@ func (s *Searcher) run(ctx context.Context, method, query string, o SearchOption
 	}
 	if method == "text" && s.keyed != nil {
 		if hits := s.keyed.Search(ctx, query, n); len(hits) > 0 {
-			if s.cfg.CacheEnabled {
+			if cache {
 				s.cache.Put(key, hits, false)
 			}
-			return hits
+			return hits, nil
 		}
 	}
-	if s.cfg.CacheEnabled {
+	if !answered {
+		return nil, ErrSearchFailed
+	}
+	if cache {
 		s.cache.Put(key, nil, true)
 	}
-	return nil
-}
-
-// ddgs is one keyless search over one connection. failed means ddgs raised
-// (legacy: the proxy is reported bad and block signals grow the backoff);
-// an empty answer is no failure. A browser-service outage is not the
-// proxy's fault and not a block.
-func (s *Searcher) ddgs(ctx context.Context, method, query string, n int,
-	proxy browserclient.ProxyURL) (hits []Hit, failed, block bool) {
-	out, err := s.browser.Search(ctx, browserclient.SearchRequest{
-		Query: query, Method: method, MaxResults: n, Backends: backendList(s.cfg.SearchBackends),
-		UpstreamProxy: proxy, Timeout: 3 * max(s.cfg.DDGSTimeout, time.Second),
-	})
-	if err != nil {
-		return nil, false, false
-	}
-	switch out.Error {
-	case "":
-		return toHits(out.Hits), false, false
-	case "rate_limited", "timeout":
-		return nil, true, true
-	default: // no_results (ddgs raises on empty), failed
-		return nil, true, false
-	}
+	return nil, nil
 }
 
 func toHits(hs []browserclient.SearchHit) []Hit {
@@ -173,20 +180,24 @@ func toHits(hs []browserclient.SearchHit) []Hit {
 var ErrSearchFailed = errors.New("leadweb: search failed")
 
 // WebSearch is the legacy enrichment web_search stand-in used by providers:
-// SearXNG pool, then direct SearXNG, then plain ddgs (its default backends,
+// SearXNG pool, then direct SearXNG, then ddgs (the configured backends,
 // direct, no cache). With raiseErrors a ddgs failure is an error instead of
 // an empty result.
 func (s *Searcher) WebSearch(ctx context.Context, query string, maxResults int, raiseErrors bool) ([]Hit, error) {
 	if maxResults <= 0 {
 		maxResults = 10
 	}
-	if hits := s.searx.Search(ctx, query, maxResults); len(hits) > 0 {
-		return hits, nil
+	hits, err := s.searx.search(ctx, query, "text", maxResults)
+	if len(hits) > 0 || s.cfg.SearxOnly {
+		if !raiseErrors {
+			err = nil
+		}
+		return hits, err
 	}
 	// The keyless backends share one backoff with Text/News: while it cools down they are not asked again.
 	if s.backoff == nil || !s.backoff.Blocked(ddgsHost) {
 		out, err := s.browser.Search(ctx, browserclient.SearchRequest{Query: query, MaxResults: maxResults,
-			Backends: []string{}, Timeout: 30 * time.Second})
+			Backends: backendList(s.cfg.SearchBackends), Timeout: 30 * time.Second})
 		if err == nil && out.Error == "" {
 			if s.backoff != nil {
 				s.backoff.RecordSuccess(ddgsHost)

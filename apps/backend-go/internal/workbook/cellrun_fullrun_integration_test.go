@@ -9,6 +9,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailverify"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/wbcrud"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/workbook"
 )
 
@@ -62,6 +63,49 @@ func TestCellRunFullRunNeverProxies(t *testing.T) {
 	if got := e.str(wsA, `SELECT enrichments::jsonb #>> '{ai,error}' FROM workbook_rows WHERE id = $1`, ids[0]); got != "ai_runner_unavailable" {
 		t.Fatalf("ai error cell %q", got)
 	}
+}
+
+func TestEmailEvidenceSurvivesCellRunAndReload(t *testing.T) {
+	e := setup(t, wsA)
+	const wb = "wb-email-evidence"
+	ids := e.seed(wsA, wb, `[{"id":"em","type":"waterfall","name":"Email","target_field":"email","waterfall":["ddg_email"]}]`, 1, 0)
+	pub := &recPub{}
+	d := e.deps(newSim(t, nil), pub)
+	d.FullRun = true
+	d.Runner = &fakeRunner{fn: func(context.Context, string, providers.Input) (providers.Output, error) {
+		return providers.Output{Extra: obj("email", "info@acme.example", "email_confidence", "generic")}, nil
+	}}
+	d.Verify = (&verifyLog{}).fn("catch_all")
+	r, err := workbook.EnrichCell(e.ctx, d, workbook.CellRequest{WorkspaceID: wsA, WorkbookID: wb, RowID: int64(ids[0]), ColumnID: "em"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(where string, v any) {
+		t.Helper()
+		raw, err := json.Marshal(v)
+		var got map[string]any
+		if err != nil || json.Unmarshal(raw, &got) != nil || got["value"] != "info@acme.example" ||
+			got["email_confidence"] != "generic" || got["verify_status"] != "catch_all" {
+			t.Fatalf("%s: lost email evidence: %s (%v)", where, raw, err)
+		}
+	}
+	check("manual result", r)
+	if len(pub.msgs) == 0 {
+		t.Fatal("no cell update")
+	}
+	check("cell update", pub.msgs[len(pub.msgs)-1])
+	if got := e.str(wsA, `SELECT cell_metadata->>'email_confidence' FROM workbook_enrichments WHERE workbook_id=$1 AND column_id='em'`, wb); got != "generic" {
+		t.Fatalf("stored confidence %q", got)
+	}
+	s := &wbcrud.Service{Pool: e.pool, Leads: wbcrud.PGLeads{}}
+	detail, err := s.Detail(e.ctx, wsA, wb, wbcrud.DetailParams{Page: 1, PageSize: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := detail.Get("rows")
+	overlays, _ := rows.([]any)[0].(*wbcrud.Obj).Get("enrichments")
+	cell, _ := overlays.(*wbcrud.Obj).Get("em")
+	check("reloaded workbook", cell)
 }
 
 func deref(s *string) string {

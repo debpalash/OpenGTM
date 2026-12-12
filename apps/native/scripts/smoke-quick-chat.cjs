@@ -59,6 +59,7 @@ async function run() {
       const responses = {
         '/auth/me': { id: 1, username: 'qa', role: 'admin', is_admin: true },
         '/auth/setup/status': { setup_required: false },
+        '/api/settings/llm-usage': { providers: [], today_calls: 0, today_tokens: 0, all_time_calls: 0, all_time_tokens: 0 },
         '/api/workspaces': { active_id: 'qa', workspaces: [{ id: 'qa', name: 'QA', slug: 'qa' }] }
       }
       return route.fulfill({ json: responses[pathname] ?? [], headers: {
@@ -72,8 +73,15 @@ async function run() {
     }, origin)
     await second.goto('opengtm-app://workspace/settings?tab=agents')
     await second.getByRole('button', { name: 'Open quick chat', exact: true }).waitFor()
+    // An offline tool is not a workspace and cannot receive the assistant shortcut.
+    const toolOpened = desktop.waitForEvent('window')
+    await menuAction('Clean CSV')
+    const tool = await toolOpened
+    await tool.getByRole('heading', { name: 'CSV cleaner' }).waitFor()
     await menuAction('Quick chat')
     await second.getByRole('dialog', { name: 'Quick chat', exact: true }).waitFor()
+    assert.equal(await tool.getByRole('dialog', { name: 'Quick chat' }).count(), 0)
+    await tool.close()
     assert.equal(new URL(second.url()).pathname, '/settings')
     await first.getByRole('heading', { name: 'Open a workspace' }).waitFor()
     assert.equal(desktop.windows().length, 2)

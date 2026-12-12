@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "OpenGTM documentation, guides and REST API reference \u2014 https://opengtm.palash.dev",
+  "description": "OpenGTM documentation, guides and REST API reference — https://opengtm.palash.dev",
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/llms-full.mjs && astro build",
@@ -21,11 +21,13 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "astro": "^7.4.1",
+    "papaparse": "^5.7.0",
     "sharp": "^0.35.5",
     "starlight-openapi": "^0.27.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.11",
+    "@types/papaparse": "^5.5.2",
     "typescript": "~6.0.3",
     "wrangler": "^4.151.2"
   },

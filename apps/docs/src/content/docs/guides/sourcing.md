@@ -19,8 +19,11 @@ Representative ids: `indiamart`, `justdial`, `tradeindia`, `ambitionbox`,
 `producthunt`, `github_orgs`, `hackernews`, `trustpilot`, `upwork`,
 `europages`, `kompass`.
 
-The summary (totals by region and category) is available from the settings
-API and shown in **Settings → Sources**.
+**Data sources** controls discovery across all workspaces. Most directory
+entries search the web for matching pages, not a vendor database. They
+are separate from [enrichment providers](/guides/providers/). Turning a
+source on makes it eligible; it doesn't run a search. Collection uses region,
+priority and a limit of 20 registry sources by default (`REGISTRY_SOURCE_CAP`).
 
 ## Source column config
 
@@ -96,9 +99,28 @@ Clay API ingestion is not claimed.
 
 - `SOURCE_RELIABILITY_RANKING=1` lets learned yield swing a source's priority
   by up to ±4 points after 5 samples.
-- `SOURCE_HEALTH_ENABLED=1` probes sources on a schedule and marks them
-  degraded after 3 failures, disabled after 6, recovered after 2 successes;
-  `SOURCE_HEALTH_ENFORCE=1` actually skips disabled sources.
+- `SOURCE_HEALTH_ENABLED=1` schedules sample web searches for **all** registry
+  entries, including disabled ones. These queries go to configured search
+  services, not just your server. Leave it off to avoid this traffic. The
+  browser service is required. With Compose, set it in `.env` and recreate
+  `api-go`, `scheduler-go` and `worker-go` together.
+- `SOURCE_HEALTH_ENFORCE=1` skips automatically disabled entries in registry
+  collection. It is separate from scheduling. By default, three consecutive
+  empty checks mark a source degraded and six flag it for skipping. Two
+  successful checks restore a flagged source. Widespread outages don't
+  count against individual sources.
+
+Open **Data sources → Search checks** to reload saved results or download the
+server-wide JSON report. Neither action runs a search. **Needs review** shows
+empty, degraded and flagged results. Expand a row for the last check and last
+hit in UTC. A check counts distinct search links from the better of two sample
+queries. For site-restricted queries the link must match the requested site
+and path. Hits don't prove that the company matches your criteria or that a
+mailbox exists. **Not checked** means no recorded check, not a failure.
+
+Turning on a registry source manually overrides automatic skipping. An admin
+can choose **Reset checks** to remove the override and clear failure counters.
+The last result stays visible; resetting is not a successful check.
 
 All fetches go through the SSRF guard and, where enabled, a proxy list or
 proxy manager (`PROXY_LIST`, `PROXY_MANAGER_URL`).

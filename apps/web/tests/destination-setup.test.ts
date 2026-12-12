@@ -3,6 +3,10 @@ import type { AudienceDestination, DestinationType } from "../src/lib/api"
 import { RecordRequestError } from "../src/lib/records"
 import type { AudienceActivationContext } from "../src/features/activation/destination-client"
 import {
+  catalogRefreshDelay,
+  currentDestinationType
+} from "../src/features/activation/destination-catalog"
+import {
   SETUP_TYPES,
   SetupValidationError,
   createReviewedDestination,
@@ -23,6 +27,7 @@ const type: DestinationType = {
   id: "webhook",
   category: "activation",
   capabilities: ["outbound"],
+  required_checks: ["authentication", "external_write", "idempotency", "retry_recovery", "tenant_isolation"],
   maturity: "beta",
   certification: null
 }
@@ -116,6 +121,13 @@ test("every supported type builds an explicit enablement choice and its own conf
     destinationInput("aud", draft("airtable", required.airtable)).config
       .typecast
   ).toBe(true)
+})
+
+test("only inbound-capable CRMs send a callback conflict policy", () => {
+  for (const crm of ["hubspot", "salesforce", "attio"] as const) {
+    const input = destinationInput("aud", draft(crm, { inbound_conflict_policy: "crm_wins" }))
+    expect(input.config).toEqual(crm === "attio" ? {} : { inbound_conflict_policy: "crm_wins" })
+  }
 })
 
 test("per-type drafts preserve their own values and defaults without leaking hidden fields", () => {
@@ -245,21 +257,92 @@ test("catalog validation never invents availability or supported certification",
     { types: [type, type] },
     { types: [{ ...type, id: "unknown" }] },
     { types: [{ ...type, maturity: "supported" }] },
-    { types: [{ ...type, capabilities: "outbound" }] }
+    { types: [{ ...type, maturity: ["supported"] }] },
+    { types: [{ ...type, capabilities: "outbound" }] },
+    { types: [{ ...type, required_checks: [] }] },
+    { types: [{ ...type, required_checks: ["authentication", "authentication"] }] },
+    { types: [{ ...type, id: "attio", category: "crm", capabilities: ["outbound", "inbound"] }] },
+    { types: [{ ...type, id: "hubspot", category: "crm" }] }
   ])
     expect(() => validateSetupCatalog(value)).toThrow()
-  const certificate = {
-    validated_at: "2026-10-29T09:00:00Z",
-    expires_at: "2026-11-29T09:00:00Z",
-    build_sha: "sha",
-    validation_run_id: "run",
-    evidence_url: "https://example.test/evidence"
+})
+
+const certificate = {
+  mode: "controlled_live",
+  validated_at: "2026-10-29T10:00:00+01:00",
+  expires_at: "2026-11-29T09:00:00Z",
+  build_sha: "release-57",
+  validation_run_id: "run:2026.10-29",
+  evidence_url: "https://example.test/evidence",
+  evidence_sha256: "a".repeat(64)
+} as const
+const crmType: DestinationType = {
+  ...type,
+  id: "salesforce",
+  category: "crm",
+  capabilities: ["outbound", "inbound"],
+  required_checks: [...type.required_checks, "conflict_policy", "inbound_reconciliation"],
+  maturity: "supported",
+  certification: certificate
+}
+const validated = Date.parse(certificate.validated_at)
+const expires = Date.parse(certificate.expires_at)
+
+test("catalog and cached reviews respect inclusive validation and exclusive expiry", () => {
+  const types = validateSetupCatalog({ types: [type, crmType] }, validated)
+  expect(currentDestinationType(types, "salesforce", expires - 1)?.maturity).toBe("supported")
+  expect(catalogRefreshDelay(types, expires - 1)).toBe(1)
+  expect(catalogRefreshDelay([type], validated)).toBe(false)
+  expect(currentDestinationType(types, "webhook", expires)?.maturity).toBe("beta")
+  for (const now of [validated - 1, expires, expires + 1]) {
+    expect(currentDestinationType(types, "salesforce", now)).toBeUndefined()
+    expect(() => validateSetupCatalog({ types }, now)).toThrow(/certification/)
   }
-  expect(
-    validateSetupCatalog({
-      types: [{ ...type, maturity: "supported", certification: certificate }]
-    })[0]!.maturity
-  ).toBe("supported")
+  const fullTerm = {
+    ...certificate, validated_at: "2026-10-29 09:00", expires_at: "2027-01-29T09:00:00Z"
+  }
+  expect(validateSetupCatalog({ types: [{ ...crmType, certification: fullTerm }] }, validated)[0]?.maturity).toBe("supported")
+  expect(() => validateSetupCatalog({
+    types: [{ ...crmType, certification: { ...fullTerm, expires_at: "2027-01-29T09:00:00.000001Z" } }]
+  }, validated)).toThrow(/certification/)
+})
+
+test("unsafe or inconsistent public evidence never grants CRM support", () => {
+  for (const change of [
+    { mode: "simulated" }, { mode: undefined },
+    { validated_at: "2026-10-29T09:00:00.000001Z" },
+    { validated_at: "2026-10-30T00:00:00Z", expires_at: "2026-10-29T00:00:00Z" },
+    { expires_at: "2026-11-31T00:00:00Z" },
+    { expires_at: "2026-11-29T24:00:00Z" },
+    { expires_at: "11/29/2026" },
+    { build_sha: "release 57" }, { build_sha: "" },
+    { validation_run_id: "../run" }, { validation_run_id: "a".repeat(129) },
+    { evidence_sha256: undefined }, { evidence_sha256: "a".repeat(63) },
+    { evidence_sha256: "F".repeat(64) },
+    ...[
+      "http://example.test", "/local", "javascript:alert(1)",
+      "https://user:secret@example.test", "https://@example.test",
+      "https:///example.test", "https://", "https://example.test\\@other.test",
+      "https://example.test\n/path", "https://example.test:invalid"
+    ].map((evidence_url) => ({ evidence_url }))
+  ]) {
+    const bad = { ...crmType, certification: { ...certificate, ...change } }
+    expect(() => validateSetupCatalog({ types: [bad] }, validated)).toThrow(/certification/)
+    expect(currentDestinationType([bad as DestinationType], bad.id, validated)).toBeUndefined()
+  }
+  expect(() => validateSetupCatalog({
+    types: [{ ...crmType, maturity: "beta" }]
+  }, validated)).toThrow(/certification/)
+  expect(() => validateSetupCatalog({
+    types: [{ ...crmType, required_checks: type.required_checks }]
+  }, validated)).toThrow(/certification/)
+})
+
+test("rotating the evidence on the same CRM build invalidates the creation review", () => {
+  const input = destinationInput("aud", draft("salesforce"))
+  const next = { ...crmType, certification: { ...certificate, evidence_sha256: "b".repeat(64) } }
+  expect(creationFingerprint(context, crmType, input))
+    .not.toBe(creationFingerprint(context, next, input))
 })
 
 test("HeyReach and lemlist are known catalog types with their own config fields", () => {

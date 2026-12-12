@@ -369,6 +369,7 @@ export function useWorkbookSocket(workbookId: string | undefined) {
               provider: u.provider, error: u.error,
               research: u.research ?? null,
               provenance: u.provenance ?? null,
+              email_confidence: u.email_confidence ?? null,
               verify_status: u.verify_status ?? null,
             }
           }

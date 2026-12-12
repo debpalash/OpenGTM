@@ -33,7 +33,7 @@ class Settings:
     max_download_bytes: int = 64 * MiB
     egress_allow_cidrs: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = ()
     flaresolverr_url: str = ""
-    search_backends: str = "duckduckgo, google, bing, brave, mojeek, yahoo"
+    search_backends: str = "duckduckgo, brave, mojeek, yahoo"
     search_timeout_s: int = 10
     launch_browser: bool = True
     # Where the egress proxy listens and the URL other processes (FlareSolverr)

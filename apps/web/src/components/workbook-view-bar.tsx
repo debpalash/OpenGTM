@@ -167,7 +167,7 @@ export function WorkbookViewBar({
           onSelectView(v)
           toast.success(`View "${v.name}" created`)
         },
-        onError: () => setNameError("Could not create the view. Your name is still here; try again."),
+        onError: () => setNameError("Could not create view. Check the name and retry."),
         onSettled: () => { namingPending.current = false },
       },
     )
@@ -182,7 +182,7 @@ export function WorkbookViewBar({
       { viewId: activeView.id, name },
       {
         onSuccess: () => { setRenameOpen(false); toast.success("View renamed") },
-        onError: () => setNameError("Could not rename the view. Your name is still here; try again."),
+        onError: () => setNameError("Could not rename view. Check the name and retry."),
         onSettled: () => { namingPending.current = false },
       },
     )
@@ -213,7 +213,7 @@ export function WorkbookViewBar({
           setFilterOpen(false)
           toast.success("View saved")
         },
-        onError: () => { setFilterError("Could not save filters. Your draft is still here; try again."); toast.error("Failed to save view") },
+        onError: () => { setFilterError("Could not save filters. Retry with your current draft."); toast.error("Failed to save view") },
         onSettled: () => { filterPending.current = false },
       },
     )
@@ -280,11 +280,11 @@ export function WorkbookViewBar({
             {filterCount > 0 ? `${filterCount} filter${filterCount > 1 ? "s" : ""}` : "Filter"}
           </Dialog.Trigger>
           <Dialog.Popup size="lg" style={{ width: "min(640px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 32px)" }}>
-            <Dialog.Header><Dialog.Title>View filters</Dialog.Title><Dialog.Description>Filters for “{activeView.name}”. All conditions must match.</Dialog.Description></Dialog.Header>
+            <Dialog.Header><Dialog.Title>View filters</Dialog.Title><Dialog.Description>“{activeView.name}”: match all conditions.</Dialog.Description></Dialog.Header>
             <Dialog.Body className="space-y-3 overflow-y-auto min-h-0">
             {filterError && <p role="alert" className="text-sm">{filterError}</p>}
             {draftFilters.length === 0 && (
-              <p className="text-xs text-muted-foreground/70">No filters — this view shows every row.</p>
+              <p className="text-xs text-muted-foreground/70">No filters. All rows shown.</p>
             )}
             {draftFilters.map((f, i) => (
               <div key={i} className="flex flex-wrap items-center gap-1">
@@ -394,7 +394,7 @@ export function WorkbookViewBar({
       {/* ── Rename view overlay ── */}
       <Dialog.Root open={renameOpen} onOpenChange={open => { if (!namingPending.current) { setRenameOpen(open); setNameError(null) } }}>
         <Dialog.Popup finalFocus={viewTrigger} style={{ width: "min(400px, calc(100vw - 32px))" }}>
-          <Dialog.Header><Dialog.Title>Rename view</Dialog.Title><Dialog.Description>Only the view name changes. Rows are unaffected.</Dialog.Description></Dialog.Header>
+          <Dialog.Header><Dialog.Title>Rename view</Dialog.Title><Dialog.Description>Rows won’t change.</Dialog.Description></Dialog.Header>
           <Dialog.Body>
             <label htmlFor="rename-view-name">View name</label>
             <Input id="rename-view-name"

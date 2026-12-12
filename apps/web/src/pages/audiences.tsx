@@ -1,4 +1,5 @@
 import { DestinationSetup } from "@/features/activation/destination-setup"
+import { currentDestinationType } from "@/features/activation/destination-catalog"
 import { AudienceControls } from "@/features/activation/audience-controls"
 import { DestinationWorkbench } from "@/features/activation/destination-workbench"
 import { useActivationAccess } from "@/features/activation/use-activation-access"
@@ -295,6 +296,7 @@ export default function AudiencesPage() {
                   <DestinationSetup
                     key={selected.id}
                     audience={selected}
+                    catalog={destinationTypes}
                   />
                 </div>
                 {accountRollup && (
@@ -546,12 +548,12 @@ export default function AudiencesPage() {
                       destination={destination}
                       audience={selected}
                       maturity={
-                        destinationTypes.data?.find(
-                          (type) => type.id === destination.destination_type
-                        )?.maturity ??
-                        (destinationTypes.isPending
+                        destinationTypes.isFetching
                           ? "Checking status"
-                          : "Status unavailable")
+                          : currentDestinationType(
+                              destinationTypes.isSuccess ? destinationTypes.data : undefined,
+                              destination.destination_type
+                            )?.maturity ?? "Status unavailable"
                       }
                     />
                   ))}

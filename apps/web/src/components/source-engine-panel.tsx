@@ -43,7 +43,7 @@ export function SourceEnginePanel({
           <SheetTitle className="flex items-center gap-2">
             <Radar className="h-4 w-4" /> Source Engine
           </SheetTitle>
-          <SheetDescription>Source, enrich, and keep this workbook alive.</SheetDescription>
+          <SheetDescription>Find, enrich and refresh leads.</SheetDescription>
         </SheetHeader>
 
         <Tabs defaultValue={initialTab} className="mt-4 px-3 pb-6">
@@ -79,7 +79,7 @@ function SourceTab({ workbookId, onChanged }: { workbookId: string; onChanged?: 
         name: "Source", icp: { description: icp }, target_rows: targetRows,
       })
       await runSourceColumn(workbookId, column.id)
-      toast.success("Sourcing started — rows will stream in")
+      toast.success("Sourcing started")
       onChanged?.()
     } catch (e: any) {
       toast.error(e.message || "Failed to start sourcing")
@@ -105,7 +105,7 @@ function SourceTab({ workbookId, onChanged }: { workbookId: string; onChanged?: 
         Source leads
       </Button>
       <p className="text-xs text-muted-foreground">
-        Fans out across the multi-source engine, entity-resolves results, and appends new rows live.
+        Matches leads across sources and adds rows as they arrive.
       </p>
     </div>
   )
@@ -155,14 +155,14 @@ function CostTab({ workbookId }: { workbookId: string }) {
           {!cost.unlimited && <div className="flex justify-between"><span className="text-muted-foreground">Remaining</span><span>${(cost.remaining_usd ?? 0).toFixed(3)}</span></div>}
         </div>
       )}
-      {cost && cost.uncertain_usd > 0 && <p role="status" className="text-sm">Some provider outcomes are uncertain. Review provider usage before approving new attempts; this exposure still reduces available budget.</p>}
+      {cost && cost.uncertain_usd > 0 && <p role="status" className="text-sm">Uncertain provider charges reduce available budget. Check provider usage before approving new attempts.</p>}
       <label htmlFor={inputId} className="text-xs text-muted-foreground">Spend ceiling (USD per workbook, 0 = unlimited)</label>
       <div className="flex gap-2">
         <BudgetInput id={inputId} type="number" min="0" step="0.01" disabled={saving || !cost || isError} aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined} value={cap ?? String(cost?.budget_max_usd ?? "")} onChange={(e) => setCap(e.target.value)} />
         <BudgetButton disabled={saving || !cost || isError} onClick={save}>{saving ? "Saving…" : "Save"}</BudgetButton>
       </div>
       {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">The ceiling applies to tracked costs. Reservations cover queued enrichment and agent calls. Unpriced providers and other charges can exceed this limit.</p>
+      <p className="text-xs text-muted-foreground">Ceiling: tracked costs only. Reservations cover queued enrichment and agent calls. Unpriced providers and other charges can exceed this limit.</p>
     </div>
   )
 }
@@ -209,7 +209,7 @@ function EntitiesTab({ workbookId, open }: { workbookId: string; open: boolean }
   useEffect(() => { if (open) fetchEntities({ min_corroboration: 1 }).then((r) => setEnts(r.entities)).catch(() => {}) }, [open, workbookId])
   return (
     <div className="space-y-2 py-3">
-      {ents.length === 0 && <p className="text-xs text-muted-foreground">No resolved entities yet. Source some leads first.</p>}
+      {ents.length === 0 && <p className="text-xs text-muted-foreground">Source leads to see matched companies.</p>}
       {ents.map((e) => (
         <div key={e.id} className="rounded-md border p-2 text-sm flex items-center justify-between">
           <div className="min-w-0">

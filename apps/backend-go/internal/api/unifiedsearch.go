@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/unisearch"
 )
 
@@ -52,6 +53,10 @@ func (h *scrapeRoutes) unifiedRun(w http.ResponseWriter, r *http.Request) {
 	q, sources, sortBy, fileType, limit := a.q, a.sources, a.sortBy, a.fileType, a.limit
 	if q == "" {
 		writePy(w, unifiedAnswer{Query: "", Total: 0, Results: []unifiedResult{}})
+		return
+	}
+	if h.search == nil {
+		httpx.Detail(w, http.StatusForbidden, "External document search is disabled by the server's search policy.")
 		return
 	}
 	var names []string

@@ -27,7 +27,7 @@ func TestDedupReadErrorSurfaced(t *testing.T) {
 	}
 	load(t, "job.json", &v)
 	c := v.Jobs[0]
-	h := newHarness(t, c.Calls, c.Spec.LLM == "down", fakeSources{enabled: c.Spec.Enabled}, &fakeBrowser{w: loadWorld(t), places: v.Maps})
+	h := newHarness(t, c.Calls, c.Spec.LLM == "down", c.sources(), &fakeBrowser{w: loadWorld(t), places: v.Maps})
 	led := newFakeLedger(0)
 	st := &existErrStore{}
 	if err := h.runner.Process(context.Background(), Job{ID: "job1", Query: c.Spec.Query, WorkspaceID: "ws1",

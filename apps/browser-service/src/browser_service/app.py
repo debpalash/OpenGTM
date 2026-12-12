@@ -157,6 +157,10 @@ def create_app(
     policy: EgressPolicy | None = None,
     stealth_pool: Any = None,
 ) -> FastAPI:
+    # primp logs full search URLs at INFO; ddgs logs upstream exception text.
+    # Keep our per-engine status/cooldown diagnostics, not the search terms.
+    for name in ("primp", "ddgs"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     policy = policy or EgressPolicy(allow_cidrs=settings.egress_allow_cidrs, ports=settings.egress_ports)
     proxy = EgressProxy(policy)
     pool = (

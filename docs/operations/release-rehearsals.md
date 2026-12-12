@@ -243,9 +243,51 @@ to 7. Run the script once on a machine with the runtime image before relying on 
 
 The supported path is v3.0.0 directly to 4.x, with no intermediate release. It is forward-only: take and verify a
 backup first (see "Back up"); rolling back means restoring that backup and running the v3.0.0 images. Keep the
-v3.0.0 `SECRET_KEY` (workspace secrets are copied still encrypted). The commands are in the README section "Upgrade
-an existing Python installation" and the mechanism, including the table of what each SQLite store maps to, is in
-`docs/go-port/runbooks/migrations.md`.
+v3.0.0 `SECRET_KEY` (workspace secrets are copied still encrypted). See the
+[migration guide](../go-port/runbooks/migrations.md#upgrading-a-v300-installation) for the SQLite store mappings.
+
+Read the limits below before stopping the stack. Rehearse on an isolated copy first. Run the commands from
+the existing installation directory so the Compose project and its volumes stay the same. Use the original
+database user and database name in place of the defaults if you changed them.
+
+```bash
+# On v3.0.0, stop intake. Repeat the query until the count reaches zero.
+docker compose stop api scheduler
+docker compose exec -T postgres psql -U "${POSTGRES_USER:-yupcha}" -d "${POSTGRES_DB:-yupcha}" \
+  -Atc "SELECT count(*) FROM jobs WHERE status = 'processing'"
+```
+
+```bash
+# Stop the worker, save the database and check that the archive lists tables.
+docker compose stop worker
+docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-yupcha}" -d "${POSTGRES_DB:-yupcha}" -Fc > opengtm-v3.0.0.dump
+docker compose exec -T postgres pg_restore --list < opengtm-v3.0.0.dump | head
+cp .env opengtm-v3.0.0.env && cp -a data opengtm-v3.0.0-data
+```
+
+Secure the dump, environment and data directory outside the checkout. Verify the backup before continuing.
+
+```bash
+docker compose down  # keep the volumes
+git fetch origin tag v4.0.0 && git checkout v4.0.0
+printf 'INTERNAL_SERVICE_TOKEN=%s\nBROWSER_SERVICE_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" >> .env
+docker compose up -d postgres
+docker compose run --rm migrate
+docker compose run --rm -v "$PWD/data:/v3data:ro" migrate import-v3 --data-dir /v3data --dry-run
+```
+
+Resolve any reported blockers before importing. If Compose reports missing settings, retain the original
+`SECRET_KEY` and `POSTGRES_PASSWORD` and supply `YUPCHA_RUNTIME_DB_PASSWORD` if missing.
+
+```bash
+docker compose run --rm -v "$PWD/data:/v3data:ro" migrate import-v3 --data-dir /v3data
+docker compose up -d --build --remove-orphans
+docker compose run --rm --entrypoint /suppressnorm worker-go --dry-run
+```
+
+Review the suppression changes, then repeat the last command without `--dry-run`. Sign in with your existing
+account and check your workspaces before resuming intake. See the [release notes](../releases/v4.0.0.md)
+and [cutover runbook](../go-port/runbooks/15-cutover.md) for operator changes.
 
 Known limits, all reported by `import-v3` rather than hidden:
 

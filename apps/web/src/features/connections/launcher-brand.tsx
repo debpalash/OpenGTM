@@ -18,7 +18,7 @@ function GitHubStars({ repo, name, compact = false, refresh = true }: { repo: st
   const key = `opengtm.github-stars.${repo}`
   const stars = useQuery({
     queryKey: ["public-github-stars", repo],
-    enabled: refresh,
+    enabled: refresh && !window.openGTMDesktop,
     initialData: () => savedStars(key),
     initialDataUpdatedAt: 0,
     queryFn: async ({ signal }) => {
@@ -37,6 +37,10 @@ function GitHubStars({ repo, name, compact = false, refresh = true }: { repo: st
     retry: false,
   })
   const count = stars.data?.count
+  if (count === undefined && window.openGTMDesktop) {
+    if (compact) return null
+    return <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer"><Star size={15} aria-hidden="true" /> GitHub</a>
+  }
   const title = stars.data
     ? `${stars.data.count.toLocaleString()} GitHub stars · Checked ${new Date(stars.data.checkedAt).toLocaleString()}`
     : "GitHub star count unavailable"

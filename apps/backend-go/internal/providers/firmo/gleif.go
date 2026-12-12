@@ -50,17 +50,16 @@ func (l *limiter) acquire(ctx context.Context) error {
 var gleifLimiter = &limiter{interval: gleifInterval}
 
 var (
-	gleifSuffixRE   = regexp.MustCompile(`(?i)\b(inc|incorporated|corp|corporation|llc|l\.l\.c|llp|ltd|limited|co|company|plc|lp|gmbh|ag|sa|nv|bv|oy|ab|holdings|group|the)\b`)
-	gleifNonAlnumRE = regexp.MustCompile(`[^a-z0-9 ]+`)
-	spacesRE        = regexp.MustCompile(`\s+`)
+	gleifSuffixRE    = regexp.MustCompile(` (?:inc|incorporated|corp|corporation|llc|l l c|llp|(?:(?:pty|private|pvt) )?(?:ltd|limited)|co|company|plc|lp|gmbh|ag|sa|nv|bv|oy|ab)$`)
+	gleifSeparatorRE = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
+	gleifNonAlnumRE  = regexp.MustCompile(`[^a-z0-9 ]+`)
+	spacesRE         = regexp.MustCompile(`\s+`)
 )
 
-// gleifNorm is _norm_name.
+// Retain meaningful words (including "Group" and "Holdings") and non-ASCII
+// letters. Only the fallback for a shortened input may omit a legal suffix.
 func gleifNorm(name string) string {
-	s := strings.ToLower(name)
-	s = gleifNonAlnumRE.ReplaceAllString(s, " ")
-	s = gleifSuffixRE.ReplaceAllString(s, " ")
-	return providers.PyStrip(spacesRE.ReplaceAllString(s, " "))
+	return strings.TrimSpace(gleifSeparatorRE.ReplaceAllString(strings.ToLower(name), " "))
 }
 
 // gleif ports providers/gleif.py (GleifProvider). Redirects are followed like
@@ -129,17 +128,75 @@ func (g gleif) resolve(ctx context.Context, c *http.Client, company string) (any
 		if err != nil {
 			lookupErr = err
 		} else if rec := firstRecord(data); providers.Truthy(rec) {
-			return rec, nil
+			name, err := gleifLegalName(rec)
+			if err != nil {
+				return nil, err
+			}
+			if gleifNorm(providers.Str(name)) == gleifNorm(company) && !obsoleteLEI(rec) {
+				return rec, nil
+			}
 		}
 	}
-	data, err := gleifGet(ctx, c, gleifRecords, [][2]string{{"filter[entity.legalName]", company}, {"page[size]", "1"}})
+	data, err := gleifGet(ctx, c, gleifRecords, [][2]string{{"filter[entity.legalName]", company}, {"page[size]", "20"}})
 	if err != nil {
 		return nil, err
 	}
-	if rec := firstRecord(data); providers.Truthy(rec) {
-		return rec, nil
+	rec, err := uniqueLegalRecord(data, company)
+	if err != nil || rec != nil {
+		return rec, err
 	}
 	return nil, lookupErr
+}
+
+// The same name may be listed for both an active entity and a retired
+// predecessor. A lapsed registration alone is not evidence of dissolution.
+func obsoleteLEI(rec any) bool {
+	entity, _ := chain(rec, "attributes", "entity", "status")
+	registration, _ := chain(rec, "attributes", "registration", "status")
+	return entity == "INACTIVE" || registration == "RETIRED" || registration == "DUPLICATE" || registration == "ANNULLED"
+}
+
+// The registry filter can return partial matches. Never attach a different
+// entity's identifier, address and parents just because it ranked first.
+func uniqueLegalRecord(data any, company string) (any, error) {
+	target := gleifNorm(company)
+	if target == "" {
+		return nil, nil
+	}
+	// Broad terms can produce many pages of partial matches. Require an
+	// exact legal name on those pages; never infer a missing suffix there.
+	short := !gleifSuffixRE.MatchString(target)
+	next, err := chain(orEmpty(data), "links", "next")
+	if err != nil || (short && providers.Truthy(next)) {
+		return nil, err
+	}
+	rows, err := get(orEmpty(data), "data")
+	if err != nil {
+		return nil, err
+	}
+	list, err := elems(orEmptyList(rows))
+	if err != nil {
+		return nil, err
+	}
+	var match any
+	for _, row := range list {
+		if obsoleteLEI(row) {
+			continue
+		}
+		name, err := gleifLegalName(row)
+		if err != nil {
+			return nil, err
+		}
+		key := gleifNorm(providers.Str(name))
+		if key != target && !(short && gleifSuffixRE.ReplaceAllString(key, "") == target) {
+			continue
+		}
+		if match != nil {
+			return nil, nil
+		}
+		match = row
+	}
+	return match, nil
 }
 
 func (g gleif) fuzzyLEI(ctx context.Context, c *http.Client, company string) (any, error) {
@@ -157,8 +214,7 @@ func (g gleif) fuzzyLEI(ctx context.Context, c *http.Client, company string) (an
 		return nil, err
 	}
 	target := gleifNorm(company)
-	var best any
-	haveBest := false
+	var match any
 	for _, row := range list {
 		lei, err := chain(row, "relationships", "lei-records", "data", "id")
 		if err != nil {
@@ -179,14 +235,14 @@ func (g gleif) fuzzyLEI(ctx context.Context, c *http.Client, company string) (an
 		if providers.Truthy(value) {
 			vs = providers.Str(value)
 		}
-		if gleifNorm(vs) == target {
-			return lei, nil
-		}
-		if !haveBest {
-			best, haveBest = lei, true
+		if target != "" && gleifNorm(vs) == target {
+			if match != nil && providers.Str(match) != providers.Str(lei) {
+				return nil, nil
+			}
+			match = lei
 		}
 	}
-	return best, nil
+	return match, nil
 }
 
 // orEmptyList is `v or []`.

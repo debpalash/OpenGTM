@@ -26,6 +26,7 @@ declare global {
       startEngine(): Promise<string>
       setupLocalAdmin(account: { username: string; password: string; workspace_name?: string }): Promise<{ status: number; body: unknown }>
       openWorkspaceMenu(): Promise<void>
+      openListCleaner(): Promise<void>
       setCaptionTheme(dark: boolean): Promise<void>
     }
   }
@@ -83,10 +84,14 @@ export function savedServers(): string[] {
   } catch { return [] }
 }
 
+export function stopDesktopResume(origin: string) {
+  if (lastDesktopConnection()?.origin === origin) localStorage.removeItem(LAST_DESKTOP)
+}
+
 /** Remove a launcher shortcut without changing active windows or stored sessions. */
 export function removeDesktopShortcut(origin: string) {
   if (!window.openGTMDesktop) return
-  if (lastDesktopConnection()?.origin === origin) localStorage.removeItem(LAST_DESKTOP)
+  stopDesktopResume(origin)
   localStorage.setItem(SAVED, JSON.stringify(savedServers().filter(server => server !== origin)))
 }
 

@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
-import { ArrowRight, Check, ChevronDown, Circle, Loader2, X } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Circle, Globe, Loader2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { getActiveWorkspace } from "@/lib/auth"
+import type { RecordOverview } from "@/lib/record-overview"
+import type { GlobalDemo } from "./global-demo-action"
 import { fetchOnboarding, loadSampleWorkbook, type OnboardingState } from "./onboarding-client"
 import {
   DISMISS_EVENT,
   buildSteps,
   describeChange,
+  nextTask,
   progressLabel,
   readDismissed,
   sampleLoadedMessage,
   showChecklist,
+  withRecordProgress,
   writeDismissed
 } from "./onboarding-steps"
 import "./get-started.css"
@@ -57,7 +61,7 @@ function subscribeDismissal(notify: () => void) {
  * workspace data), so it is never stale after the user does the work elsewhere. The live region is always
  * mounted so the last step finishing, or the card being dismissed, is still announced as the card goes away.
  */
-export function GetStartedCard({ empty }: { empty: boolean }) {
+export function GetStartedCard({ overview, demo }: { overview?: RecordOverview; demo: GlobalDemo }) {
   const { activeWorkspaceId } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -66,7 +70,7 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => fetchOnboarding(signal),
-    staleTime: 10000,
+    refetchOnMount: "always",
     refetchInterval: 30000
   })
   const [announcement, setAnnouncement] = useState("")
@@ -74,15 +78,15 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
   const [expanded, setExpanded] = useState(false)
   const previous = useRef<OnboardingState | undefined>(undefined)
 
+  const state = useMemo(() => query.data && overview && withRecordProgress(query.data, overview), [query.data, overview])
   useEffect(() => {
-    const next = query.data
-    if (!next) return
+    if (!state) return
     if (previous.current) {
-      const message = describeChange(previous.current, next)
+      const message = describeChange(previous.current, state)
       if (message) setAnnouncement(message)
     }
-    previous.current = next
-  }, [query.data])
+    previous.current = state
+  }, [state])
 
   const sample = useMutation({
     mutationFn: () => loadSampleWorkbook(),
@@ -117,19 +121,23 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
     setAnnouncement("Setup guide hidden. Choose Show setup guide in the command menu to bring it back.")
   }
 
-  const state = query.data
   const visible = showChecklist(state, dismissed)
-  const steps = state ? buildSteps(state) : []
-  // One filled button per view: only the first unfinished step gets it.
-  const remaining = steps.filter((step) => !step.done)
-  const nextId = remaining[0]?.id
-  const firstRun = empty && nextId === "data" && !state?.sample_workbook_id
-  const visibleSteps = expanded ? steps : remaining.slice(0, 1)
+  const task = visible && state && overview ? nextTask(state, overview, demo.inside) : undefined
+  const firstRun = !task && !demo.inside && overview && !overview.imports.length && !overview.running_workbooks && !overview.failed_workbooks
+  const welcome = firstRun && !expanded
+  const steps = visible && state && (expanded || !task) ? buildSteps(state) : []
+  const visibleSteps = expanded ? steps : task ? [{ id: "next", done: false, ...task }] : steps.slice(0, 1)
   return (
     <>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
+      {!dismissed && query.isError && !query.data && (
+        <div className="overview-notice" role="alert">
+          Could not load the setup guide.{" "}
+          <button disabled={query.isFetching} onClick={() => void query.refetch()}>Try again</button>
+        </div>
+      )}
       {visible && state && (
         <section className="workbench-panel getstarted" data-expanded={expanded} data-first-run={firstRun} aria-labelledby="getstarted-title">
           <div className="getstarted-head">
@@ -150,13 +158,21 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
           <div className="getstarted-bar" aria-hidden="true">
             <span style={{ width: `${state.total ? (state.done_count / state.total) * 100 : 0}%` }} />
           </div>
-          {firstRun && !expanded && (
+          {welcome && (
             <>
               <div className="getstarted-welcome">
-                <h3>Explore 25 sample companies</h3>
-                <p>Open the list without running enrichment. <span>No API key needed.</span></p>
+                <h3>Global 100</h3>
+                <p>Check Amazon’s sources and edit a draft.</p>
+                <p>Separate workspace · $0 · No keys or sends</p>
+                <Button disabled={demo.busy || sample.isPending} onClick={() => void demo.openDemo("amazon")}>
+                  {demo.busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden="true" /> : <Globe aria-hidden="true" />}
+                  {demo.busy ? "Opening…" : demo.installed ? "Open demo" : "Install demo"}
+                </Button>
               </div>
-              <SamplePreview />
+              <div className="getstarted-local">
+                <h3>This workspace</h3>
+                <p>25 sample companies · No automatic run</p>
+              </div>
             </>
           )}
           <ol id="getstarted-steps" className="getstarted-steps">
@@ -165,24 +181,25 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
                 {expanded && <span className="getstarted-mark" aria-hidden="true">
                   {step.done ? <Check /> : <Circle />}
                 </span>}
-                <div className={!expanded && step.actions.length ? "sr-only" : "getstarted-body"}>
+                <div className={!expanded && !task ? "sr-only" : "getstarted-body"}>
                   <strong>{step.title}</strong>
-                  <span className="sr-only">{step.done ? " — Done" : " — To do"}</span>
+                  {expanded && step.id !== "data" && !step.done && <span className="text-xs text-muted-foreground"> (optional)</span>}
+                  {expanded && <span className="sr-only">{step.done ? " — Done" : " — To do"}</span>}
                 </div>
                 {step.actions.length > 0 && (
                   <div className="getstarted-actions">
                     {step.actions.map((action, i) =>
                       action.kind === "link" ? (
                         // A real link (not a button role) styled like a button: it navigates.
-                        <Link key={action.label} to={action.to} className={buttonVariants({ variant: i === 0 && step.id === nextId ? "default" : "outline" })}>
+                        <Link key={action.label} to={action.to} className={buttonVariants({ variant: i === 0 && !expanded ? "default" : "outline" })}>
                           {action.label}
                           <ArrowRight aria-hidden="true" />
                         </Link>
                       ) : (
                         <Button
                           key={action.label}
-                          variant={step.id === nextId ? "default" : "outline"}
-                          disabled={sample.isPending}
+                          variant={welcome || i > 0 ? "outline" : "default"}
+                          disabled={sample.isPending || demo.busy}
                           onClick={openSample}
                         >
                           {sample.isPending && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
@@ -196,6 +213,18 @@ export function GetStartedCard({ empty }: { empty: boolean }) {
             ))}
           </ol>
           {sampleError && <p className="getstarted-error" role="alert">{sampleError}</p>}
+          {welcome && (
+            <>
+              <SamplePreview />
+              {/* An excerpt from the bundled snapshot, not a live lookup or the user's edited record. */}
+              <div className="getstarted-brief">
+                <div><strong>Amazon</strong><span>AWS · Amazon Stores</span></div>
+                <a href="https://www.aboutamazon.com/what-we-do" target="_blank" rel="noopener noreferrer">
+                  Source: About Amazon <ArrowUpRight aria-hidden="true" />
+                </a>
+              </div>
+            </>
+          )}
         </section>
       )}
     </>

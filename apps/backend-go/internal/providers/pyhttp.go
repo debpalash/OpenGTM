@@ -26,7 +26,7 @@ const MaxBody = 1 << 20
 // CallTimeout is the per-request deadline (the Python providers use 15s).
 const CallTimeout = 15 * time.Second
 
-// Response is a fully read vendor response.
+// Response contains the vendor response, or its bounded prefix when requested.
 type Response struct {
 	Status int
 	Body   []byte
@@ -45,6 +45,9 @@ type Req struct {
 	Body   []byte
 	// MaxBody overrides the response cap for this request (0 = MaxBody).
 	MaxBody int
+	// AllowPrefix accepts only the first MaxBody bytes of a 200 response.
+	// Leave false for structured data that requires a complete document.
+	AllowPrefix bool
 }
 
 // Do sends r through c without following redirects and reads at most MaxBody
@@ -89,7 +92,11 @@ func Do(ctx context.Context, c *http.Client, r Req, secrets ...string) (Response
 		return Response{}, &Failure{msg: Scrub(unwrapURL(err).Error(), secrets...), timeout: isTimeout(err)}
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
+	readLimit := int64(limit)
+	if !r.AllowPrefix || resp.StatusCode != http.StatusOK {
+		readLimit++ // Probe one byte past the cap to reject incomplete documents.
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, readLimit))
 	if err != nil {
 		return Response{}, &Failure{msg: Scrub(unwrapURL(err).Error(), secrets...), timeout: isTimeout(err)}
 	}

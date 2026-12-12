@@ -86,7 +86,7 @@ export default function CampaignsPage() {
       if (generated.length > 0) {
         setEmails(generated)
         setCopied(null)
-        toast.success(`Generated ${generated.length} of ${Math.min(5, leads.length)} requested emails`)
+        toast.success(`Drafted ${generated.length} of ${Math.min(5, leads.length)}`)
       } else {
         toast.error("No emails generated. Check the selected leads and AI provider settings.")
       }
@@ -100,7 +100,7 @@ export default function CampaignsPage() {
   const copyEmail = async (idx: number, email: GeneratedEmail) => {
     if (!await copyText(`Subject: ${email.subject}\n\n${email.body}`)) return toast.error("Could not copy the email")
     setCopied(idx)
-    toast.success("Copied to clipboard")
+    toast.success("Email copied")
     setTimeout(() => setCopied(current => current === idx ? null : current), 2000)
   }
 
@@ -116,14 +116,14 @@ export default function CampaignsPage() {
               className="min-h-24 text-sm"
               maxLength={2000}
               disabled={generating}
-              placeholder="What do you help customers do?"
+              placeholder="e.g. Same-day shipping"
               value={valueProp}
               onChange={(e) => setValueProp(e.target.value)}
             />
           </div>
           <div className="flex flex-wrap gap-3">
             <div className="min-w-0 flex-[1_1_130px] space-y-2">
-              <label className="block text-xs font-medium" htmlFor="campaign-tier">Target tier</label>
+              <label className="block text-xs font-medium" htmlFor="campaign-tier">Tier</label>
               <Select disabled={generating} value={selectedTier} onValueChange={(v) => {
                 if (!v || v === selectedTier) return
                 setSelectedTier(v)
@@ -173,7 +173,7 @@ export default function CampaignsPage() {
             {recipients.isError && online ? <div role="alert" className="mr-auto text-sm">
               Could not load leads. <Button variant="outline" size="sm" onClick={() => void recipients.refetch()}>Try again</Button>
             </div> : <p role="status" className="mr-auto text-xs text-muted-foreground empty:hidden">
-              {!online ? "Reconnect to draft emails." : loading ? "Loading leads…" : !leads.length ? "No leads with email in this tier." : leads.length > 5 ? `First 5 of ${leads.length} leads` : null}
+              {!online ? "Reconnect to draft." : loading ? "Loading leads…" : !leads.length ? "No leads with email" : leads.length > 5 ? `First 5 of ${leads.length} leads` : null}
             </p>}
             <Button
               onClick={generateEmails}

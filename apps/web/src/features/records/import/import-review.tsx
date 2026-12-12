@@ -1,9 +1,12 @@
 import { CheckCircle2, Download, FileSpreadsheet } from "lucide-react"
 import { Button } from "@/design-system/primitives"
 import { downloadData, type ImportResult, type RecordKind } from "@/lib/records"
+import { migrationReview, type ImportMatches, type ImportPlan } from "./preflight"
 
 export function ImportReview({
   result,
+  plan,
+  matches,
   complete,
   filename,
   source,
@@ -12,6 +15,8 @@ export function ImportReview({
   onSelectImported
 }: {
   result: ImportResult
+  plan: ImportPlan | null
+  matches: ImportMatches
   complete: boolean
   filename: string
   source: string
@@ -20,10 +25,7 @@ export function ImportReview({
   onSelectImported: (ids: string[]) => void
 }) {
   const rejected = result.rows.filter((row) => row.status === "rejected")
-  const accepted = result.rows.filter((row) => row.status === "accepted")
-  const uniqueIDs = [
-    ...new Set(accepted.flatMap((row) => (row.id ? [row.id] : [])))
-  ]
+  const accepted = complete ? result.rows.filter((row) => row.status === "accepted") : []
   return (
     <section aria-label={complete ? "Import results" : "Import review"}>
       <div className="record-import-result-title">
@@ -60,13 +62,37 @@ export function ImportReview({
         </div>
       </dl>
       <p className="record-import-hint">
-        {complete
-          ? "Accepted rows created or updated records. Multiple rows may resolve to one record."
-          : "Accepted rows create or update matching records. Rejected rows are skipped. Manually reviewed facts keep their ownership."}
+        {!complete && "Accepted rows create or update records. Rejected rows are skipped. Manually reviewed facts keep their owners. "}
+        Importing won’t start enrichment.
       </p>
-      <p className="record-import-hint">
-        No enrichment starts with this import.
-      </p>
+      {matches.shared.length > 0 && (
+        <div className="record-import-warning">
+          <strong>{result.imported.toLocaleString()} accepted rows point to {matches.distinct.toLocaleString()} distinct {matches.distinct === 1 ? "record" : "records"}.</strong>
+          <p>Rows {matches.shared[0].slice(0, 5).join(", ")}{matches.shared[0].length > 5 ? "…" : ""} share a record.
+            {!complete && " Check the IDs or go back to adjust the mapping."}</p>
+        </div>
+      )}
+      {plan && (
+        <>
+          <p className="record-import-hint">
+            {plan.fields.length} {plan.fields.length === 1 ? "column" : "columns"} · {plan.custom} custom · {plan.ignored} skipped
+          </p>
+          {plan.skippedValues > 0 && (
+            <p className="record-import-warning">
+              Skipped columns contain {plan.skippedValues.toLocaleString()} nonempty {plan.skippedValues === 1 ? "cell" : "cells"}:{" "}
+              {plan.fields.filter(({ target, stats }) => !target && stats.filled)
+                .map(({ column }) => column.name).join(", ")}.
+              {!complete && " Go back to keep them as custom fields."}
+            </p>
+          )}
+          {plan.markers > 0 && (
+            <p className="record-import-warning">
+              Mapped columns contain {plan.markers.toLocaleString()} possible export {plan.markers === 1 ? "error" : "errors"}.
+              {!complete && " Re-export missing values before importing."}
+            </p>
+          )}
+        </>
+      )}
       {result.warnings.map((warning) => (
         <p key={warning} className="record-import-warning">
           {warning}
@@ -89,8 +115,8 @@ export function ImportReview({
           </div>
           {rejected.length > 50 && (
             <p className="record-import-hint">
-              Showing 50 of {rejected.length.toLocaleString()} rejected rows.
-              Download the report for every row.
+              50 of {rejected.length.toLocaleString()} rejected rows shown.
+              Download the full report below.
             </p>
           )}
         </>
@@ -105,18 +131,38 @@ export function ImportReview({
         <Download aria-hidden="true" />
         Download row report
       </Button>
-      {complete && uniqueIDs.length > 0 && (
+      {plan && (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              downloadData(
+                JSON.stringify(migrationReview(kind, plan, result, matches), null, 2),
+                `migration-${result.preview ? "preview" : "receipt"}.json`
+              )
+            }
+          >
+            <Download aria-hidden="true" />
+            Download migration review
+          </Button>
+          <p className="record-import-hint">
+            Migration review includes headers, mappings, counts and row numbers, not cell values or record IDs.
+          </p>
+        </>
+      )}
+      {complete && matches.distinct > 0 && (
         <section
           className="import-connected-records"
           aria-label="Imported records"
         >
           <h3>
-            {uniqueIDs.length.toLocaleString()} connected{" "}
+            {matches.distinct.toLocaleString()} connected{" "}
             {kind === "company"
-              ? uniqueIDs.length === 1
+              ? matches.distinct === 1
                 ? "company"
                 : "companies"
-              : uniqueIDs.length === 1
+              : matches.distinct === 1
                 ? "person"
                 : "people"}
           </h3>
@@ -132,12 +178,11 @@ export function ImportReview({
               </Button>
             ))}
           </div>
-          <Button variant="outline" onClick={() => onSelectImported(uniqueIDs)}>
+          <Button variant="outline" onClick={() => onSelectImported([...new Set(accepted.map((row) => row.id!))])}>
             Select records for enrichment
           </Button>
           <p>
-            Selects this batch in the record library. Review providers and cost
-            before running enrichment.
+            Review providers and cost before running enrichment.
           </p>
         </section>
       )}

@@ -111,28 +111,51 @@ func TestSECLimiterHonoursContext(t *testing.T) {
 	}
 }
 
-// Bodies are capped at 1 MiB (the providers' shared limit); a 2 MiB page is
-// refused with the cap error, never parsed.
+// A large homepage can carry usable metadata near the start. Never read past
+// the byte cap, accept signals only in the parsed prefix, and ignore error pages.
 func TestHTMLBodyCap(t *testing.T) {
-	big := strings.Repeat("a", 2<<20)
-	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if strings.HasSuffix(r.URL.Path, "/robots.txt") {
-			return reply(200, "User-agent: *\nAllow: /\n"), nil
-		}
-		return reply(200, big), nil
-	})
-	cases := map[string]providers.Input{
-		"jsonld_firmographics": {Lead: map[string]any{"website": "https://acme.com"}},
-		"tech_stack":           {Lead: map[string]any{"website": "https://acme.com"}, Settings: map[string]any{"TECH_STACK_WEBSITE_FETCH_ENABLED": true}},
-	}
-	for name, in := range cases {
-		p, _ := providers.Get(name)
-		out, err := p.Enrich(context.Background(), &http.Client{Transport: rt}, func() (string, error) { return "", nil }, in)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if out.Error != "response body exceeds 1048576 bytes" {
-			t.Errorf("%s: error %q", name, out.Error)
+	const signals = `<meta property="og:site_name" content="Acme"><link href="/wp-content/site.css">`
+	padding := strings.Repeat(" ", 2*providers.MaxBody)
+	for _, page := range []struct {
+		status int
+		body   string
+		hit    bool
+	}{
+		{200, signals + padding, true},
+		{200, padding + signals, false},
+		{403, signals, false},
+	} {
+		for _, tc := range []struct{ name, field, want, miss string }{
+			{"jsonld_firmographics", "company", "Acme", "no_structured_data"},
+			{"tech_stack", "technologies", "WordPress", "No technologies detected"},
+		} {
+			body := strings.NewReader(page.body)
+			rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path == "/robots.txt" {
+					return reply(200, "User-agent: *\nAllow: /\n"), nil
+				}
+				return &http.Response{StatusCode: page.status, Body: io.NopCloser(body)}, nil
+			})
+			p, _ := providers.Get(tc.name)
+			in := providers.Input{
+				Lead:     map[string]any{"website": "https://acme.com"},
+				Field:    tc.field,
+				Settings: map[string]any{"TECH_STACK_WEBSITE_FETCH_ENABLED": true},
+			}
+			out, err := p.Enrich(t.Context(), &http.Client{Transport: rt}, nil, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := len(page.body) - body.Len(); n > providers.MaxBody {
+				t.Errorf("%s read %d bytes past the cap", tc.name, n-providers.MaxBody)
+			}
+			if page.hit {
+				if out.Error != "" || !strings.Contains(providers.Str(out.Value), tc.want) {
+					t.Errorf("%s missed early %s: %+v", tc.name, tc.want, out)
+				}
+			} else if out.Error != tc.miss || out.Value != nil {
+				t.Errorf("%s expected %q on HTTP %d, got %+v", tc.name, tc.miss, page.status, out)
+			}
 		}
 	}
 }

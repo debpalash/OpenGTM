@@ -35,6 +35,8 @@ export interface EnrichmentOverlay {
   status: "pending" | "running" | "complete" | "error" | "skipped"
   provider?: string | null
   error?: string | null
+  /** Winning email provider's confidence tag, independent of verification. */
+  email_confidence?: string | null
   verify_status?: "valid" | "invalid" | "catch_all" | "unknown" | null
   provenance?: Provenance | null
   research?: ResearchEvidence | null
@@ -485,7 +487,9 @@ export async function runWorkbookCell(
   rowId: number,
   colId: string,
   force = false,
-): Promise<{ status: "complete" | "error" | "skipped"; value: any; provider?: string | null; error?: string | null; skipped: boolean; forced: boolean }> {
+): Promise<Pick<EnrichmentOverlay, "value" | "provider" | "error" | "email_confidence" | "verify_status"> & {
+  status: "complete" | "error" | "skipped"; skipped: boolean; forced: boolean
+}> {
   const res = await fetch(`${API}/api/workbooks/${workbookId}/rows/${rowId}/cells/${encodeURIComponent(colId)}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

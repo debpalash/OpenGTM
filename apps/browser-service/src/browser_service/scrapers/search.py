@@ -223,13 +223,23 @@ async def ddgs_search(
     """One ddgs query over the egress proxy (chained to ``upstream`` when the
     caller picked one). Raises on failure (see _classify)."""
     backends = deps.settings.search_backends.strip() if backend is _UNSET else backend
-    if backends and backends != "auto":
-        wanted = [b.strip() for b in str(backends).split(",") if b.strip()]
-        # A backend that just answered 429/403/202 (or timed out) is left alone while it cools down.
-        usable = backend_health.health.allowed(wanted)
-        if wanted and not usable:
-            raise SearchRatelimitError("every configured search backend is cooling down after answering with a block")
-        backends = ", ".join(usable)
+    # DDGS silently expands an entirely unsupported list to "auto". Intersect with
+    # the installed engines *before* checking cooldowns, so an unavailable or
+    # disabled engine can never cause a query to go to an unselected service.
+    from ddgs.engines import ENGINES
+
+    available = ENGINES[method]
+    wanted = [b.strip() for b in str(backends or "auto").split(",") if b.strip()]
+    if len(wanted) == 1 and wanted[0] in ("auto", "all"):
+        wanted = list(available)
+    else:
+        wanted = [name for name in wanted if name in available]
+    if not wanted:
+        raise ServiceError("engine_unavailable")
+    usable = backend_health.health.allowed(wanted)
+    if not usable:
+        raise SearchRatelimitError("every configured search backend is cooling down after answering with a block")
+    backends = ", ".join(usable)
     backend_health.install()
     if not _ddgs_slots.acquire(blocking=False):
         raise ServiceError("busy")
@@ -260,7 +270,16 @@ async def ddgs_search(
         if timelimit:
             kwargs["timelimit"] = timelimit
         d = DDGS(proxy=proxy_url, timeout=timeout)
-        return list(getattr(d, method)(search, **kwargs))
+        try:
+            results = list(getattr(d, method)(search, **kwargs))
+        except Exception as exc:
+            # DDGS can translate a batch of HTTP denials into "No results".
+            if backend_health.health.all_blocked(usable):
+                raise SearchRatelimitError("all search backends cooling down") from exc
+            raise
+        if not results and backend_health.health.all_blocked(usable):
+            raise SearchRatelimitError("all search backends cooling down")
+        return results
 
     try:
         # The worker thread cannot be cancelled; ddgs' own timeout bounds it and

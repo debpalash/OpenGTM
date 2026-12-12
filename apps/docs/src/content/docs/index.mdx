@@ -1,6 +1,6 @@
 ---
-title: Self-hosted lead sourcing, enrichment and outreach
-description: Find companies, check research sources and save a personal draft in OpenGTM. Try a sample workbook without API keys and review costs before enrichment.
+title: Open-source lead enrichment and company research
+description: Clean a company CSV in your browser, check sources and try OpenGTM playbooks. Self-host the full workspace with your own providers.
 template: splash
 tableOfContents: false
 ---
@@ -10,16 +10,17 @@ import tour from '../../../../../docs/assets/opengtm-outreach.mp4?url';
 
 <section class="lp-hero">
   <div class="lp-hero__copy">
-    <p class="lp-eyebrow"><span>SELF-HOSTED</span><span>LEAD ENRICHMENT</span></p>
-    <h2>Find a prospect.<br />Write a better intro.</h2>
-    <p class="lp-lede">
-      Research companies, check the source behind a buying signal and turn it into a draft your team can review.
-    </p>
+    <p class="lp-eyebrow"><span>OPEN SOURCE</span><span>SELF-HOSTED</span></p>
+    <h2>Research accounts.<br />Keep the evidence.</h2>
     <div class="lp-actions">
-      <a class="lp-btn lp-btn--primary" href="#install">Get started <span aria-hidden="true">↓</span></a>
-      <a class="lp-btn lp-btn--quiet" href="https://github.com/debpalash/OpenGTM"><Icon name="github" />GitHub</a>
+      <a class="lp-btn lp-btn--primary" href="/try/">Try demo →</a>
+      <a class="lp-btn" href="/tools/clean-company-list/">Clean CSV</a>
     </div>
-    <p class="lp-hero__aside">Start with 25 sample companies. No API key needed.</p>
+    <nav class="lp-actions" aria-label="Resources">
+      <a href="/playbooks/">Playbooks</a>
+      <a href="#install">Install</a>
+      <a class="lp-btn lp-btn--quiet" href="https://github.com/debpalash/OpenGTM"><Icon name="github" />GitHub</a>
+    </nav>
   </div>
 
   <figure class="lp-product">
@@ -28,19 +29,15 @@ import tour from '../../../../../docs/assets/opengtm-outreach.mp4?url';
       <source src={tour} type="video/mp4" />
       <a href={tour}>Download the 28-second demo</a>
     </video>
-    <figcaption><span>28s · Sample data</span><a href="https://github.com/debpalash/OpenGTM/blob/main/apps/web/e2e/tour/README.md">Read the walkthrough ↗</a></figcaption>
+    <figcaption><span>28s · Sample data</span><a href="https://github.com/debpalash/OpenGTM/blob/main/apps/web/e2e/tour/README.md">Walkthrough ↗</a></figcaption>
   </figure>
 </section>
 
 <section class="lp-section lp-setup" id="install">
-  <header class="lp-section__head">
-    <p class="lp-kicker">START HERE</p>
-    <h2>Set up your workspace.</h2>
-    <p>On Windows, <a href="/desktop-mobile/install-desktop/">install the desktop app</a> and choose <strong>This computer</strong> with WSL 2. For a self-hosted server, use Docker Compose.</p>
-  </header>
+  <h2>Install</h2>
   <div class="lp-setup__grid">
     <div class="lp-setup__path">
-      <p class="lp-setup__label"><span>01 / LAPTOP</span><span>Docker Compose · macOS / Linux</span></p>
+      <p class="lp-setup__label"><span>macOS / Linux</span><span>Docker Compose v2 · 4 GB</span></p>
 
 ```bash wrap
 git clone https://github.com/debpalash/OpenGTM.git
@@ -48,47 +45,23 @@ cd OpenGTM
 ./scripts/install.sh
 ```
 
-      <p>Open <code>localhost:3000</code>. Create the first admin account using the setup token from <code>docker compose logs api-go</code>.</p>
+      <p><code>localhost:3000</code> · Setup token: <code>docker compose logs api-go</code></p>
     </div>
     <div class="lp-setup__path">
-      <p class="lp-setup__label"><span>02 / SERVER</span><span>Versioned image · private HTTP</span></p>
-
-```bash wrap
-git clone --branch v4.2.0 https://github.com/debpalash/OpenGTM.git
-cd OpenGTM
-./scripts/install.sh --no-start
-```
-
-      <p>Pin the image, bind port 3000 to loopback, and put a TLS proxy in front. <a href="/getting-started/quickstart/#server">Server install steps →</a></p>
+      <nav class="lp-installs" aria-label="Install guides">
+        <a href="/desktop-mobile/install-desktop/">Windows · WSL 2</a>
+        <a href="/desktop-mobile/install-mobile/">Mobile</a>
+        <a href="/getting-started/quickstart/#server">Server</a>
+        <a href="/self-hosting/production/">Production checklist</a>
+      </nav>
     </div>
   </div>
-  <p class="lp-setup__foot">Docker Compose v2 · about 4 GB free RAM. <a href="/getting-started/quickstart/">Installation guide</a> · <a href="/self-hosting/production/">Production checklist</a> · <a href="/desktop-mobile/install-desktop/">Desktop app</a> · <a href="/desktop-mobile/install-mobile/">Mobile app</a> · <a href="/compare/clay-alternative/">OpenGTM vs. Clay</a></p>
-</section>
-
-<section class="lp-section lp-workflow" id="workflow">
-  <header class="lp-section__head">
-    <p class="lp-kicker">THE WORKFLOW</p>
-    <h2>Try one account first.</h2>
-    <p>From Overview, load the sample workbook or import a CSV. Open a company preview and review the estimated cost before starting a run.</p>
-  </header>
-  <nav class="lp-capabilities" aria-label="OpenGTM workflow">
-    <a href="/guides/sourcing/"><span class="lp-capabilities__step">01</span><span><strong>Source companies and people</strong><small>Search by industry, geography, and keywords.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
-    <a href="/concepts/waterfalls/"><span class="lp-capabilities__step">02</span><span><strong>Enrich missing fields</strong><small>Try providers in cost-aware order for each column.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
-    <a href="/guides/research-and-agent-columns/"><span class="lp-capabilities__step">03</span><span><strong>Research with citations</strong><small>Keep fetched source URLs beside the answer.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
-    <a href="https://github.com/debpalash/OpenGTM#try-one-account-from-research-to-outreach"><span class="lp-capabilities__step">04</span><span><strong>Draft an introduction</strong><small>Use a saved research brief and edit the message before sending.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
+  <nav class="lp-setup__foot" id="workflow" aria-label="Guides">
+    <a href="/getting-started/quickstart/">Quickstart</a>
+    <a href="/guides/sourcing/">Sourcing</a>
+    <a href="/concepts/waterfalls/">Waterfalls</a>
+    <a href="/guides/research-and-agent-columns/">Research</a>
+    <a href="https://github.com/debpalash/OpenGTM#try-one-account-from-research-to-outreach">Outreach</a>
+    <a href="/compare/clay-alternative/">vs. Clay</a>
   </nav>
-</section>
-
-<section class="lp-section lp-control">
-  <header class="lp-section__head">
-    <p class="lp-kicker">OPERATE WITH CONTROL</p>
-    <h2>Control spend and trace results.</h2>
-    <p>Review an estimate before a run. A workbook budget stops paid calls before they exceed your ceiling.</p>
-  </header>
-  <dl class="lp-principles">
-    <div><dt>Evidence</dt><dd>Research citations link to pages fetched during the run.</dd></div>
-    <div><dt>Cost</dt><dd>Cell traces show provider attempts, latency, and cost.</dd></div>
-    <div><dt>Hosting</dt><dd>Your team operates the stack, backups, and upgrades.</dd></div>
-  </dl>
-  <div class="lp-close"><p>Install it and open the Global 100 demo.</p><a class="lp-btn lp-btn--primary" href="/getting-started/quickstart/">Open the install guide <span aria-hidden="true">↗</span></a></div>
 </section>

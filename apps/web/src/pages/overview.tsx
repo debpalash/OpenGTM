@@ -26,7 +26,7 @@ import {
 } from "@/design-system/patterns/workbench"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { GetStartedCard } from "@/features/onboarding/get-started-card"
-import { GlobalDemoAction } from "@/features/onboarding/global-demo-action"
+import { GlobalDemoAction, useGlobalDemo } from "@/features/onboarding/global-demo-action"
 import "./overview.css"
 
 const number = new Intl.NumberFormat()
@@ -41,6 +41,7 @@ function executionTone(status: string) {
 }
 export default function OverviewPage() {
   const { activeWorkspaceId } = useAuth()
+  const demo = useGlobalDemo()
   // The import and sample routes both require tables.write in this workspace.
   const access = useQuery({
     queryKey: ["record-access", activeWorkspaceId],
@@ -58,8 +59,6 @@ export default function OverviewPage() {
     refetchInterval: 30000
   })
   const data = query.data
-  const empty = !!data && !query.isError && !data.companies && !data.people &&
-    !data.workbooks.length && !data.imports.length && !data.running_workbooks && !data.failed_workbooks
   const gaps = data ? data.people - data.people_with_email : 0
   const coverage =
     data && data.people > 0
@@ -90,13 +89,13 @@ export default function OverviewPage() {
                   Refresh
                 </Button>
                 {data && <span className="text-xs text-center text-muted-foreground">Updated {relativeTime(data.sampled_at).toLowerCase()}</span>}
-                <GlobalDemoAction />
+                <GlobalDemoAction demo={demo} />
               </PopoverContent>
             </Popover>
           </>
         }
       />
-      {canWrite && <GetStartedCard key={activeWorkspaceId} empty={empty} />}
+      {canWrite && <GetStartedCard key={activeWorkspaceId} overview={query.isError ? undefined : data} demo={demo} />}
       {access.isError && (
         <div className="overview-notice" role="alert">
           Could not check editing access.{" "}
@@ -221,8 +220,8 @@ export default function OverviewPage() {
                   <div className="overview-workbook-empty">
                     <Table2 aria-hidden="true" />
                     <h3>No workbooks yet</h3>
-                    <Link to="/companies" className="workbench-text-action">
-                      Select companies
+                    <Link to={data.people && !data.companies ? "/people" : "/companies"} className="workbench-text-action">
+                      {data.people && !data.companies ? "View people" : "View companies"}
                       <ArrowRight />
                     </Link>
                   </div>

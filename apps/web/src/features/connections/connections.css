@@ -230,14 +230,19 @@
 .launcher-destinations .gtm-connect-row:nth-child(even) > svg:first-child { background: linear-gradient(145deg, #378989, #32666c); }
 .launcher-workspace form, .launcher-workspace section { margin: clamp(.9rem, 3.5cqi, 1.5rem) 0 0; }
 .launcher-workspace form div { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.launcher-workspace #gtm-server { background: var(--glass-control); border-color: var(--glass-line); border-radius: .75rem; }
+.launcher-workspace input { background: var(--glass-control); border-color: var(--glass-line); border-radius: .75rem; }
 .launcher-workspace form button { border-radius: .75rem; }
 .launcher-workspace .launcher-install {
   display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-top: .45rem;
   border-radius: .5rem; font-size: .85rem; font-weight: 500; color: var(--gtm-text-secondary);
 }
 .launcher-workspace .launcher-install:hover { color: var(--gtm-text-primary); text-decoration: underline; }
-.launcher-workspace .launcher-install:has(+ .launcher-install) { margin-inline-end: 1.5rem; }
+.launcher-recovery, .launcher-recent-header { display: flex; align-items: center; flex-wrap: wrap; column-gap: 1rem; }
+.launcher-recovery .launcher-install:first-child { color: var(--gtm-text-primary); font-weight: 600; }
+.launcher-recent-header { justify-content: space-between; margin-bottom: .55rem; }
+.launcher-recent-header h2, .launcher-recent-header .launcher-install { margin: 0; }
+#gtm-recents input { width: 100%; margin-bottom: .65rem; }
+.launcher-recent-scroll { max-height: min(35dvh, 17rem); overflow-y: auto; margin: -4px; padding: 4px; scroll-padding-block: 4px; }
 .launcher-workspace [role=alert], .launcher-workspace [role=status] { margin: .75rem 0 0; overflow-wrap: anywhere; }
 .launcher-recent { display: flex; align-items: center; gap: .35rem; }
 .launcher-recent + .launcher-recent { margin-top: .35rem; }

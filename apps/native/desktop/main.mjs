@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, screen, session, shell, Tray } from 'electron'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { engineAction, localEngineSupported, setupLocalAdmin, startEngine } from './engine.mjs'
 import { installRemote } from './remote-install.mjs'
 import { createUpdater } from './updates.mjs'
+import { nextWindowState, trackWindowState } from './window-state.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const assets = resolve(here, '../web')
@@ -16,6 +17,7 @@ let tray
 let keepInTray = false
 let quitting = false
 let lastWindow
+let cleanerWindow
 let updates
 const quickChatShortcut = 'CommandOrControl+Shift+Space'
 const quickChatKeys = process.platform === 'darwin' ? '⌘⇧Space' : 'Ctrl+Shift+Space'
@@ -26,8 +28,15 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'opengtm-app', privileges: {
 } }])
 
 function windowForConnection(resume = false) {
+  createWindow(resume === true ? '/connections?resume=1' : '/connections')
+}
+
+function createWindow(path) {
+  const cleaner = path === '/clean-csv'
   const agentCli = join(resources, 'opengtm.exe')
-  const win = new BrowserWindow({ width: 1320, height: 880, minWidth: 480, title: 'OpenGTM',
+  const stateFile = join(app.getPath('userData'), 'window-state.json')
+  const { bounds, minWidth, maximized } = nextWindowState(stateFile, screen, BrowserWindow.getAllWindows(), lastWindow)
+  const win = new BrowserWindow({ ...bounds, minWidth, show: cleaner || !maximized, title: 'OpenGTM',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     ...(process.platform === 'darwin' ? {} : {
       titleBarOverlay: { color: '#00000000', symbolColor: '#999999', height: 36 }
@@ -39,7 +48,13 @@ function windowForConnection(resume = false) {
       sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false }
   })
   if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
-  win.on('focus', () => { lastWindow = win })
+  if (cleaner) {
+    cleanerWindow = win
+    win.on('closed', () => { cleanerWindow = undefined })
+  } else {
+    trackWindowState(stateFile, win, maximized)
+    win.on('focus', () => { lastWindow = win })
+  }
   win.on('close', event => {
     if (tray && keepInTray && !quitting && BrowserWindow.getAllWindows().length === 1) {
       event.preventDefault()
@@ -58,16 +73,24 @@ function windowForConnection(resume = false) {
   win.webContents.on('did-navigate', (_event, url) => {
     if (new URL(url).pathname === '/connections') localWindows.delete(win.webContents)
   })
-  void win.loadURL(origin + (resume === true ? '/connections?resume=1' : '/connections'))
+  void win.loadURL(origin + path)
 }
 
-function focusWorkspaceWindow() {
-  const win = lastWindow && !lastWindow.isDestroyed() ? lastWindow : BrowserWindow.getAllWindows()[0]
-  if (!win) return
+function bringForward(win) {
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
   return win
+}
+
+function openListCleaner() {
+  if (cleanerWindow) bringForward(cleanerWindow)
+  else createWindow('/clean-csv')
+}
+
+function focusWorkspaceWindow() {
+  const win = lastWindow && !lastWindow.isDestroyed() ? lastWindow : BrowserWindow.getAllWindows().find(item => item !== cleanerWindow)
+  if (win) return bringForward(win)
 }
 
 function showWorkspace() {
@@ -132,6 +155,7 @@ function installMenu() {
   const menus = [
     { label: 'Workspace', submenu: [
       { label: 'New connection window', accelerator: 'CmdOrCtrl+N', click: windowForConnection },
+      { label: 'Clean CSV', accelerator: 'CmdOrCtrl+Shift+O', click: openListCleaner },
       { label: 'Quick chat', click: openQuickChat }, shortcutSetting(),
       ...(process.platform === 'win32' ? [traySetting()] : []),
       ...(localEngine ? [
@@ -156,6 +180,7 @@ function installMenu() {
   tray?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Quick chat', click: openQuickChat },
     { label: 'Show workspace', click: showWorkspace },
+    { label: 'Clean CSV', click: openListCleaner },
     { label: 'New connection window', click: windowForConnection },
     { type: 'separator' }, shortcutSetting(), traySetting(), { role: 'quit' }
   ]))
@@ -184,6 +209,9 @@ else {
       const asset = await net.fetch(pathToFileURL(file).href)
       const headers = new Headers(asset.headers)
       headers.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; frame-src 'none'; object-src 'none'; base-uri 'none'")
+      if (url.pathname === '/clean-csv') {
+        headers.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'")
+      }
       return new Response(asset.body, { status: asset.status, headers })
     })
     function windowForSender(event) {
@@ -256,6 +284,10 @@ else {
         }
       } catch { /* Invalid ciphertext or unavailable OS keyring. */ }
       finally { event.returnValue = result }
+    })
+    ipcMain.handle('opengtm:clean-csv', event => {
+      windowForSender(event)
+      openListCleaner()
     })
     ipcMain.handle('opengtm:workspace-menu', event => {
       const window = windowForSender(event)

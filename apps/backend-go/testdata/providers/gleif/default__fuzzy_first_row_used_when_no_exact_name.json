@@ -29,7 +29,7 @@
   {
    "request": {
     "method": "GET",
-    "url": "https://api.gleif.org/api/v1/lei-records/5493001KJTIIGC8Y1R12",
+    "url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Acme+Corporation&page%5Bsize%5D=20",
     "headers": {
      "accept": "application/vnd.api+json",
      "user-agent": "OpenGTM Enrichment admin@yupcha.com"
@@ -41,27 +41,16 @@
     "headers": {
      "content-type": "application/json"
     },
-    "body": "{\"data\":{\"id\":\"5493001KJTIIGC8Y1R12\",\"attributes\":{\"entity\":{\"legalName\":{\"name\":\"ACME INDUSTRIES\"},\"legalAddress\":{\"country\":\"US\",\"city\":\"Springfield\",\"region\":\"US-IL\"},\"status\":\"ACTIVE\",\"registeredAt\":{\"id\":\"RA000602\"},\"jurisdiction\":\"US-DE\"}},\"relationships\":{}}}"
+    "body": "{\"data\":[{\"id\":\"5493001KJTIIGC8Y1R12\",\"attributes\":{\"entity\":{\"legalName\":{\"name\":\"ACME INDUSTRIES\"}}}}]}"
    }
   }
  ],
  "unrouted_requests": [],
  "result": {
   "provider": "gleif",
-  "success": true,
-  "fields": {
-   "lei": "5493001KJTIIGC8Y1R12",
-   "legal_name": "ACME INDUSTRIES",
-   "country": "US",
-   "city": "Springfield",
-   "region": "US-IL",
-   "entity_status": "ACTIVE",
-   "registration_authority": "RA000602",
-   "jurisdiction": "US-DE",
-   "gleif_source": "gleif",
-   "gleif_license": "CC0-1.0"
-  },
-  "confidence": 0.85,
-  "error": ""
+  "success": false,
+  "fields": {},
+  "confidence": 0.0,
+  "error": "no_lei_match"
  }
 }

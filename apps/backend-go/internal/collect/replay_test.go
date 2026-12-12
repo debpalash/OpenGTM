@@ -424,7 +424,9 @@ func TestStrategyVectors(t *testing.T) {
 	for _, c := range v.Cases {
 		label := c.Strategy + "/" + c.Query + "/" + c.LLM
 		t.Run(label, func(t *testing.T) {
-			h := newHarness(t, c.Calls, c.LLM == "down", fakeSources{}, &fakeBrowser{w: loadWorld(t), places: jv.Maps})
+			// The dedicated searches ran unconditionally in the recording.
+			src := fakeSources{enabled: setOf("clutch", "goodfirms", "justdial", "naukri", "indeed", "glassdoor_in")}
+			h := newHarness(t, c.Calls, c.LLM == "down", src, &fakeBrowser{w: loadWorld(t), places: jv.Maps})
 			j := &job{r: h.runner, id: "job1", ws: "ws1", query: c.Query, em: h.em, llm: h.runner.NewLLM()}
 			var got []*Lead
 			ctx := context.Background()
@@ -469,12 +471,19 @@ func TestRegistryStrategyVectors(t *testing.T) {
 	for _, c := range v.Cases {
 		t.Run(c.Query, func(t *testing.T) {
 			src := fakeSources{enabled: setOf(c.Enabled...), health: setOf(c.Health...)}
+			// The recorder applied the static registry defaults before its synthetic
+			// "all"/"some" switches. Replay the effective inputs, not new opt-ins.
+			for _, s := range registry {
+				if !s.Enabled {
+					delete(src.enabled, s.Name)
+				}
+			}
 			h := newHarness(t, nil, false, src, nil)
 			if c.Cap != nil {
 				fmt.Sscan(*c.Cap, &h.runner.Knobs.RegistrySourceCap)
 			}
-			j := &job{r: h.runner, id: "job1", ws: "ws1", query: c.Query, em: h.em}
-			got := j.searchRegistrySources(context.Background())
+			j := &job{r: h.runner, id: "job1", ws: "ws1", query: c.Query, em: h.em, healthDisabled: src.health}
+			got := j.searchRegistrySources(context.Background(), false, false)
 			compareLeads(t, c.Query, got, c.Leads)
 			if !reflect.DeepEqual(jsonNorm(h.em.events), jsonNorm(c.Events)) {
 				t.Errorf("events differ\n got: %v\nwant: %v", h.em.events, c.Events)
@@ -710,6 +719,16 @@ type jobVector struct {
 	Calls       []llmCall        `json:"llm_calls"`
 }
 
+// Dedicated searches followed their parent strategies in the recording.
+func (v jobVector) sources() fakeSources {
+	on := v.Spec.Enabled
+	on["goodfirms"] = on["directories"]
+	on["linkedin_companies"] = on["linkedin"]
+	on["naukri"], on["indeed"] = on["job_boards"], on["job_boards"]
+	on["glassdoor_in"] = on["ambitionbox"]
+	return fakeSources{enabled: on}
+}
+
 func TestJobVectors(t *testing.T) {
 	var v struct {
 		Jobs []jobVector `json:"jobs"`
@@ -725,7 +744,7 @@ func TestJobVectors(t *testing.T) {
 			if c.Spec.MapsFail {
 				br.fail = errors.New("browser crashed")
 			}
-			h := newHarness(t, c.Calls, c.Spec.LLM == "down", fakeSources{enabled: c.Spec.Enabled}, br)
+			h := newHarness(t, c.Calls, c.Spec.LLM == "down", c.sources(), br)
 			led := newFakeLedger(c.Spec.CancelAt)
 			st := &fakeStore{existing: c.Spec.Existing, fail: c.Spec.StoreFail}
 			err := h.runner.Process(context.Background(), Job{ID: "job1", Query: c.Spec.Query, WorkspaceID: "ws1",
@@ -857,8 +876,17 @@ func TestProbeVectors(t *testing.T) {
 		byName[s.Name] = s
 	}
 	for _, c := range v {
-		if got := ProbeYield(context.Background(), w, byName[c.Name]); got != c.Yield {
-			t.Errorf("probe(%s) = %d want %d", c.Name, got, c.Yield)
+		// The legacy recorder counted unrelated hosts. In this recorded world
+		// only AmbitionBox returned any in-scope links for a site: canary.
+		want := 0
+		switch c.Name {
+		case "ambitionbox":
+			want = 2
+		case "generic_awards", "generic_hiring_surge":
+			want = c.Yield
+		}
+		if got, err := recordedProber(w).Probe(t.Context(), byName[c.Name]); err != nil || got != want {
+			t.Errorf("probe(%s) = %d want %d", c.Name, got, want)
 		}
 	}
 	if len(w.unexpected) > 0 {

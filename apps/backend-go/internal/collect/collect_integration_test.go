@@ -69,7 +69,7 @@ func itDeps(t *testing.T, pool *pgxpool.Pool, spec jobVector, places any, em *fa
 	}
 	raw, _ := json.Marshal(places)
 	_ = json.Unmarshal(raw, &maps)
-	h := newHarness(t, spec.Calls, spec.Spec.LLM == "down", fakeSources{enabled: spec.Spec.Enabled},
+	h := newHarness(t, spec.Calls, spec.Spec.LLM == "down", spec.sources(),
 		&fakeBrowser{w: loadWorld(t), places: maps})
 	if enrich != nil {
 		h.runner.Enrich = enrich

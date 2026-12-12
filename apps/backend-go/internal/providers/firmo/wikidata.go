@@ -183,7 +183,7 @@ func (w wikidata) extract(ctx context.Context, c *http.Client, qid string) (*fie
 	if err != nil {
 		return nil, err
 	}
-	out.Set("website", firstString(cl))
+	out.Set("website", wdWebsite(cl))
 
 	if cl, err = claim("P2002"); err != nil {
 		return nil, err
@@ -304,6 +304,28 @@ func datavalue(claimList any) any {
 		}
 	}
 	return v
+}
+
+// P856 can list many regional sites before the preferred company website.
+// Preserve source order within a rank, but never recommend a deprecated URL.
+func wdWebsite(cl any) string {
+	statements, _ := cl.([]any)
+	var fallback string
+	for i, statement := range statements {
+		m, _ := statement.(map[string]any)
+		rank, _ := m["rank"].(string)
+		if rank == "deprecated" || (rank != "preferred" && fallback != "") {
+			continue
+		}
+		site := firstString(statements[i:])
+		if rank == "preferred" && site != "" {
+			return site
+		}
+		if fallback == "" {
+			fallback = site
+		}
+	}
+	return fallback
 }
 
 func firstString(cl any) string {

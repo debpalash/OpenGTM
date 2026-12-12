@@ -112,7 +112,6 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
       <Button variant="outline" onClick={() => { setOpen(true); if (reach.pairable) void start() }}>
         <Smartphone aria-hidden="true" />Pair a phone
       </Button>
-      <p className="min-w-0 flex-1 text-xs text-muted-foreground">Sign in on your phone with a one-time code from here, without typing your password on it.</p>
     </div>
   }
 
@@ -137,8 +136,8 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
         : pairing.status === "pending" ? <div className="flex flex-wrap items-start gap-4">
           <QrCode value={pairingLink(server, code.current)} label="Pairing QR code" className="size-44 shrink-0 rounded-md border" />
           <div className="min-w-0 flex-1 space-y-2">
-            <p>Scan this code with your phone’s camera and open it in OpenGTM. The phone shows the server address and asks before it connects.</p>
-            <p>If the camera does not offer to open OpenGTM, open the app, choose <strong>Pair with a computer</strong> and enter the server address above and this code:<br />
+            <p>Scan this code with your phone’s camera. Confirm the server in OpenGTM.</p>
+            <p>Or choose <strong>Pair with a computer</strong> in OpenGTM. Enter the server address and code:<br />
               <code className="text-base font-semibold tracking-wider" data-testid="pair-code">{formatPairingCode(code.current)}</code></p>
             <p className="text-xs text-muted-foreground" role="timer" aria-live="off">It works once and expires in {remaining(pairing.expires_at, now)}.</p>
           </div>
@@ -146,14 +145,14 @@ export function PairDevice({ account, onPaired }: { account: string; onPaired: (
           : pairing.status === "claimed" ? <div className="space-y-2" role="group" aria-label="Approve this device">
             <p><strong>{device}</strong>{kind && pairing.device_label.trim() ? ` (${kind})` : ""} wants to sign in as <strong>{account}</strong>.</p>
             <p>Check that the phone shows this number: <strong className="text-lg tracking-widest" data-testid="pair-verification">{digits}</strong></p>
-            <p className="text-xs text-muted-foreground">If the phone shows a different number, or you did not start this, choose Deny.</p>
+            <p className="text-xs text-muted-foreground">Deny if the number differs or you didn’t start pairing.</p>
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
               <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Deny</Button>
             </div>
           </div>
             : pairing.status === "approved" ? <p role="status">Approved. Waiting for {device} to finish signing in…</p>
-              : pairing.status === "used" ? <p role="status">{device} is signed in. You can sign it out from the list above at any time.</p>
+              : pairing.status === "used" ? <p role="status">{device} is signed in.</p>
                 : pairing.status === "denied" ? <p role="status">Pairing was declined. Nothing was shared with that device.</p>
                   : <p role="status">This code expired before a phone finished pairing.</p>}
 

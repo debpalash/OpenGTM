@@ -140,6 +140,8 @@ func (s *smtpVerifier) Verify(ctx context.Context, email string) (Result, error)
 		return Result{}, err
 	}
 	switch res := p.Results[email]; {
+	case p.Why == "null_mx":
+		return mk(StatusInvalid, p.Why), nil
 	case !p.Reachable:
 		r := mk(StatusUnknown, "unreachable")
 		r.Why = p.Why

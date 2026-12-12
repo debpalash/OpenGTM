@@ -51,6 +51,9 @@ for the managed-service trade-offs.
 # Quickstart (Docker)
 Source: https://opengtm.palash.dev/getting-started/quickstart/
 
+Before installing, [try the research demo](/try/), [clean a CSV locally](/tools/clean-company-list/)
+or [inspect a workbook recipe](/playbooks/). These browser tools need no server of your own.
+
 The installer generates unique secrets (database, signing key, service tokens).
 You can explore the zero-key demo before adding any provider keys.
 
@@ -91,7 +94,7 @@ Use a pinned release and serve it behind a TLS reverse proxy. On Linux, point
 your domain at the host first, then:
 
 ```bash
-git clone --depth 1 --branch v4.2.0 https://github.com/debpalash/OpenGTM.git
+git clone --depth 1 --branch v4.1.0 https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 ./scripts/install.sh --no-start
 DOMAIN=gtm.example.com                 # replace with your domain
@@ -486,8 +489,7 @@ workbook does not re-push rows unless you clear the cell.
 Source: https://opengtm.palash.dev/concepts/waterfalls/
 
 A `waterfall` column tries providers one after another until one returns a
-confident value. The point of the design is to spend nothing when a free source
-answers, and to spend the cheapest paid dollar first when it does not.
+value for the requested field. A result is not necessarily verified.
 
 ## Default chains
 
@@ -505,9 +507,9 @@ cost-ordered. Chains exist for phone, description, decision makers, contact
 person and title, social URLs, company size, industry tags, address, founding
 year, funding, news, technologies, hiring signals and score.
 
-When a column lists an explicit `waterfall`, the free defaults that are not
-already present are prepended, and then the whole chain is reordered by the
-planner.
+An explicit `waterfall` limits the column to the providers you list, in
+your chosen order. The planner does not add other providers. Budget and
+cooldown checks still apply. Email verification is a separate step.
 
 ## The planner
 
@@ -530,7 +532,7 @@ providers whose cost exceeds the workbook's remaining budget.
 
 ## Stopping early
 
-- A hit with confidence above the threshold ends the chain.
+- The first usable value for the target field ends the chain.
 - Results are cached across rows and columns, so a second column asking a
   provider about the same company does not pay twice.
 - `max_providers` caps chain depth (0 means unlimited).
@@ -538,6 +540,12 @@ providers whose cost exceeds the workbook's remaining budget.
   it is exhausted; free providers keep running.
 
 ## Email verification cascade
+
+In an email cell, distinguish how the address was found from the verifier's
+answer. A guess is a prediction, not a published contact. A catch-all domain
+accepts mail for arbitrary addresses, so it does not confirm this mailbox.
+Unknown means the check was inconclusive. Older results may lack discovery
+evidence. No verification result establishes permission to send.
 
 Verification is a separate cascade that normalises every verifier to
 `valid`, `invalid`, `catch_all` or `unknown`. The first three are definitive
@@ -697,8 +705,11 @@ Representative ids: `indiamart`, `justdial`, `tradeindia`, `ambitionbox`,
 `producthunt`, `github_orgs`, `hackernews`, `trustpilot`, `upwork`,
 `europages`, `kompass`.
 
-The summary (totals by region and category) is available from the settings
-API and shown in **Settings → Sources**.
+**Data sources** controls discovery across all workspaces. Most directory
+entries search the web for matching pages, not a vendor database. They
+are separate from [enrichment providers](/guides/providers/). Turning a
+source on makes it eligible; it doesn't run a search. Collection uses region,
+priority and a limit of 20 registry sources by default (`REGISTRY_SOURCE_CAP`).
 
 ## Source column config
 
@@ -774,9 +785,28 @@ Clay API ingestion is not claimed.
 
 - `SOURCE_RELIABILITY_RANKING=1` lets learned yield swing a source's priority
   by up to ±4 points after 5 samples.
-- `SOURCE_HEALTH_ENABLED=1` probes sources on a schedule and marks them
-  degraded after 3 failures, disabled after 6, recovered after 2 successes;
-  `SOURCE_HEALTH_ENFORCE=1` actually skips disabled sources.
+- `SOURCE_HEALTH_ENABLED=1` schedules sample web searches for **all** registry
+  entries, including disabled ones. These queries go to configured search
+  services, not just your server. Leave it off to avoid this traffic. The
+  browser service is required. With Compose, set it in `.env` and recreate
+  `api-go`, `scheduler-go` and `worker-go` together.
+- `SOURCE_HEALTH_ENFORCE=1` skips automatically disabled entries in registry
+  collection. It is separate from scheduling. By default, three consecutive
+  empty checks mark a source degraded and six flag it for skipping. Two
+  successful checks restore a flagged source. Widespread outages don't
+  count against individual sources.
+
+Open **Data sources → Search checks** to reload saved results or download the
+server-wide JSON report. Neither action runs a search. **Needs review** shows
+empty, degraded and flagged results. Expand a row for the last check and last
+hit in UTC. A check counts distinct search links from the better of two sample
+queries. For site-restricted queries the link must match the requested site
+and path. Hits don't prove that the company matches your criteria or that a
+mailbox exists. **Not checked** means no recorded check, not a failure.
+
+Turning on a registry source manually overrides automatic skipping. An admin
+can choose **Reset checks** to remove the override and clear failure counters.
+The last result stays visible; resetting is not a successful check.
 
 All fetches go through the SSRF guard and, where enabled, a proxy list or
 proxy manager (`PROXY_LIST`, `PROXY_MANAGER_URL`).
@@ -863,7 +893,7 @@ workers while it polls, so put them last in a waterfall (see
 | `crosslinked`, `decision_maker` | decision makers, contact person and title |
 | `tech_stack` | technologies (needs `TECH_STACK_WEBSITE_FETCH_ENABLED=1`) |
 | `ats_hiring`, `jobspy` | hiring signals, open roles, technologies |
-| `wikidata`, `gleif` | firmographics, legal entity and hierarchy (CC0) |
+| `wikidata`, `gleif` | firmographics, legal entity and hierarchy (CC0). Use the full legal name for GLEIF. A short name that matches multiple registry entries can return no match instead of a guessed identifier. |
 | `sec_edgar` | US filings, funding and executives (set `SEC_EDGAR_USER_AGENT`) |
 | `lead_scorer` | score and tier |
 | `company_size_heuristic` | company size inference (`COMPANY_SIZE_HEURISTIC_ENABLED=1`) |
@@ -1579,6 +1609,12 @@ The [Chrome extension](/integrations/chrome-extension/) and the
 Source: https://opengtm.palash.dev/guides/templates/
 
 ## Recipes
+
+[Browse the public playbooks](/playbooks/) to inspect the columns, download a
+definition or copy a link. Only the built-in recipe is shared. Open the link
+and enter your own server address to review the recipe in Templates. The
+server's installed recipe is authoritative. Creating a workbook takes a
+separate click; check providers and outputs before starting a run.
 
 Recipes are complete workbook definitions (sources, waterfalls, AI and research
 columns, outputs) validated at load time against the live column types,
@@ -3394,10 +3430,15 @@ outbound workflows while retaining control of infrastructure, data, and keys.
 
 ## The short answer
 
-Choose OpenGTM when self-hosting, BYOK provider access, auditable cell
-provenance, API access, and explicit spend ceilings matter more than a fully
-managed service. Choose a managed platform when you prefer vendor-operated
-infrastructure, bundled data credits, and a larger polished integration catalog.
+Choose OpenGTM if you want to run the database, inspect the code and own the
+deployment. Choose Clay if you want managed infrastructure and bundled data
+credits. [Clay's free plan](https://www.clay.com/pricing) also lists waterfalls
+and bring-your-own keys. Neither feature alone is a reason to switch.
+
+[Clay shares table structures with one sample row](https://university.clay.com/docs/workbook-table-sharing-guide).
+OpenGTM's [public playbooks](/playbooks/) share built-in recipes only, without
+customer rows or your edits. Preview the columns and check the version installed
+on your server before creating a workbook.
 
 ## Comparison
 
@@ -3407,7 +3448,7 @@ infrastructure, bundled data credits, and a larger polished integration catalog.
 | Is the source available? | Yes, AGPLv3 | Usually proprietary |
 | Who holds provider keys? | You | Vendor, BYOK, or both |
 | Can I inspect cost before a run? | Yes, with a per-column estimate | Varies |
-| Can I set a hard spend ceiling? | Yes | Varies |
+| Does an estimate cap every charge? | No. Review unpriced providers and separate model or destination fees. | Varies |
 | Are API, webhooks, and MCP plan-gated? | No | Often plan-dependent |
 | Is every integration equally mature? | No; see the roadmap | Varies by vendor |
 | Who operates upgrades and backups? | You | The vendor |
@@ -3434,9 +3475,10 @@ compliance. Read the [production guide](/self-hosting/production/) and
 
 ## Try the zero-key demo
 
-The Docker quickstart seeds a populated workbook backed by free, no-key
-providers. Follow the [installation guide](/getting-started/quickstart/) and
-inspect cell provenance and spend controls before connecting paid providers.
+[Explore the Global 100 snapshot](/try/) or [clean a CSV](/tools/clean-company-list/)
+in your browser. After [installation](/getting-started/quickstart/), the
+25-company sample starts with names and websites, not completed enrichment.
+Use the separate Global 100 demo for saved research and drafts.
 
 ---
 # Install the desktop app
@@ -3523,6 +3565,13 @@ run `./opengtm-desktop` from the extracted directory, in a graphical session wit
 GTK 3 installed. The Linux downloads connect to a server. They do not include the
 local engine.
 
+## Clean a list without a server
+
+In a source build, choose **Clean CSV** or press **Ctrl+Shift+O** (**⌘⇧O** on Mac).
+Drop a CSV or TSV or paste rows with headers. Choose the website column and
+save the first row per host or the full report. Matching uses the bundled
+Global 100 snapshot. No sign-in, uploads or WSL required.
+
 ## Choose a backend
 
 | Choice | What it does |
@@ -3532,7 +3581,8 @@ local engine.
 | **Install on a server via SSH** | Installs the Compose stack on a Linux host that already runs Docker with Compose v2, then opens it. |
 
 Each window keeps one backend and its own login. **Workspace → New connection
-window** opens another.
+window** opens another. In source builds the title identifies the server.
+If reconnecting fails, **Stop reopening on launch** keeps your saved shortcut.
 
 If the server restricts CORS, add `opengtm-app://workspace` to its
 comma-separated `CORS_ORIGINS`. The reverse proxy must pass API requests,

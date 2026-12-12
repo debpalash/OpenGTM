@@ -63,17 +63,17 @@ export const SETUP_TYPES: Record<
   hubspot: {
     label: "HubSpot",
     fields: [policy],
-    help: "Uses the workspace HubSpot connection. Saving does not verify the connection or configure inbound callbacks."
+    help: "Check HUBSPOT_TOKEN in workspace secrets. Saving does not test the connection or set up callbacks."
   },
   salesforce: {
     label: "Salesforce",
     fields: [policy],
-    help: "Uses the workspace Salesforce connection. Saving does not verify the connection or configure inbound callbacks."
+    help: "Check SALESFORCE_INSTANCE_URL and SALESFORCE_ACCESS_TOKEN in workspace secrets. Saving does not test the connection or set up callbacks."
   },
   attio: {
     label: "Attio",
-    fields: [policy],
-    help: "Upserts each eligible member as an Attio person matched by email, and links or creates its company when the member has a website domain. Uses the workspace Attio connection (ATTIO_ACCESS_TOKEN with record_permission:read-write and object_configuration:read). Members need an email. Re-delivery updates the same person."
+    fields: [],
+    help: "Attio matches people by email and companies by website domain. Check ATTIO_ACCESS_TOKEN in workspace secrets (record_permission:read-write and object_configuration:read). Saving does not test the connection."
   },
   instantly: {
     label: "Instantly",
@@ -305,10 +305,7 @@ export function destinationInput(
 }
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v)
-export {
-  validateDestinationCatalog as validateSetupCatalog,
-  fetchDestinationCatalog as fetchSetupCatalog
-} from "./destination-catalog"
+export { validateDestinationCatalog as validateSetupCatalog } from "./destination-catalog"
 function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`
   if (object(v))

@@ -10,7 +10,7 @@ export function ResearchEvidenceInspector({ evidence }: { evidence: ResearchEvid
     <Dialog.Popup size="lg" style={{ width: "min(640px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 32px)" }}>
       <Dialog.Header>
         <Dialog.Title>Research evidence</Dialog.Title>
-        <Dialog.Description>Sources supporting this research, not independent verification of every claim.</Dialog.Description>
+        <Dialog.Description>Sources don’t independently verify every claim.</Dialog.Description>
       </Dialog.Header>
       <Dialog.Body className="overflow-y-auto min-h-0 break-words">
         <h3 className="font-medium mb-2">Answer</h3>
@@ -19,9 +19,9 @@ export function ResearchEvidenceInspector({ evidence }: { evidence: ResearchEvid
           <dt>Stop reason</dt><dd>{evidence.stopped_reason?.replaceAll("_", " ") || "Not recorded"}</dd>
           <dt>Research cost</dt><dd>{typeof evidence.cost_usd === "number" && Number.isFinite(evidence.cost_usd) ? `$${evidence.cost_usd.toFixed(6)}` : "Not recorded"}</dd>
         </dl>
-        {evidence.synthesis_fallback && <p className="mb-4">Fallback synthesis was used. Structured citations may be unavailable.</p>}
+        {evidence.synthesis_fallback && <p className="mb-4">Fallback summary: structured citations may be missing.</p>}
         <h3 className="font-medium mb-2">Sources</h3>
-        {!evidence.citations.length && <p>No supporting citations recorded. Do not treat this answer as verified.</p>}
+        {!evidence.citations.length && <p>No citations recorded. Treat this answer as unverified.</p>}
         <ol className="space-y-3">{evidence.citations.map((citation, index) => {
           const href = citationHref(citation.url)
           return <li key={`${index}:${citation.url}`} className="border-t border-border pt-3">

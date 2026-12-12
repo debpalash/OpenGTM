@@ -34,7 +34,7 @@ func nativeProber(web *leadweb.Web) leadjobs.Prober {
 	if web == nil {
 		return nil
 	}
-	return collect.NativeProber{Web: collect.LiveWeb{W: web}}
+	return collect.NativeProber{Search: web.Search.ProbeText}
 }
 
 // leadgenHandlers returns the plan 14 job handler source_health_check (global, no workspace). It probes in process

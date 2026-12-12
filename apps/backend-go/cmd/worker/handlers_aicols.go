@@ -65,7 +65,7 @@ func aiColsDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, sh *wor
 			URLCheck: func(u string) error { return egress.CheckURLFor(appEnv, allow, u, true) },
 		}
 		if web != nil {
-			if bc.Configured() || web.Search.KeyedConfigured() {
+			if bc.Configured() || web.Search.CanSearchWithoutBrowser() {
 				d.Search = aicol.WebSearch{Searcher: web.Search, Workspace: ws}
 			}
 			if bc.Configured() {

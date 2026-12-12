@@ -1,4 +1,5 @@
 import { fetchProviderSettings } from "@/features/settings/provider-client"
+import { catalogRefreshDelay } from "@/features/activation/destination-catalog"
 import { getActiveWorkspace } from "./auth"
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useCallback, useState } from "react"
@@ -125,9 +126,16 @@ export function useAudienceDestinations(audienceId: string | null) {
 
 export function useDestinationTypes() {
   return useQuery({
-    queryKey: ["audience-destination-types"],
-    queryFn: fetchDestinationTypes,
-    staleTime: 5 * 60 * 1000,
+    queryKey: ["audience-destination-types", getActiveWorkspace()],
+    queryFn: ({ signal }) => fetchDestinationTypes(signal),
+    staleTime: 0,
+    retry: false,
+    networkMode: "always",
+    refetchInterval: ({ state }) =>
+      state.status === "success" && state.fetchStatus === "idle" && state.data
+        ? catalogRefreshDelay(state.data)
+        : false,
+    refetchIntervalInBackground: true,
   })
 }
 

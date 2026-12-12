@@ -1,0 +1,50 @@
+.list-cleaner {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 3.5rem clamp(1.25rem, 4vw, 4rem) 2rem;
+  color: var(--foreground);
+  font-size: .875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cleaner-shell { width: min(100%, 64rem); }
+.cleaner-shell:has(.cleaner-drop) { width: min(100%, 43rem); }
+.cleaner-panel {
+  position: relative;
+  margin-top: 1.25rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 1.5rem;
+}
+.cleaner-panel .glass-surface__content { padding: clamp(1rem, 2.5vw, 2rem); }
+.cleaner-panel button { min-height: 2.5rem; }
+.cleaner-panel select { max-width: min(100%, 24rem); }
+.cleaner-panel kbd { font-size: .75rem; padding-left: .3rem; opacity: .8; }
+.cleaner-drop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(2rem, 8vh, 6rem) 1rem;
+  border: 2px dashed var(--glass-line);
+  border-radius: 1rem;
+}
+.cleaner-drop > svg { color: var(--foreground); margin-bottom: .4rem; }
+.cleaner-drop p { margin-bottom: .7rem; }
+.cleaner-drop [role=alert] { color: var(--destructive); font-weight: 500; }
+.list-cleaner[data-dragging] .cleaner-panel { outline: 3px solid var(--gtm-focus-ring); outline-offset: 4px; }
+.cleaner-table { max-height: 43dvh; overflow: auto; border: 1px solid var(--glass-line); border-radius: .75rem; background: var(--glass-control); }
+.cleaner-table table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+.cleaner-table th { position: sticky; top: 0; background: var(--glass-solid); font-weight: 600; }
+.cleaner-table :is(th, td) { padding: .75rem; white-space: nowrap; }
+.cleaner-table td { border-top: 1px solid var(--glass-line); }
+.cleaner-table td:nth-child(2), .cleaner-table td:nth-child(3) { min-width: 10rem; max-width: 21rem; overflow-wrap: anywhere; white-space: normal; user-select: text; }
+.cleaner-table tr:hover td { background: var(--glass-control); }
+@media (max-width: 46rem) {
+  .cleaner-panel .glass-surface__content { padding: .875rem; }
+  .cleaner-table table { table-layout: fixed; }
+  .cleaner-table :is(th, td) { padding: .5rem .35rem; white-space: normal; overflow-wrap: anywhere; }
+  .cleaner-table :is(th, td):first-child { width: 3rem; }
+  .cleaner-table :is(th, td):nth-child(4) { width: 5.5rem; }
+  .cleaner-table :is(th, td):last-child { width: 4.5rem; }
+  .cleaner-table td:nth-child(2), .cleaner-table td:nth-child(3) { min-width: 0; }
+}

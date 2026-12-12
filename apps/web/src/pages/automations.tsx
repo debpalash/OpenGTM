@@ -107,12 +107,12 @@ const FEATURE = "Automations"
 // ── Labels / small helpers ──────────────────────────────────────────────────
 
 const TRIGGER_TYPE_LABELS: Record<TriggerType, string> = {
-  on_signal: "On signal",
-  on_row_changed: "On row changed",
-  on_row_added: "On row added",
-  on_schedule: "On schedule",
-  on_audience_enter: "On audience entry",
-  on_audience_exit: "On audience exit",
+  on_signal: "Signal",
+  on_row_changed: "Row changed",
+  on_row_added: "Row added",
+  on_schedule: "Schedule",
+  on_audience_enter: "Audience entry",
+  on_audience_exit: "Audience exit",
 }
 
 const ACTION_TYPE_LABELS: Record<ActionType, string> = {
@@ -368,7 +368,7 @@ function TriggerList({
         title="Delete rule?"
         description={
           confirmDelete
-            ? `"${confirmDelete.name}" and its run history reference will be removed. This cannot be undone.`
+            ? `Permanently delete “${confirmDelete.name}” and its run history reference?`
             : undefined
         }
         destructive
@@ -813,7 +813,7 @@ function RuleBuilder({
               <ErrorState error={workbooks.error} onRetry={() => workbooks.refetch()} />
             ) : (workbooks.data?.workbooks ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No workbooks. All rows in scope will match.
+                No workbooks. All in-scope rows match.
               </p>
             ) : (
               <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto p-1">
@@ -1067,7 +1067,7 @@ function ActionConfigForm({
   if (action.readOnly) {
     return (
       <p className="text-xs text-muted-foreground">
-        Legacy action configured elsewhere. Enable legacy outreach to edit it.
+        Enable legacy outreach to edit this action.
       </p>
     )
   }
@@ -1076,11 +1076,11 @@ function ActionConfigForm({
     return (
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-muted-foreground">
-          Columns to enrich (from scoped workbooks)
+          Columns to enrich
         </span>
         {scopedColumns.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Select scope workbooks above to choose columns.
+            Select workbooks first.
           </p>
         ) : (
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -1136,7 +1136,7 @@ function ActionConfigForm({
           </Select>
         </div>
         <span className="text-xs text-muted-foreground">
-          Field map (CRM field ← source column/token)
+          CRM field ← column or token
         </span>
         <div className="flex flex-col gap-1.5">
           {action.crmFields.map((row, ri) => (
@@ -1257,7 +1257,7 @@ function ActionConfigForm({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Enter the reference name only. Never paste a secret.
+        Reference only. Never paste a secret.
       </p>
     </div>
   )
@@ -1390,8 +1390,8 @@ function RunConfirmDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Run rule"
-      description="The rule has been saved. Choose how to run it."
-      confirmLabel={dryRun ? "Run dry run" : "Run for real"}
+      description="Rule saved."
+      confirmLabel={dryRun ? "Start dry run" : "Run for real"}
       destructive={!dryRun}
       confirmDisabled={confirmDisabled}
       pending={pending}
@@ -1414,7 +1414,7 @@ function RunConfirmDialog({
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Run a dry-run preview first for a cost estimate.
+            Preview to estimate costs.
           </p>
         )}
         <label className="flex items-center gap-2 text-sm">
@@ -1435,7 +1435,7 @@ function RunConfirmDialog({
         )}
         {!canAdmin && (
           <p className="text-xs text-destructive">
-            Running a rule requires the admin role for this workspace.
+            Only workspace admins can run rules.
           </p>
         )}
       </div>
@@ -1567,8 +1567,8 @@ function TriggerDetail({
                 {t.condition || "—"}
               </span>
               <span>
-                <span className="text-muted-foreground">Scope: </span>
-                {t.scope_workbook_ids.length} workbook(s)
+                <span className="text-muted-foreground">Workbooks: </span>
+                {t.scope_workbook_ids.length}
               </span>
               <span>
                 <span className="text-muted-foreground">Max $/day: </span>
@@ -1600,11 +1600,7 @@ function TriggerDetail({
             ) : runList.length === 0 && !showPending ? (
               <Empty
                 title="No runs yet"
-                description={
-                  canAdmin
-                    ? "Edit the rule and use Save & Run to test it."
-                    : "Runs will appear here once an admin runs the rule."
-                }
+                description={canAdmin ? "Test via Edit → Save & Run." : undefined}
               />
             ) : (
               <div className="flex flex-col gap-1.5">
@@ -1713,14 +1709,7 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
           <div className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">Action results</h2>
             {r.action_results.length === 0 ? (
-              <Empty
-                title="No action results"
-                description={
-                  isRunActive(r.status)
-                    ? "Results will appear as the run progresses."
-                    : "This run produced no action results."
-                }
-              />
+              <Empty title={isRunActive(r.status) ? "Waiting for results…" : "No results"} />
             ) : (
               <div className="overflow-x-auto">
                 <Table>

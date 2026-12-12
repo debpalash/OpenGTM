@@ -52,7 +52,7 @@ export function PushSettings() {
   return <Card>
     <CardHeader>
       <CardTitle>Notifications on this phone</CardTitle>
-      <CardDescription>Off until you turn them on. They are sent for the workspace you have open and stop when you sign out.</CardDescription>
+      <CardDescription>Opt in for the open workspace. Notifications stop at sign-out.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 text-sm">
       <label className="flex min-h-11 items-center justify-between gap-3">
@@ -72,7 +72,7 @@ export function PushSettings() {
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span>
           <span id={`${id}-details`} className="block font-medium">Show details in notifications</span>
-          <span id={`${id}-details-help`} className="block text-muted-foreground">Off: a notification only says that a run finished or a draft is waiting. On: it also names the run or the contact, which can be read on the lock screen.</span>
+          <span id={`${id}-details-help`} className="block text-muted-foreground">Off: status only. On: run or contact names may appear on the lock screen.</span>
         </span>
         <Switch aria-labelledby={`${id}-details`} aria-describedby={`${id}-details-help`} checked={state.showDetails} disabled={busy} onCheckedChange={checked => void controller.update({ showDetails: checked })} />
       </label>

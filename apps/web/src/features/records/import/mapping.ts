@@ -70,7 +70,7 @@ export function mappingIssues(
   const issues = new Map<string, string>(),
     targets = new Map<string, string[]>()
   for (const column of columns) {
-    const target = mapping[column.name] ?? column.target
+    const target = Object.hasOwn(mapping, column.name) ? mapping[column.name] : column.target
     if (!target) continue
     const dot = target.indexOf(".")
     const owner = target.slice(0, dot)
@@ -86,7 +86,7 @@ export function mappingIssues(
       )
     else if (
       kind === "company" &&
-      (owner === "person" || owner === "employment")
+      (target === "person_id" || owner === "person" || owner === "employment")
     )
       issues.set(
         column.name,
@@ -101,7 +101,7 @@ export function mappingIssues(
       for (const name of names)
         issues.set(
           name,
-          `Also mapped by ${names.filter((other) => other !== name).join(", ")}. Keep one column for ${target}.`
+          `Also mapped by ${names[0] === name ? names[1] : names[0]}${names.length > 2 ? ` and ${names.length - 2} more` : ""}. Keep one column for ${target}.`
         )
   return issues
 }
@@ -112,12 +112,13 @@ export function mappingWarnings(
   kind: RecordKind
 ): string[] {
   const targets = new Set(
-    columns.map((column) => mapping[column.name] ?? column.target)
+    columns.map((column) => Object.hasOwn(mapping, column.name) ? mapping[column.name] : column.target)
   )
   const identifiers =
     kind === "company"
       ? [
           "company_id",
+          "company_external_id",
           "external_id",
           "company.domain",
           "company.website",
@@ -127,7 +128,7 @@ export function mappingWarnings(
   const warnings: string[] = []
   if (!identifiers.some((target) => targets.has(target)))
     warnings.push(
-      "No stable record identifier is mapped. Names alone may not reconnect to existing records; review row validation before importing."
+      "No stable ID mapped. Names may not match existing records. Check validation before importing."
     )
   if (
     kind === "person" &&
@@ -137,11 +138,12 @@ export function mappingWarnings(
       "company_external_id",
       "company.domain",
       "company.website",
+      "company.linkedin_url",
       "company.name"
     ].some((target) => targets.has(target))
   )
     warnings.push(
-      "Employment fields have no mapped company. Review row validation for missing employer links."
+      "No company mapped for employment fields. Check validation for missing employer links."
     )
   return warnings
 }

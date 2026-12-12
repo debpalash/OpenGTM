@@ -44,10 +44,7 @@ export function CompanyPeople({ companyId }: { companyId: string }) {
       aria-labelledby="record-company-people-title"
     >
       <h2 id="record-company-people-title">People at this company</h2>
-      <p>
-        Current employment links. Previous employment remains in each person’s
-        history.
-      </p>
+      <p>Current roles only. See each person’s history for past roles.</p>
       <Field label="Search people at this company">
         {(control) => (
           <Input
@@ -91,9 +88,9 @@ export function CompanyPeople({ companyId }: { companyId: string }) {
             {query.data.records.length === 0 && (
               <p>
                 {offset
-                  ? "No people on this page. Return to the previous page."
+                  ? "Empty page. Go back one page."
                   : search
-                    ? "No people match this search."
+                    ? "No matching people."
                     : "No people are currently linked to this company."}
               </p>
             )}

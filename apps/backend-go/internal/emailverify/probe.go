@@ -19,21 +19,30 @@ const dnsTimeout = 6 * time.Second
 // first listed on a tie, trailing dot stripped) or "" when there is none or the
 // lookup failed. Hosts are remembered for an hour; misses for one minute.
 func ResolveMX(ctx context.Context, d Deps, domain string) string {
+	return lookupMX(ctx, d, domain).host
+}
+
+type mxAnswer struct {
+	host string
+	null bool // RFC 7505: the sole record is "0 .", not a missing or failed lookup.
+}
+
+func lookupMX(ctx context.Context, d Deps, domain string) mxAnswer {
 	if domain == "" {
-		return ""
+		return mxAnswer{}
 	}
 	m, now := d.memo(), d.now()
 	m.mu.Lock()
-	host, ok := memoGet(m.mx, domain, now)
+	answer, ok := memoGet(m.mx, domain, now)
 	m.mu.Unlock()
 	if ok {
-		return host
+		return answer
 	}
 	lctx, cancel := context.WithTimeout(ctx, dnsTimeout)
 	recs, err := d.Resolver.LookupMX(lctx, domain)
 	cancel()
 	if ctx.Err() != nil {
-		return "" // a cancelled lookup says nothing about the domain
+		return mxAnswer{} // a cancelled lookup says nothing about the domain
 	}
 	if err == nil && len(recs) > 0 {
 		best := recs[0]
@@ -42,16 +51,17 @@ func ResolveMX(ctx context.Context, d Deps, domain string) string {
 				best = r
 			}
 		}
-		host = strings.TrimRight(best.Host, ".")
+		answer.host = strings.TrimRight(best.Host, ".")
+		answer.null = len(recs) == 1 && best.Pref == 0 && best.Host == "."
 	}
 	ttl := cacheTTL
-	if host == "" {
+	if answer.host == "" {
 		ttl = mxNegativeTTL
 	}
 	m.mu.Lock()
-	memoPutTTL(m.mx, domain, host, d.now(), ttl)
+	memoPutTTL(m.mx, domain, answer, d.now(), ttl)
 	m.mu.Unlock()
-	return host
+	return answer
 }
 
 // HasMX is has_mx.
@@ -66,7 +76,7 @@ type DomainProbe struct {
 	Reachable bool
 	CatchAll  bool
 	Results   map[string]*bool
-	// Why says where the conversation ended when a candidate stayed inconclusive: no_mx, connect_failed,
+	// Why is null_mx for explicit no-mail domains, otherwise where a probe stalled: no_mx, connect_failed,
 	// connect_timeout, greeting_refused, helo_failed, mail_from_refused:<code>, catch_all_check_failed,
 	// rcpt_soft:<code>, rcpt_disconnected, rcpt_error. Empty when every candidate got a verdict.
 	Why string
@@ -92,9 +102,17 @@ func ProbeDomain(ctx context.Context, d Deps, domain string, candidates []string
 	if d.SMTPDisabled {
 		return p, nil
 	}
-	p.MXHost = ResolveMX(ctx, d, domain)
+	mx := lookupMX(ctx, d, domain)
+	p.MXHost = mx.host
 	if err := ctx.Err(); err != nil {
 		return p, err
+	}
+	if mx.null {
+		p.Why = "null_mx"
+		for _, c := range candidates {
+			p.Results[c] = boolPtr(false)
+		}
+		return p, nil
 	}
 	if p.MXHost == "" {
 		p.Why = "no_mx"
@@ -278,6 +296,9 @@ func PickBestEmail(ctx context.Context, d Deps, candidates []string) (EmailCheck
 	p, err := ProbeDomain(ctx, d, domain, cs)
 	if err != nil {
 		return EmailCheck{}, err
+	}
+	if p.Why == "null_mx" {
+		return EmailCheck{Deliverable: boolPtr(false)}, nil
 	}
 	for _, c := range cs {
 		if r := p.Results[c]; r != nil && *r {

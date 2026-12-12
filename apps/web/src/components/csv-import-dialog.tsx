@@ -148,7 +148,7 @@ export function CsvImportDialog({ draft, columns, importing, onClose, onImport }
           {mappingSummary.merged && (
             <div className="mt-3 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>Multiple CSV columns map to the same OpenGTM field. The first populated value in each row will be kept.</span>
+              <span>Multiple columns share a field. Only the first nonempty value per row is kept.</span>
             </div>
           )}
         </div>

@@ -214,15 +214,28 @@ func (j *job) searchDirectories(ctx context.Context) []*Lead {
 		core = pyStrip(strings.ReplaceAll(strings.ReplaceAll(core, pyLower(city), ""), " in ", " "))
 	}
 	cityOr := or(city, cityDefault())
-	queries := []string{
-		j.query + " site:clutch.co",
-		j.query + " site:goodfirms.co",
-		"site:clutch.co " + core + " companies " + cityOr,
-		"site:goodfirms.co " + core + " companies " + cityOr,
-		j.query + " companies list " + marketDefault(),
+	clutch := j.sourceEnabled(ctx, "clutch")
+	goodfirms := j.sourceEnabled(ctx, "goodfirms")
+	justdial := j.sourceEnabled(ctx, "justdial")
+	queries := make([]string, 0, 7)
+	if clutch {
+		queries = append(queries, j.query+" site:clutch.co")
 	}
+	if goodfirms {
+		queries = append(queries, j.query+" site:goodfirms.co")
+	}
+	if clutch {
+		queries = append(queries, "site:clutch.co "+core+" companies "+cityOr)
+	}
+	if goodfirms {
+		queries = append(queries, "site:goodfirms.co "+core+" companies "+cityOr)
+	}
+	queries = append(queries, j.query+" companies list "+marketDefault())
 	if city != "" {
-		queries = append(queries, j.query+" top firms "+city, "site:justdial.com "+core+" "+city)
+		queries = append(queries, j.query+" top firms "+city)
+		if justdial {
+			queries = append(queries, "site:justdial.com "+core+" "+city)
+		}
 	} else {
 		queries = append(queries, j.query+" top firms "+marketDefault())
 	}
@@ -235,6 +248,12 @@ func (j *job) searchDirectories(ctx context.Context) []*Lead {
 				continue
 			}
 			domain := hostOf(r.Href)
+			// Generic searches can also return listings from a disabled directory.
+			if (!clutch && strings.Contains(domain, "clutch.co")) ||
+				(!goodfirms && strings.Contains(domain, "goodfirms.co")) ||
+				(!justdial && strings.Contains(domain, "justdial.com")) {
+				continue
+			}
 			if anyIn(domain, directoryHosts) {
 				leads = append(leads, j.companiesFromDirectory(ctx, r.Href, domain, city)...)
 				continue
@@ -404,13 +423,18 @@ func (j *job) searchJobBoards(ctx context.Context) []*Lead {
 		core = pyStrip(strings.ReplaceAll(strings.ReplaceAll(core, pyLower(city), ""), " in ", " "))
 	}
 	c := or(city, cityDefault())
-	queries := []string{
-		"site:naukri.com " + core + " jobs " + c,
-		"site:indeed.com " + core + " company " + c,
-		"naukri.com " + core + " employer " + c,
-		core + " hiring " + c + " company",
-		"site:foundit.in " + core + " " + c,
+	naukri, indeed := j.sourceEnabled(ctx, "naukri"), j.sourceEnabled(ctx, "indeed")
+	queries := make([]string, 0, 5)
+	if naukri {
+		queries = append(queries, "site:naukri.com "+core+" jobs "+c)
 	}
+	if indeed {
+		queries = append(queries, "site:indeed.com "+core+" company "+c)
+	}
+	if naukri {
+		queries = append(queries, "naukri.com "+core+" employer "+c)
+	}
+	queries = append(queries, core+" hiring "+c+" company", "site:foundit.in "+core+" "+c)
 	seen := map[string]bool{}
 	for _, bq := range queries {
 		if ctx.Err() != nil {
@@ -423,6 +447,9 @@ func (j *job) searchJobBoards(ctx context.Context) []*Lead {
 				path := strings.Trim(p.Path, "/")
 				switch {
 				case strings.Contains(p.Netloc, "naukri"):
+					if !naukri {
+						continue
+					}
 					slug := ""
 					if path != "" {
 						parts := strings.Split(path, "/")
@@ -431,6 +458,8 @@ func (j *job) searchJobBoards(ctx context.Context) []*Lead {
 					slug = jobsSuffixRe.Sub(slug, "")
 					slug = careersSuffixRe.Sub(slug, "")
 					name = titleSlug(slug)
+				case !indeed && strings.Contains(p.Netloc, "indeed"):
+					continue
 				case strings.Contains(p.Netloc, "indeed") && strings.Contains(path, "/cmp/"):
 					parts := strings.Split(path, "/cmp/")
 					name = titleSlug(strings.Split(parts[len(parts)-1], "/")[0])
@@ -486,12 +515,15 @@ func (j *job) searchReviewSites(ctx context.Context) []*Lead {
 		core = pyStrip(strings.ReplaceAll(strings.ReplaceAll(core, pyLower(city), ""), " in ", " "))
 	}
 	c := or(city, cityDefault())
+	glassdoor := j.sourceEnabled(ctx, "glassdoor_in")
 	queries := []string{
 		"site:ambitionbox.com " + core + " " + c + " reviews",
 		"ambitionbox.com " + core + " company reviews " + c,
-		"site:glassdoor.co.in " + core + " " + c,
-		core + " company reviews " + c,
 	}
+	if glassdoor {
+		queries = append(queries, "site:glassdoor.co.in "+core+" "+c)
+	}
+	queries = append(queries, core+" company reviews "+c)
 	seen := map[string]bool{}
 	for _, rq := range queries {
 		if ctx.Err() != nil {
@@ -503,6 +535,8 @@ func (j *job) searchReviewSites(ctx context.Context) []*Lead {
 				p := urlparse(r.Href)
 				path := strings.Trim(p.Path, "/")
 				switch {
+				case !glassdoor && strings.Contains(p.Netloc, "glassdoor.co.in"):
+					continue
 				case strings.Contains(p.Netloc, "ambitionbox") && strings.Contains(path, "/reviews/"):
 					parts := strings.Split(path, "/reviews/")
 					name = titleSlug(reviewSuffixRe.Sub(strings.Split(parts[len(parts)-1], "/")[0], ""))
@@ -566,58 +600,49 @@ var registryOverlap = setOf("clutch", "goodfirms", "ambitionbox", "linkedin_comp
 
 const registryBatch = 10
 
-func (j *job) searchRegistrySources(ctx context.Context) []*Lead {
+func (j *job) searchRegistrySources(ctx context.Context, boards, reviews bool) []*Lead {
 	var leads []*Lead
 	city := GeoCity(j.query)
 	region := DetectRegion(j.query, city)
-	sources := AllSources(region, true)
+	// Sources.Enabled resolves the operator override and the catalog default. Filtering
+	// by the registry's static default first would make opt-in sources unreachable.
+	candidates := AllSources(region, false)
 	if region != "global" {
-		names := map[string]bool{}
-		for _, s := range sources {
-			names[s.Name] = true
-		}
-		for _, g := range AllSources("global", true) {
-			if !names[g.Name] {
-				sources = append(sources, g)
+		for _, g := range AllSources("global", false) {
+			if !contains(g.Region, region) {
+				candidates = append(candidates, g)
 			}
 		}
 	}
-	var kept []Source
-	for _, s := range sources {
-		if !registryOverlap[s.Name] && j.r.Sources.Enabled(ctx, s.Name) {
-			kept = append(kept, s)
+	disabled := j.healthDisabled
+	var removed []string
+	sorted := candidates[:0]
+	for _, s := range candidates {
+		// A dedicated search must not consume a second slot in the registry budget.
+		if (boards && (s.Name == "naukri" || s.Name == "indeed")) || (reviews && s.Name == "glassdoor_in") {
+			continue
 		}
+		if registryOverlap[s.Name] || !j.r.Sources.Enabled(ctx, s.Name) {
+			continue
+		}
+		if disabled[s.Name] {
+			removed = append(removed, s.Name)
+			continue
+		}
+		sorted = append(sorted, s)
 	}
-	sources = kept
-	if disabled := j.r.Sources.HealthDisabled(ctx); len(disabled) > 0 {
-		var removed []string
-		kept = nil
-		for _, s := range sources {
-			if disabled[s.Name] {
-				removed = append(removed, s.Name)
-			} else {
-				kept = append(kept, s)
-			}
-		}
-		sources = kept
-		if len(removed) > 0 {
-			j.progress("registry_sources", fmt.Sprintf("🩺 Skipping %d auto-disabled (unhealthy) source(s): %s%s",
-				len(removed), strings.Join(slice(removed, 0, 8), ", "), ellipsis(len(removed) > 8)))
-		}
+	if len(removed) > 0 {
+		j.progress("registry_sources", fmt.Sprintf("🩺 Skipping %d auto-disabled (unhealthy) source(s): %s%s",
+			len(removed), strings.Join(slice(removed, 0, 8), ", "), ellipsis(len(removed) > 8)))
 	}
-	j.progress("registry_sources", fmt.Sprintf("🌐 Scanning %d enabled directories & marketplaces...", len(sources)))
-	sorted := append([]Source(nil), sources...)
+	j.progress("registry_sources", fmt.Sprintf("🌐 Scanning %d enabled directories & marketplaces...", len(sorted)))
 	stableByPriority(sorted)
 	capN := j.r.Knobs.RegistrySourceCap
-	var skipped []Source
 	if capN < 0 { // a negative slice bound counts from the end in Python
 		capN = max(len(sorted)+capN, 0)
 	}
-	if capN < len(sorted) {
-		skipped, sources = sorted[capN:], sorted[:capN]
-	} else {
-		sources = sorted
-	}
+	capN = min(capN, len(sorted))
+	sources, skipped := sorted[:capN], sorted[capN:]
 	if len(skipped) > 0 {
 		var names []string
 		for _, s := range slice2(skipped, 8) {

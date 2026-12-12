@@ -325,7 +325,7 @@ func overlaysOf(enr *Obj, cellKey int64, receipts map[receiptKey]receipt) *Obj {
 		ov, _ := enr.Get(col)
 		o, ok := ov.(*Obj)
 		if !ok {
-			out.Set(col, overlayOut(ov, "complete", nil, nil, nil, nil, nil))
+			out.Set(col, overlayOut(ov, "complete", nil, nil, nil, nil, nil, nil))
 			continue
 		}
 		var research any
@@ -358,7 +358,7 @@ func overlaysOf(enr *Obj, cellKey int64, receipts map[receiptKey]receipt) *Obj {
 		er, _ := o.Get("error")
 		vs, _ := o.Get("verify_status")
 		pv, _ := o.Get("provenance")
-		out.Set(col, overlayOut(val, status, prov, er, vs, pv, research))
+		out.Set(col, overlayOut(val, status, prov, er, vs, pv, research, o))
 	}
 	return out
 }
@@ -381,13 +381,18 @@ func sameStatus(v any, status *string) bool {
 // overlayOut builds an EnrichmentOverlay: value, status, provider, error,
 // verify_status, provenance, research. Fields of the wrong type read as null
 // (FastAPI would answer 500 for such stored data).
-func overlayOut(value any, status string, provider, errText, verify, provenance, research any) *Obj {
+func overlayOut(value any, status string, provider, errText, verify, provenance, research any, meta *Obj) *Obj {
 	o := NewObj()
 	o.Set("value", value)
 	o.Set("status", status)
 	o.Set("provider", strOrNil(provider))
 	o.Set("error", strOrNil(errText))
 	o.Set("verify_status", strOrNil(verify))
+	if meta != nil {
+		if confidence, ok := meta.Get("email_confidence"); ok && strOrNil(confidence) != nil {
+			o.Set("email_confidence", confidence)
+		}
+	}
 	o.Set("provenance", provenanceOut(provenance))
 	o.Set("research", researchOut(research))
 	return o
@@ -572,7 +577,8 @@ func (s *Service) detailLegacy(ctx context.Context, tx pgx.Tx, wb Workbook, p De
 				st = *status
 			}
 			var verify, prov, research any
-			if md, ok := decodeMeta(meta); ok {
+			md, ok := decodeMeta(meta)
+			if ok {
 				if vo, ok := md.Get("verify"); ok && truthy(vo) {
 					if vobj, isObj := vo.(*Obj); isObj {
 						verify, _ = vobj.Get("status")
@@ -586,7 +592,7 @@ func (s *Service) detailLegacy(ctx context.Context, tx pgx.Tx, wb Workbook, p De
 				m = NewObj()
 				byLead[int64(lead)] = m
 			}
-			m.Set(col, overlayOut(nullStr(value), st, nullStr(provider), nullStr(errText), verify, prov, research))
+			m.Set(col, overlayOut(nullStr(value), st, nullStr(provider), nullStr(errText), verify, prov, research, md))
 		}
 		if err := rs.Err(); err != nil {
 			return nil, err

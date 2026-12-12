@@ -17,5 +17,18 @@
   "routes": [
     { "pattern": "opengtm.palash.dev", "custom_domain": true }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "env": {
+    "demo": {
+      "name": "opengtm-demo",
+      "workers_dev": true,
+      "routes": [],
+      "observability": { "enabled": false },
+      "assets": {
+        "directory": "./dist",
+        "not_found_handling": "404-page",
+        "html_handling": "auto-trailing-slash"
+      }
+    }
+  }
 }

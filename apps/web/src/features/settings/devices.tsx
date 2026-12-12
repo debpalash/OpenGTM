@@ -49,7 +49,7 @@ function DeviceList({ userId }: { userId: number }) {
     const name = deviceName(device)
     if (!await confirm({
       title: `Sign out ${name}?`,
-      description: "That device returns to the sign-in page the next time it contacts this server, and removes what it stored for your account.",
+      description: "That device signs out and clears your local account data when it reconnects.",
       confirmLabel: "Sign out device", destructive: true
     })) return
     await run(async () => { await revokeDeviceSession(device.id); return `${name} was signed out` })
@@ -58,7 +58,7 @@ function DeviceList({ userId }: { userId: number }) {
   async function revokeOthers() {
     if (!await confirm({
       title: "Sign out every other device?",
-      description: "Only this device stays signed in. The others return to the sign-in page the next time they contact this server.",
+      description: "This device stays signed in. Others sign out when they reconnect.",
       confirmLabel: "Sign out other devices", destructive: true
     })) return
     await run(async () => {
@@ -89,7 +89,7 @@ function DeviceList({ userId }: { userId: number }) {
               : <Button variant="outline" size="sm" disabled={busy} aria-label={`Sign out ${deviceName(device)}`} onClick={() => void revoke(device)}>Sign out</Button>}
           </li>)}
         </ul>
-        {devices.data.length === 0 && <p className="text-sm text-muted-foreground">No devices are listed for this sign-in.</p>}
+        {devices.data.length === 0 && <p className="text-sm text-muted-foreground">No devices listed.</p>}
         {others.length > 0 && <Button variant="outline" disabled={busy} onClick={() => void revokeOthers()}>Sign out all other devices</Button>}
       </>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

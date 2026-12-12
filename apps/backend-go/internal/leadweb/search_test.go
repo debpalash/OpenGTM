@@ -599,6 +599,10 @@ func TestResilientSearchMatchesPython(t *testing.T) {
 	for _, sc := range v.DDGSChain {
 		t.Run(sc.Name, func(t *testing.T) {
 			cfg, _ := config.LeadwebFrom(func(string) string { return "" })
+			// The replay captures explicit engine selections from an older DDGS release.
+			if len(sc.DDGSCalls) > 0 {
+				cfg.SearchBackends = sc.DDGSCalls[0].Kwargs["backend"].(string)
+			}
 			if sc.KeyedRequests > 0 || sc.Name == "news_no_keyed" {
 				cfg.SerpAPIKey = "serp-k"
 			}
@@ -708,6 +712,120 @@ func TestSearchServiceOutageIsNotABlockAndNotTheProxysFault(t *testing.T) {
 	if s.backoff.Blocked(ddgsHost) || len(mgrLog.reqs) != 0 {
 		t.Fatal("outage counted against ddgs or the proxy")
 	}
+	fb.err = nil
+	fb.script = []browserclient.SearchOut{step("hit")}
+	if len(s.Text(t.Context(), "q", SearchOptions{NoProxy: true})) == 0 {
+		t.Fatal("a recovered browser was hidden behind a cached outage")
+	}
+}
+
+func TestProbeSearchRequiresFreshEvidence(t *testing.T) {
+	cfg, _ := config.LeadwebFrom(func(string) string { return "" })
+	for _, tc := range []struct {
+		name string
+		out  browserclient.SearchOut
+		err  error
+		fail bool
+	}{
+		{"no matches", step("no_results"), nil, false},
+		{"empty", step("empty"), nil, false},
+		{"timeout", step("timeout"), nil, true},
+		{"blocked", step("rate_limited"), nil, true},
+		{"engine failure", browserclient.SearchOut{Error: "failed"}, nil, true},
+		{"sidecar outage", browserclient.SearchOut{}, browserclient.ErrUnreachable, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fb := &fakeBrowser{script: []browserclient.SearchOut{step("hit"), tc.out}}
+			s := newTestSearcher(t, fb, cfg, NewProxyManager("", nil), nil)
+			s.Text(t.Context(), "company", SearchOptions{MaxResults: 8})
+			fb.err = tc.err
+			hits, err := s.ProbeText(t.Context(), "company", 8)
+			if len(hits) != 0 || (err != nil) != tc.fail {
+				t.Fatalf("hits=%v err=%v", hits, err)
+			}
+			if tc.name == "blocked" {
+				if _, err = s.ProbeText(t.Context(), "other", 8); err != ErrSearchFailed || len(fb.searches) != 2 {
+					t.Fatal("cooldown must not count as zero results or make another request")
+				}
+			}
+		})
+	}
+}
+
+func TestProxyOnlyDoesNotSilentlyConnectDirectly(t *testing.T) {
+	cfg, _ := config.LeadwebFrom(func(string) string { return "" })
+	cfg.SearchAttemptOrder = []string{"proxy"}
+	b := &fakeBrowser{script: []browserclient.SearchOut{step("hit")}}
+	s := newTestSearcher(t, b, cfg, nil, nil)
+	if _, err := s.ProbeText(t.Context(), "query", 1); err != ErrSearchFailed || len(b.searches) != 0 {
+		t.Fatal("a missing proxy must not send the query directly")
+	}
+	if hits := s.Text(t.Context(), "query", SearchOptions{Proxy: "http://proxy.test:8080"}); len(hits) != 1 ||
+		len(b.searches) != 1 || b.searches[0].UpstreamProxy == "" {
+		t.Fatal("the configured proxy must still work after an unavailable attempt")
+	}
+}
+
+func TestSearxOnlyNeverFallsThrough(t *testing.T) {
+	const hit = `{"results":[{"url":"https://acme.test","title":"Acme"}]}`
+	for _, tc := range []struct {
+		name, body string
+		status     int
+		want       int
+		failed     bool
+	}{
+		{"match", hit, 200, 1, false},
+		{"empty", `{"results":[]}`, 200, 0, false},
+		{"offline", "", 503, 0, true},
+		{"denied", `{"error":"denied"}`, 200, 0, true},
+		{"corrupt", `{"results":[{}]}`, 200, 0, true},
+		{"upstream outage", `{"results":[],"unresponsive_engines":[["one","timeout"]]}`, 200, 0, true},
+		{"redirect", "", 302, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			other, requests := engineServer(t, func(string) (int, string) { return 200, engineResponses["serpapi"] })
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				if q.Get("format") != "json" || q.Has("engines") || q.Get("q") != "Acme" {
+					t.Error("query or operator engine defaults changed")
+				}
+				if tc.status == 302 {
+					w.Header().Set("Location", other.URL)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+			cfg, err := config.LeadwebFrom(func(k string) string {
+				return map[string]string{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": srv.URL, "SEARXPOOL_URL": other.URL,
+					"SERPAPI_KEY": "key", "KEENABLE_ENABLED": "true"}[k]
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := &fakeBrowser{script: []browserclient.SearchOut{step("hit")}}
+			s := newTestSearcher(t, b, cfg, NewProxyManager(other.URL, other.Client()), other)
+			s.searx = NewSearx(cfg, nil)
+			ctx := t.Context()
+			for _, search := range []func(context.Context, string, SearchOptions) []Hit{s.Text, s.News} {
+				if got := search(ctx, "Acme", SearchOptions{}); len(got) != tc.want {
+					t.Fatalf("got %v", got)
+				}
+			}
+			if hits, err := s.ProbeText(ctx, "Acme", 5); len(hits) != tc.want || (err != nil) != tc.failed {
+				t.Fatalf("probe hits=%v err=%v", hits, err)
+			}
+			if hits, err := s.WebSearch(ctx, "Acme", 5, true); len(hits) != tc.want || (err != nil) != tc.failed {
+				t.Fatalf("provider hits=%v err=%v", hits, err)
+			}
+			if tc.failed && s.cache.Len() > 0 {
+				t.Error("an outage was cached as an answer")
+			}
+			if len(b.searches) != 0 || len(*requests) != 0 {
+				t.Error("a restricted query left its designated service")
+			}
+		})
+	}
 }
 
 func TestSearchUsesTheProxyManagerByDefault(t *testing.T) {
@@ -774,6 +892,7 @@ func TestSearxWebSearchMatchesPython(t *testing.T) {
 		}))
 		host := strings.TrimPrefix(srv.URL, "http://")
 		cfg, _ := config.LeadwebFrom(func(string) string { return "" })
+		cfg.SearchBackends = "brave, yahoo"
 		// both "instances" are the same test server; the path+query tell them apart
 		cfg.SearxPoolURL, cfg.SearxngURL = srv.URL, srv.URL
 		fb := &fakeBrowser{script: []browserclient.SearchOut{step("hit")}}
@@ -798,8 +917,8 @@ func TestSearxWebSearchMatchesPython(t *testing.T) {
 			t.Errorf("%s ddgs calls %d want %d", sc.Name, len(fb.searches), len(sc.DDGSCalls))
 		}
 		for _, r := range fb.searches {
-			if r.Backends == nil || len(r.Backends) != 0 || r.UpstreamProxy != "" || r.MaxResults != 2 {
-				t.Errorf("%s ddgs fallback request %+v (want ddgs default backends, direct)", sc.Name, r)
+			if !slices.Equal(r.Backends, []string{"brave", "yahoo"}) || r.UpstreamProxy != "" || r.MaxResults != 2 {
+				t.Errorf("%s ddgs fallback request %+v (want only configured backends, direct)", sc.Name, r)
 			}
 		}
 	}
