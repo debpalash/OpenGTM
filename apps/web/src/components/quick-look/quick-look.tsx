@@ -173,6 +173,7 @@ export function QuickLookProvider({ children }: { children: ReactNode }) {
   }, [move, source])
 
   const payload = source?.get(index) ?? null
+  const canBrowse = (source?.count ?? 0) > 1
   const api = useMemo(() => ({ open, isOpen: source !== null }), [open, source])
 
   return (
@@ -190,7 +191,9 @@ export function QuickLookProvider({ children }: { children: ReactNode }) {
             <div ref={titleBar} tabIndex={-1} className="flex min-h-11 min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1 outline-none">
               <span className="rounded-sm bg-[var(--t-background-transparent-medium)] px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{payload.kind}</span>
               <DialogTitle className={cn("flex-1 truncate text-sm font-semibold", !payload.image && "sr-only")}>{payload.title}</DialogTitle>
-              <DialogDescription className="sr-only">Quick Look preview. Use the arrow keys to browse and Space to close.</DialogDescription>
+              <DialogDescription className="sr-only">
+                Quick Look preview. {canBrowse && "Use the arrows to browse. "}Press Space or choose Close preview to close.
+              </DialogDescription>
               {payload.actions?.filter(action => action.href.startsWith("/") || safeUrl(action.href)).map(action => (
                 <Button key={action.href} size="sm" variant="outline" nativeButton={false}
                   render={action.href.startsWith("/") && !action.external
@@ -204,13 +207,15 @@ export function QuickLookProvider({ children }: { children: ReactNode }) {
               <QuickLookView payload={payload} />
             </div>
             <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border px-3 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Button size="icon" variant="ghost" aria-label="Previous item" disabled={(source?.count ?? 0) < 2} onClick={() => move(-1)}><ChevronLeft /></Button>
-                <Button size="icon" variant="ghost" aria-label="Next item" disabled={(source?.count ?? 0) < 2} onClick={() => move(1)}><ChevronRight /></Button>
-                <span className={cn("tabular-nums", (source?.count ?? 0) < 2 && "sr-only")}>{index + 1} of {source?.count}</span>
-              </div>
-              <span className="hidden items-center gap-1.5 sm:flex"><Kbd>←</Kbd><Kbd>→</Kbd> browse <Kbd>Space</Kbd> close</span>
-              <Button size="icon" variant="ghost" aria-label="Close preview" onClick={() => setSource(null)}><X /></Button>
+              {canBrowse && <div className="flex items-center gap-1">
+                <Button size="icon" variant="ghost" aria-label="Previous item" onClick={() => move(-1)}><ChevronLeft /></Button>
+                <Button size="icon" variant="ghost" aria-label="Next item" onClick={() => move(1)}><ChevronRight /></Button>
+                <span className="tabular-nums">{index + 1} of {source?.count}</span>
+              </div>}
+              <span className="hidden items-center gap-1.5 sm:flex">
+                {canBrowse && <><Kbd>←</Kbd><Kbd>→</Kbd> browse</>} <Kbd>Space</Kbd> close
+              </span>
+              <Button size="icon" variant="ghost" className={canBrowse ? undefined : "ml-auto"} aria-label="Close preview" onClick={() => setSource(null)}><X /></Button>
             </div>
           </>}
         </DialogContent>

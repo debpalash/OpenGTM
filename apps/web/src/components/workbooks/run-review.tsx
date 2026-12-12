@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Play, Sparkles, Square } from "lucide-react"
 import { toast } from "@/lib/notify"
@@ -28,6 +28,13 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
     enabled: !!scope, retry: false, staleTime: 0,
   })
   useEffect(() => { if (error) errorMessage.current?.focus() }, [error])
+  const warningId = useId()
+  const unpriced = estimate.data?.unknown_providers ?? []
+  const priceWarning = !estimate.data || estimate.isFetching || estimate.isError || estimate.data.catalog_complete
+    ? ""
+    : unpriced.length
+      ? `Estimate excludes ${unpriced.length} unpriced provider${unpriced.length === 1 ? "" : "s"}. Check rates before starting.`
+      : "Pricing coverage is unknown. A zero estimate may still incur charges."
 
   function open(fillMissing: boolean, button: HTMLButtonElement) {
     trigger.current = button
@@ -64,28 +71,33 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
       if (!open) setScope(null)
     }}>
       <Dialog.Popup size="lg" className="gtm-run-review" finalFocus={() => trigger.current?.isConnected ? trigger.current : stopButton.current}>
-        <Dialog.Header><Dialog.Title>{scope?.fillMissing ? "Review fill missing" : "Review workbook run"}</Dialog.Title><Dialog.Description>Run every matching row across all pages. Checkbox selection does not limit this run.</Dialog.Description>
+        <Dialog.Header><Dialog.Title>{scope?.fillMissing ? "Review fill missing" : "Review workbook run"}</Dialog.Title><Dialog.Description>Runs all matching rows across pages, regardless of selection.</Dialog.Description>
           {outputColumns.length > 0 && <p className="text-sm font-medium">Includes external sends from {outputColumns.length} output {outputColumns.length === 1 ? "column" : "columns"}.</p>}
         </Dialog.Header>
         <Dialog.Body className="gtm-run-review-body">
           <dl className="gtm-run-facts"><dt>Saved view</dt><dd>{scope?.viewName || "All rows"}</dd><dt>Search</dt><dd>{scope?.search || "None"}</dd><dt>Mode</dt><dd>{scope?.fillMissing ? "Fill incomplete cells; preserve complete values" : "Normal run; existing success-skip rules apply"}</dd></dl>
           {estimate.isFetching ? <p role="status" className="mt-4 text-sm">Loading current estimate…</p> : estimate.isError ? <p role="alert" className="mt-4 text-sm text-destructive">{estimate.error.message}</p> : estimate.data && <>
             <dl className="gtm-run-facts mt-4"><dt>Matching rows</dt><dd>{estimate.data.rows.toLocaleString()}</dd><dt>Catalog provider estimate</dt><dd>${estimate.data.best_usd.toFixed(4)}–${estimate.data.worst_usd.toFixed(4)}</dd></dl>
+            {unpriced.length > 0 && <p className="mt-3 text-sm break-words">Excluded from estimate — {unpriced.join(", ")}</p>}
             {estimate.data.breakdown.length > 0 && <RunBreakdown rows={estimate.data.rows} breakdown={estimate.data.breakdown} columnNames={columnNames} />}
-            <p className="mt-3 text-sm text-muted-foreground">Not a spending cap or a complete quote. AI, research, HTTP, and destination charges may not be included. Fill-missing estimates do not subtract already-complete cells.</p>
-            {!!estimate.data.unknown_providers?.length && <p role="alert" className="mt-3 text-sm break-words">Unpriced providers: {estimate.data.unknown_providers.join(", ")}. Their charges are excluded from this estimate. Review provider pricing before starting.</p>}
-            {estimate.data.catalog_complete === undefined && <p role="status" className="mt-3 text-sm">Provider price coverage was not reported. Do not interpret a zero estimate as a free run.</p>}
+            <p className="mt-3 text-sm text-muted-foreground">Estimates do not cap spending. AI, research, HTTP and destination charges may be extra.{scope?.fillMissing && " Estimates include completed cells."}</p>
             {estimate.data.rows === 0 && <p role="status" className="mt-3 text-sm">No stored rows match this scope. Legacy lead-backed workbooks must be migrated before using this review.</p>}
           </>}
           {outputColumns.length > 0 && <p className="mt-4 text-sm">External actions: {outputColumns.join(", ")}. Eligible rows may be sent to these columns’ configured destinations. This is not a forced re-send.</p>}
-          <p className="mt-3 text-xs text-muted-foreground">Rows are resolved when the run starts. A changed row count requires another review; this is not a frozen record snapshot.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Rows are resolved at start. A changed count requires another review.</p>
           {error && <p ref={errorMessage} tabIndex={-1} role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
           {(estimate.isError || needsReview) && <Button className="mt-3" disabled={estimate.isFetching} onClick={async () => {
             const result = await estimate.refetch()
             if (!result.isError) { setNeedsReview(false); setError("") }
           }}>Refresh review</Button>}
         </Dialog.Body>
-        <Dialog.Footer><Dialog.Close render={<Button disabled={run.isPending} />}>Cancel</Dialog.Close><Button variant="solid" loading={run.isPending} disabled={busy || running || estimate.isFetching || estimate.isError || !estimate.data?.rows || needsReview} onClick={() => void start()}>Start run</Button></Dialog.Footer>
+        {priceWarning && <p id={warningId} role="alert" className="mt-2 shrink-0 rounded-md border p-2 text-sm font-medium">{priceWarning}</p>}
+        <Dialog.Footer>
+          <Dialog.Close render={<Button disabled={run.isPending} />}>Cancel</Dialog.Close>
+          <Button variant="solid" loading={run.isPending} aria-describedby={priceWarning ? warningId : undefined}
+            disabled={busy || running || estimate.isFetching || estimate.isError || !estimate.data?.rows || needsReview}
+            onClick={() => void start()}>Start run</Button>
+        </Dialog.Footer>
       </Dialog.Popup>
     </Dialog.Root>
   </>

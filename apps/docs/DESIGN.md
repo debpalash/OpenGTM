@@ -4,8 +4,8 @@ The site is for teams that operate their own GTM software. State the product
 category first, show the real workspace, then give laptop and server install
 paths. Name the work the reader can inspect.
 
-- **Proof:** one cropped screenshot from the real chat workspace. No synthetic
-  lead table, fabricated metrics, glowing diagram or animated background.
+- **Proof:** a click-to-play recording of the web app with clearly labeled demo
+  records, a still preview and a written walkthrough. Avoid autoplay.
 - **Typography:** IBM Plex Sans for prose and strong headlines; JetBrains Mono
   only for commands, section labels and numbered steps.
 - **Color:** Starlight reading surfaces with the existing indigo action/focus

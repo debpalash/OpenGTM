@@ -161,9 +161,8 @@ function CostTab({ workbookId }: { workbookId: string }) {
         <BudgetInput id={inputId} type="number" min="0" step="0.01" disabled={saving || !cost || isError} aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined} value={cap ?? String(cost?.budget_max_usd ?? "")} onChange={(e) => setCap(e.target.value)} />
         <BudgetButton disabled={saving || !cost || isError} onClick={save}>{saving ? "Saving…" : "Save"}</BudgetButton>
       </div>
-      {cost?.ceiling_is_default && <p className="text-xs text-muted-foreground">This is the default limit, so a run cannot surprise you with a bill. Runs stop spending at the limit; raise it above, or enter 0 to remove it.</p>}
       {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">Includes catalog estimates, not a vendor invoice. Reservations cover queued enrichment and agent calls; other execution paths may not be covered yet.</p>
+      <p className="text-xs text-muted-foreground">The ceiling applies to tracked costs. Reservations cover queued enrichment and agent calls. Unpriced providers and other charges can exceed this limit.</p>
     </div>
   )
 }

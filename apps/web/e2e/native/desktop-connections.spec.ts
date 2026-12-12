@@ -73,3 +73,57 @@ test("Mac keeps a failed destination editable and can retry without installing a
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()
   } finally { await backend.stop() }
 })
+
+test("a stale Mac shortcut can be removed without clearing another server or a saved session", async ({ page }, testInfo) => {
+  await desktop(page, false)
+  await page.setViewportSize({ width: 480, height: 720 })
+  await page.goto("/connections")
+  const stale = "https://stale.example.org"
+  const other = "https://another.example.org"
+  const requests: string[] = []
+  page.on("request", request => {
+    if (request.url().startsWith(stale + "/")) requests.push(request.url())
+  })
+  await page.evaluate(([origin, alternate]) => {
+    localStorage.setItem("opengtm.servers", JSON.stringify(["bad entry", origin, alternate]))
+    localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed: false }))
+    localStorage.setItem("yupcha_token:" + origin, "unchanged")
+  }, [stale, other])
+  await page.goto("/connections?resume=1")
+  await expect(page.getByRole("alert")).toContainText("Could not reach")
+  await expect(page.getByRole("button", { name: other, exact: true })).toBeVisible()
+  await expect(page.getByText("bad entry")).toHaveCount(0)
+  const remove = page.getByRole("button", { name: "Remove stale.example.org from recent connections" })
+  await expect(remove).toBeInViewport()
+  expect((await remove.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await page.screenshot({ path: testInfo.outputPath("stale-server.png") })
+  await remove.press("Enter")
+  await expect(page.getByLabel("Connect to a server")).toBeFocused()
+  await expect(page.getByLabel("Connect to a server")).toHaveValue("")
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole("button", { name: other, exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: stale, exact: true })).toHaveCount(0)
+  expect(await page.evaluate(origin => localStorage.getItem("yupcha_token:" + origin), stale)).toBe("unchanged")
+  expect(await page.evaluate(() => localStorage.getItem("opengtm.last-connection"))).toBeNull()
+  expect(requests).toEqual([stale + "/auth/setup/status"])
+})
+
+test("a Windows user can stop a broken engine reopening without losing This computer", async ({ page }, testInfo) => {
+  await desktop(page, true)
+  await page.goto("/connections")
+  await page.evaluate(() => {
+    const origin = "http://127.0.0.1:43123"
+    localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed: true }))
+    localStorage.setItem("opengtm.servers", JSON.stringify([origin, "https://other.example.org"]))
+  })
+  await page.goto("/connections?resume=1")
+  await expect(page.getByRole("alert")).toHaveText("Enable WSL 2.")
+  await page.screenshot({ path: testInfo.outputPath("engine-fallback.png") })
+  await page.getByRole("button", { name: "Stop reopening on launch" }).click()
+  await page.reload()
+  await expect(page.getByRole("button", { name: /This computer/ })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "https://other.example.org", exact: true })).toBeVisible()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem("opengtm.last-connection"))).toBeNull()
+})

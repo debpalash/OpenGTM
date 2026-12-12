@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { workbookCost, workbookDetail, workbookId } from "./fixtures/data"
+import { runEstimate, workbookCost, workbookDetail, workbookId } from "./fixtures/data"
 import { installMocks } from "./helpers"
 
 const url = "/workbooks/" + workbookId
@@ -20,6 +20,18 @@ test("an empty search offers a way back to the data", async ({ page }) => {
   await page.getByRole("button", { name: "Clear search", exact: true }).click()
   await expect(page.getByLabel("Search rows")).toHaveValue("")
   await expect(page.getByRole("button", { name: "Preview Northwind Logistics" })).toBeVisible()
+})
+
+test("a single result has a clear preview label and no browsing hints", async ({ page }) => {
+  await page.route(u => u.pathname === detail, route => route.fulfill({ json: {
+    ...workbookDetail, query_total_rows: 1, rows: workbookDetail.rows.slice(0, 1)
+  } }))
+  await page.goto(url)
+  await page.getByRole("button", { name: /^Preview Northwind Logistics(?: |$)/ }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("button", { name: "Close preview" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /^(Next|Previous) item$/ })).toHaveCount(0)
+  await expect(dialog).not.toContainText("browse")
 })
 
 test("an untouched cell stays empty, and only queued work shows as pending", async ({ page }) => {
@@ -136,6 +148,20 @@ test("saving filters clears prior selections and restores the keyboard entry cel
   await expect(page.locator('[data-grid-row="0"][data-grid-column="2"]')).toHaveAttribute("tabindex", "0")
 })
 
+test("one row uses singular grid, selection and cost labels", async ({ page }) => {
+  await page.route(u => u.pathname === detail, route => route.fulfill({ json: {
+    ...workbookDetail, total_rows: 1, rows: workbookDetail.rows.slice(0, 1)
+  } }))
+  await page.route("**/run/estimate*", route => route.fulfill({ json: { ...runEstimate, rows: 1 } }))
+  await page.goto(url)
+  await expect(page.getByRole("grid").locator("caption")).toContainText("1 row loaded on this page, 1 matching row.")
+  await expect(page.getByRole("button", { name: /Open cost settings/ })).toHaveAccessibleName(/\(1 row\)/)
+  await page.getByLabel("Select row 1", { exact: true }).check()
+  await expect(page.getByText("1 row selected", { exact: false })).toBeVisible()
+  await page.getByRole("button", { name: "Delete selected" }).click()
+  await expect(page.getByRole("alertdialog", { name: "Delete 1 workbook row?" })).toBeVisible()
+})
+
 test("cost control uses remaining headroom including reservations and keeps fractional limits", async ({ page }) => {
   let limit = 0.25
   await page.route("**/budget", route => {
@@ -143,14 +169,31 @@ test("cost control uses remaining headroom including reservations and keeps frac
     return route.fulfill({ json: { budget_max_usd: limit, budget_spent_usd: 0.1 } })
   })
   await page.route("**/cost", route => route.fulfill({ json: {
-    ...workbookCost, unlimited: false, budget_max_usd: limit, budget_spent_usd: 0.1, reserved_usd: 0.15, remaining_usd: limit - 0.25
+    ...workbookCost, unlimited: false, ceiling_is_default: true, budget_max_usd: limit, budget_spent_usd: 0.1, reserved_usd: 0.15, remaining_usd: limit - 0.25
   } }))
   await page.goto(url)
   await expect(page.getByRole("button", { name: /Open cost settings.*Limit reached/ })).toContainText("/ 0.25")
   await page.getByRole("button", { name: /Open cost settings/ }).click()
+  await expect(page.getByText(/Unpriced providers and other charges can exceed this limit/)).toBeVisible()
   await page.getByLabel(/Spend ceiling/).fill("0.75")
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Budget updated")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("button", { name: /Open cost settings/ })).toContainText("/ 0.75")
+})
+
+test("one Tab from the heading offers a shortcut past all column controls", async ({ page }) => {
+  await page.goto(url)
+  const heading = page.getByRole("heading", { level: 1, name: workbookDetail.workbook.name })
+  const skip = page.getByRole("link", { name: "Skip to first row" })
+  await heading.focus()
+  await expect(skip).not.toBeInViewport()
+  await page.keyboard.press("Tab")
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Enter")
+  await expect(page.locator('[data-grid-row="0"][data-col-id="_identity"]')).toBeFocused()
+  await expect(skip).not.toBeInViewport()
+  await page.keyboard.press("ArrowRight")
+  await expect(page.locator('[data-grid-row="0"][data-col-id="name"]')).toBeFocused()
 })

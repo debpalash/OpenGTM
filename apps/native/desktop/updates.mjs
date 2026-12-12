@@ -53,13 +53,36 @@ export function updatePlan(release, target) {
   return { mode: 'notify', page }
 }
 
+class ReleaseLookupError extends Error {}
+
 export async function findUpdate(fetch, current) {
   const response = await fetch('https://api.github.com/repos/' + repository + '/releases?per_page=100', {
     headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
     credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15000)
   })
-  if (!response.ok) throw new Error('GitHub answered with HTTP ' + response.status + '.')
-  return newestDesktopRelease(await response.json(), current)
+  if (!response.ok) throw new ReleaseLookupError('GitHub answered with HTTP ' + response.status + '. Please retry later.')
+  const list = await response.json()
+  // A missing desktop feed is inconclusive. Never claim the installed app is
+  // current just because GitHub returned only server releases or an error body.
+  if (!Array.isArray(list) || !list.some(item => item?.draft === false && desktopVersion(item.tag_name))) {
+    throw new ReleaseLookupError('GitHub did not list any published desktop releases.')
+  }
+  return newestDesktopRelease(list, current)
+}
+
+function manualInstructions(release, { platform, arch }) {
+  if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {
+    const archive = 'OpenGTM-' + release.version + '-macOS-' + arch + '.zip'
+    if (release.assets.includes(archive)) {
+      return 'Download ' + archive + ' to match this installation. Quit OpenGTM, unzip the archive and replace the app in Applications.'
+    }
+    return 'The release does not list a Mac archive for this installation. Check the release notes before replacing the app.'
+  }
+  const installer = 'OpenGTM-' + release.version + '-Windows-x64.exe'
+  if (platform === 'win32' && arch === 'x64' && release.assets.includes(installer)) {
+    return 'Download ' + installer + ' from the desktop release. Quit OpenGTM before running the installer.'
+  }
+  return 'Choose the package for your system on the desktop release page and follow its installation instructions.'
 }
 
 function reason(error) {
@@ -88,17 +111,29 @@ export function createUpdater(host) {
   async function check(manual) {
     if (phase === 'checking' || phase === 'downloading') return
     if (phase === 'ready') return manual ? offerRestart() : undefined
-    const before = found
     set('checking')
     try {
-      found = await findUpdate(host.fetch, version)
-    } catch (error) {
-      set(before ? 'available' : 'idle')
-      if (manual) await ask({ type: 'warning', message: 'Could not check for updates', detail: reason(error) + '\n\nDesktop releases are listed at ' + releases })
-      return
+      for (;;) {
+        try {
+          found = await findUpdate(host.fetch, version)
+          plan = found && updatePlan(found, host)
+          break
+        } catch (error) {
+          if (!manual) return
+          const { response } = await ask({
+            type: 'warning', message: 'Could not check for updates',
+            detail: 'You have OpenGTM ' + version + '. ' + (error instanceof ReleaseLookupError
+              ? error.message
+              : 'Check your internet connection and try again.'),
+            buttons: ['Try again', 'View releases', 'Close'], defaultId: 0, cancelId: 2
+          })
+          if (response === 1) await shell.openExternal(releases)
+          if (response !== 0) return
+        }
+      }
+    } finally {
+      set(found ? 'available' : 'idle')
     }
-    plan = found && updatePlan(found, host)
-    set(found ? 'available' : 'idle')
     if (!found) {
       if (manual) await ask({ type: 'info', message: 'OpenGTM is up to date', detail: 'Version ' + version + ' is the newest desktop release.' })
       return
@@ -120,7 +155,7 @@ export function createUpdater(host) {
       type: 'info', message: 'OpenGTM ' + found.version + ' is available', buttons, defaultId: 0, cancelId: buttons.length - 1,
       detail: 'You have version ' + version + '. ' + (install
         ? 'OpenGTM stays open while the update downloads and asks again before it restarts.'
-        : 'This installation cannot update itself. Download the new version from the release page and install it in place of this one.')
+        : manualInstructions(found, host))
     })
     if (install && response === 0) return download()
     if (response < buttons.length - 1) await shell.openExternal(plan.page)
@@ -152,11 +187,16 @@ export function createUpdater(host) {
     } catch (error) {
       host.progress(-1)
       set('available')
+      const failedVerification = /sha[- ]?512|checksum|signature|do not describe version/i.test(reason(error))
       const { response } = await ask({
-        type: 'warning', message: 'The update could not be downloaded', detail: reason(error),
-        buttons: ['Open download page', 'Close'], defaultId: 0, cancelId: 1
+        type: 'warning', message: 'The update could not be downloaded',
+        detail: failedVerification
+          ? 'The update files failed verification. OpenGTM ' + version + ' is still installed. Check again for a corrected release.'
+          : 'OpenGTM ' + version + ' is still installed. Check your connection and available disk space, then try again.',
+        buttons: ['Check again', 'View release', 'Close'], defaultId: 0, cancelId: 2
       })
-      if (response === 0) await shell.openExternal(target.page)
+      if (response === 0) return check(true)
+      if (response === 1) await shell.openExternal(target.page)
       return
     }
     host.progress(-1)

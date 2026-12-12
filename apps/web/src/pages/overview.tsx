@@ -6,7 +6,6 @@ import {
   Building2,
   Check,
   ChevronDown,
-  MoreHorizontal,
   Clock3,
   MailCheck,
   RefreshCw,
@@ -81,8 +80,8 @@ export default function OverviewPage() {
               Import
             </Link>}
             <Popover>
-              <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Overview options" />}>
-                <MoreHorizontal />
+              <PopoverTrigger render={<Button variant="ghost" aria-label="Demo and Overview options" />}>
+                Demo <ChevronDown aria-hidden="true" />
               </PopoverTrigger>
               <PopoverContent align="end" className="w-64">
                 <PopoverTitle className="sr-only">Overview options</PopoverTitle>

@@ -9,6 +9,50 @@ later releases do not retag).
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-13
+
+OpenGTM 4.2.0 includes the Go server and web app, [desktop preview 0.1.24][desktop-0.1.24]
+and [mobile preview 0.1.24][mobile-0.1.24] from the same source revision.
+[Watch the 28-second demo](https://github.com/debpalash/OpenGTM/blob/v4.2.0/docs/assets/opengtm-outreach.mp4)
+or try **Overview → Demo → Install Global 100 demo** and open Amazon's outreach brief.
+
+### Research and drafts
+
+- **Assistant → Saved companies** works without an AI provider. Filter saved records by name, industry,
+  location or hiring evidence. Review a source and edit one introduction at a time. A separate search
+  can reuse your criteria. You decide when to start it.
+- Company source links now match the displayed URL. Reopen a saved sequence and expand its description
+  to see the saved company reference and source when available.
+- The README and documentation homepage lead with a sample workflow. The
+  [100-company benchmark](https://github.com/debpalash/OpenGTM/blob/v4.2.0/docs/benchmarks/gleif-100.md)
+  reports 100 correct registry identifiers with full legal names and 93 with shortened names.
+
+### Workbooks
+
+- Preview sample companies before loading a workbook and resume it from Overview. Use **Skip to first row**
+  to bypass column controls, Space to preview a record and **More → Shortcuts** for the keyboard guide.
+- Edit inputs by keyboard, double-click or touch. Retry a failed save or discard it. The editor warns if
+  it receives a changed value while you are typing.
+- **Grid edits, paste and fill now save without queuing enrichment.** Existing results may need a refresh.
+  Review the scope and estimate before starting a run. The API still supports reactive updates.
+- Run review flags unpriced providers beside the start button. Budget controls cover tracked charges.
+  An estimate may exclude charges from providers without a published price.
+
+### Desktop and mobile previews
+
+- Desktop setup explains the local and remote options, offers recovery after a failed connection
+  and lets you forget recent servers. Update checks distinguish an unavailable feed from a current
+  installation and offer platform-specific manual download instructions.
+- Windows bundles local engine 0.1.8. The web changes also ship in the desktop and mobile shells.
+
+### Upgrading from 4.1.0
+
+Back up PostgreSQL, local data and `.env`. Keep your existing keys and upgrade the server before
+the clients. There are no new database migrations. Let local jobs finish before updating Windows.
+The Windows and Linux packages are unsigned. macOS builds are ad-hoc signed and unnotarized.
+Sync mobile drafts before uninstalling an earlier Android preview because its signing certificate
+differs. The iOS Simulator build runs with Xcode. A device build needs your own signing team.
+
 ## [4.1.0] - 2026-12-12
 
 This release includes the Go server and web app, the [desktop preview 0.1.23][desktop-0.1.23]
@@ -296,7 +340,10 @@ node and Chrome extension. The items below were completed for this release.
 - Private submodule pointers (`packages/proxy-manager`, `data_collector`);
   both integrations remain optional and degrade to no-ops when absent.
 
-[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.1.0...main
+[Unreleased]: https://github.com/debpalash/OpenGTM/compare/v4.2.0...main
+[4.2.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.2.0
+[desktop-0.1.24]: https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24
+[mobile-0.1.24]: https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24
 [4.1.0]: https://github.com/debpalash/OpenGTM/releases/tag/v4.1.0
 [desktop-0.1.23]: https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23
 [mobile-0.1.23]: https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23

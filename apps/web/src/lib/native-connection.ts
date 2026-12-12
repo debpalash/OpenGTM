@@ -3,6 +3,7 @@ import { ACTIVE_CONNECTION as ACTIVE, mobileSession } from "./mobile-session"
 export const nativeClient = import.meta.env.VITE_OPENGTM_NATIVE === "true"
 const MANAGED = "opengtm.managed-engine"
 const SAVED = "opengtm.servers"
+const LAST_DESKTOP = "opengtm.last-connection"
 
 export type ServerInstall = {
   host: string; port: number; username: string; origin: string
@@ -64,7 +65,7 @@ export function backendUrl(path: string) {
 export function lastDesktopConnection(): { origin: string; managed: boolean } | null {
   if (!window.openGTMDesktop) return null
   try {
-    const last = JSON.parse(localStorage.getItem("opengtm.last-connection") ?? "null")
+    const last = JSON.parse(localStorage.getItem(LAST_DESKTOP) ?? "null")
     if (!last) return null
     const origin = serverOrigin(last.origin)
     return { origin, managed: last.managed === true && origin === "http://127.0.0.1:43123" }
@@ -74,9 +75,19 @@ export function lastDesktopConnection(): { origin: string; managed: boolean } | 
 export function savedServers(): string[] {
   try {
     const values: unknown = JSON.parse(localStorage.getItem(SAVED) ?? "[]")
-    return Array.isArray(values) ? values.filter((v): v is string =>
-      typeof v === "string" && serverOrigin(v) === v) : []
+    return Array.isArray(values) ? values.filter((v): v is string => {
+      // One damaged entry should not hide the rest of the history.
+      try { return typeof v === "string" && serverOrigin(v) === v }
+      catch { return false }
+    }) : []
   } catch { return [] }
+}
+
+/** Remove a launcher shortcut without changing active windows or stored sessions. */
+export function removeDesktopShortcut(origin: string) {
+  if (!window.openGTMDesktop) return
+  if (lastDesktopConnection()?.origin === origin) localStorage.removeItem(LAST_DESKTOP)
+  localStorage.setItem(SAVED, JSON.stringify(savedServers().filter(server => server !== origin)))
 }
 
 export async function connectTo(input: string, managed = false) {
@@ -91,7 +102,7 @@ export async function connectTo(input: string, managed = false) {
   })
   if (typeof status?.setup_required !== "boolean") throw new Error("This server did not return an OpenGTM setup status. Check the workspace address.")
   localStorage.setItem(SAVED, JSON.stringify([origin, ...savedServers().filter(v => v !== origin)].slice(0, 20)))
-  if (window.openGTMDesktop) localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed }))
+  if (window.openGTMDesktop) localStorage.setItem(LAST_DESKTOP, JSON.stringify({ origin, managed }))
   // A phone reopens this server after the OS ends the app (see reopenConnection).
   await mobileSession()?.rememberConnection(origin)
   sessionStorage.setItem(ACTIVE, origin)
