@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('openGTMDesktop', {
   mac: process.platform === 'darwin',
+  windows: process.platform === 'win32',
   agentCliPath: process.argv.find(arg => arg.startsWith('--opengtm-agent-cli='))?.slice('--opengtm-agent-cli='.length),
   protectSession: (server, token) => ipcRenderer.sendSync('opengtm:session', 'protect', server, token),
   restoreSession: (server, ciphertext) => ipcRenderer.sendSync('opengtm:session', 'restore', server, ciphertext),

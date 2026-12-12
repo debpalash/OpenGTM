@@ -1,6 +1,6 @@
 <p align="center"><img src="apps/web/public/opengtm-mark-v8.svg" alt="OpenGTM mark" width="64" /></p>
 <h1 align="center">OpenGTM</h1>
-<p align="center">An open-source GTM workspace for teams and their agents:<br />a desktop app, a phone app, and a backend you host.</p>
+<p align="center">Find prospects, research companies and draft personal outreach.<br />An open-source workspace you host for your team and AI agents.</p>
 <p align="center">
   <a href="#desktop-app"><strong>Desktop</strong></a> ·
   <a href="#mobile-app"><strong>Mobile</strong></a> ·
@@ -17,11 +17,13 @@
   </picture>
 </p>
 <p align="center">
-  <a href="docs/assets/opengtm-60s.mp4"><strong>Watch the 60-second tour</strong> · From funding news to a first draft</a><br />
+  <a href="docs/assets/opengtm-outreach.mp4"><strong>Watch a funding signal become a personalized draft · 28s</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#try-one-account-from-research-to-outreach">Try it without API keys</a><br />
   <a href="docs/assets/opengtm-watch.mp4">Mobile watch · 19s</a>
   &nbsp;·&nbsp;
-  <a href="docs/assets/opengtm-outreach.mp4">Desktop outreach · 24s</a><br />
-  <sub>Web app demos with sample data. No email was sent.</sub>
+  <a href="docs/assets/opengtm-60s.mp4">Full tour · 60s</a><br />
+  <sub>Web app demos with sample data. No email was sent. <a href="apps/web/e2e/tour/README.md">Replay the desktop demo locally</a></sub>
 </p>
 
 <p align="center">
@@ -375,9 +377,14 @@ The preview keeps import and enrichment as separate actions.
 
 ## Try one account from research to outreach
 
-On a v4.0.0 or later server, choose **Overview → Install Global 100 demo**. Open **Amazon** from the company list and inspect its research source under **Outreach brief**. **Ask Assistant** prepares a question using the saved facts. You can edit it before asking your configured model.
+The video uses a fictional Northwind account. Try the same steps with a saved brief in the Global 100 demo. You need workspace administrator access on v4.0.0 or later. No model, email connection or API key is required.
 
-As a workspace administrator, choose **Draft outreach** on the company, edit the message, and save. Use **Edit draft** to revise it later. The new sequence starts with zero recipients. Drafting works with the model and email sender disconnected. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
+1. Open **Overview**, select **⋯** (Overview options) and choose **Install Global 100 demo**. Open **Amazon** in **Companies**.
+2. Expand **Outreach brief**. Check the source and pick one detail that matters to the recipient.
+3. Choose **Draft outreach**. Rewrite the subject around that detail and end with one concrete question.
+4. Choose **Save draft sequence**. The draft has zero recipients. Use **Edit draft** to revise it later.
+
+With a configured model, **Ask Assistant** prepares an editable question from the saved facts. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
 
 ## What you can build
 

@@ -3476,16 +3476,23 @@ sha256sum OpenGTM-*          # Linux
 
 ## Windows
 
-1. Run the setup executable. The preview installer is unsigned, so Windows
-   shows a warning for an unknown publisher.
-2. To run the backend on this computer, enable WSL 2 first
-   (`wsl --install` in an administrator terminal, then restart). You do not
-   need Docker, a database or a model runtime.
-3. Open OpenGTM and choose **This computer**. On first use the app verifies its
+Run the setup executable. The preview installer is unsigned, so Windows shows
+a warning for an unknown publisher. If you have a workspace URL, choose
+**Connect to a server** and sign in. This works without WSL.
+
+### Run locally with WSL 2
+
+1. Check `wsl --status` in PowerShell. If WSL is missing, run `wsl --install`
+   in an administrator terminal and restart Windows.
+2. Open OpenGTM and choose **This computer**. On first use the app verifies its
    bundled archive and imports a private WSL distribution named
    `OpenGTM-Desktop`. Allow disk space for the installer and the expanded
    distribution.
-4. Create your administrator and workspace.
+3. Create your administrator and workspace.
+
+If the import fails, check free disk space and WSL status before choosing
+**This computer** again. Keep any existing `OpenGTM-Desktop` distribution.
+It holds your local workspace.
 
 The local engine contains the API, worker, scheduler, MCP server,
 PostgreSQL 16, Redis, the browser service and a small local model. Closing the
@@ -3497,10 +3504,16 @@ Already running OpenGTM with Docker Compose? You can
 
 ## macOS
 
-Extract the ZIP and move **OpenGTM** to Applications. The preview is ad-hoc
-signed and has no Apple notarization, so macOS does not treat it as software
-from an identified developer. The Mac build connects to a server. It has no
-local engine.
+Check **Apple menu → About This Mac**. Choose the arm64 ZIP for an Apple
+chip or the x64 ZIP for an Intel processor. Extract the ZIP and move
+**OpenGTM** to Applications. The preview is ad-hoc signed and has no Apple
+notarization, so macOS does not treat it as software from an identified developer.
+
+The Mac build needs a server. Under **Connect to a server**, enter the HTTPS
+address of your workspace and choose **Connect**. If you copied a link such
+as `https://gtm.example.org/overview`, enter only `https://gtm.example.org`.
+Sign in on the next screen. **Install on a server via SSH** is for setting
+up a new Linux host.
 
 ## Linux
 

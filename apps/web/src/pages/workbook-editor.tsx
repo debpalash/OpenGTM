@@ -30,14 +30,14 @@ import {
   useSaveWorkbookColumnSettings,
   useAddWorkbookColumn,
 } from "@/lib/workbook-hooks"
-import type { ColumnConfig, WorkbookLeadRow, EnrichmentOverlay, Provenance, AiColumnPreset, RunCostEstimate, WorkbookView } from "@/lib/workbook-api"
+import type { ColumnConfig, WorkbookLeadRow, Provenance, AiColumnPreset, RunCostEstimate, WorkbookView } from "@/lib/workbook-api"
 import { exportWorkbookCsv, fetchAiColumnPresets, fetchRunEstimate, fetchWorkbookCost, generateColumn } from "@/lib/workbook-api"
 import {
   ArrowLeft, Plus, Download, Upload,
   Sparkles, Type, Layers, Brain, GitBranch, Send, Globe,
   Loader2, X, AlertCircle, Clock,
   FileSpreadsheet, ExternalLink, Filter, Search, Trash2, Copy,
-  ArrowUpDown, ArrowUp, ArrowDown, EyeOff, Eye, Pencil, Settings, GripVertical,
+  ChevronRight, ArrowUp, ArrowDown, EyeOff, Eye, Pencil, Settings, GripVertical,
   ChevronDown, ChevronUp, Zap, Columns3, Webhook, Calculator,
   DollarSign, RefreshCw, Mail, MailCheck, MailX, Smartphone, Building2, Users,
   ChartColumn, Target, PenLine, Lightbulb, TriangleAlert,
@@ -114,7 +114,7 @@ function CellStatus({ status, error }: { status?: string; error?: string | null 
     if (outcome === "needs_setup") return <Link to={nextStepFor(error)?.to ?? "/settings"} aria-label={`Needs setup: ${error || "open Settings"}`} title={`Needs setup: ${error || "open Settings"}`} className="size-3 text-[var(--gtm-warning)] shrink-0 text-xs leading-3 font-medium" onClick={e => e.stopPropagation()}>!</Link>
     return <AlertCircle aria-label="Error" className="size-3 text-destructive shrink-0" />
   }
-  if (status === "pending") return <Clock className="size-3 text-muted-foreground/40 shrink-0" />
+  if (status === "pending") return <Clock aria-label="Pending" className="size-3 text-muted-foreground/60 shrink-0" />
   if (status === "skipped") return <span className="size-3 text-muted-foreground/40 shrink-0 text-xs leading-3">—</span>
   return null
 }
@@ -419,6 +419,28 @@ function rowIdentity(row: WorkbookLeadRow) {
     name:String(fields.full_name || fields.contact_person || fields.name || fields.company || row.company || fields.email || fields.domain || "Unnamed record"),
     detail:String(fields.contact_title || fields.title || fields.domain || fields.email || fields.website || ""),
   }
+}
+
+function RecordPreviewButton({ row, condensed, onPreview }: { row: WorkbookLeadRow; condensed: boolean; onPreview: () => void }) {
+  const { name, detail } = rowIdentity(row)
+  // The grid cell is the keyboard stop. Space opens the same preview there.
+  return (
+    <button type="button" tabIndex={-1} aria-haspopup="dialog"
+      title={`Preview ${name} (Space)`} className="workbook-preview-trigger"
+      onClick={event => {
+        if (event.shiftKey) event.currentTarget.closest("td")?.focus()
+        else onPreview()
+      }}>
+      <span className="sr-only">Preview</span>
+      <span className={condensed ? "sr-only" : "workbook-record-identity"}>
+        <strong>{name}</strong>
+        {detail && detail !== name && <span>{detail}</span>}
+      </span>
+      {condensed
+        ? <Eye aria-hidden="true" className="mx-auto size-4 text-muted-foreground" />
+        : <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+    </button>
+  )
 }
 
 // ── Sortable Column Header (DnD wrapper) ─────────────────────────────────
@@ -889,10 +911,7 @@ function WorkbookEditor({ id }: { id: string }) {
           </div>
         ),
       },
-      {
-        id:"_identity", header:"Record",
-        cell:({row}) => { const identity=rowIdentity(row.original); return <div className="workbook-record-identity"><strong>{identity.name}</strong>{identity.detail&&<span>{identity.detail}</span>}</div> },
-      },
+      { id: "_identity", header: "Record" },
       // Dynamic columns from workbook config
       ...columns.filter(col => !hiddenColumns.has(col.id)).map((col) => {
         const meta = COL_TYPE_META[col.type] || COL_TYPE_META.lead_field
@@ -924,7 +943,6 @@ function WorkbookEditor({ id }: { id: string }) {
                 <span className="truncate text-xs font-medium flex-1">{col.name}</span>
                 {sort === "asc" && <ArrowUp className="size-3 text-primary shrink-0" />}
                 {sort === "desc" && <ArrowDown className="size-3 text-primary shrink-0" />}
-                {!sort && <ArrowUpDown className="size-3 text-muted-foreground/30 shrink-0 opacity-0 group-hover/th:opacity-100 transition-opacity" />}
                 </button>
                 <button type="button" data-column-settings-trigger aria-label={`Configure ${col.name} column`}
                   className="shrink-0 size-8 inline-flex items-center justify-center rounded hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
@@ -968,18 +986,17 @@ function WorkbookEditor({ id }: { id: string }) {
             }
 
             // For enrichment/AI columns, get from overlay
-            const overlay: EnrichmentOverlay = row.original.enrichments?.[col.id] || {
-              value: null,
-              status: "pending",
-            }
+            // A missing overlay means the cell has no result yet. Only show a
+            // pending indicator when the server actually queued an enrichment.
+            const overlay = row.original.enrichments?.[col.id]
 
             // Fallback: if enrichment has no value, check if lead already has this field
-            const hasOverlayValue = overlay.value != null && overlay.value !== ""
+            const hasOverlayValue = overlay?.value != null && overlay.value !== ""
             const sourceData = row.original.data || row.original.lead
             const leadFallback = hasOverlayValue ? null : (sourceData[col.id] ?? sourceData[col.lead_field || ""] ?? null)
             const hasLeadFallback = leadFallback != null && leadFallback !== ""
             const displayValue = hasOverlayValue ? overlay.value : (hasLeadFallback ? String(leadFallback) : null)
-            const displayStatus = hasOverlayValue ? overlay.status : (hasLeadFallback ? "complete" : overlay.status)
+            const displayStatus = hasLeadFallback ? "complete" : overlay?.status
 
             // Per-cell force re-run (hover affordance). Output columns are
             // run-once + side-effecting, so force re-pushing needs a confirm.
@@ -1010,11 +1027,11 @@ function WorkbookEditor({ id }: { id: string }) {
                 value={displayValue}
                 status={displayStatus}
                 provider={hasOverlayValue ? overlay.provider : (hasLeadFallback ? "lead" : null)}
-                error={hasLeadFallback ? null : overlay.error}
+                error={hasLeadFallback ? null : overlay?.error}
                 verify={hasOverlayValue ? overlay.verify_status : null}
                 provenance={hasOverlayValue ? overlay.provenance : null}
-                research={overlay.research}
-                skipped={Array.isArray(overlay.skipped_providers) ? overlay.skipped_providers : null}
+                research={overlay?.research}
+                skipped={Array.isArray(overlay?.skipped_providers) ? overlay.skipped_providers : null}
                 isEditable={false}
                 onSave={() => {}}
                 onRerun={handleRerun}
@@ -1168,7 +1185,17 @@ function WorkbookEditor({ id }: { id: string }) {
     return () => { observer.disconnect(); container.removeEventListener("scroll", measure); cancelAnimationFrame(frame) }
   }, [workbook?.id, isLoading])
   const visibleGridColumns = table.getVisibleLeafColumns()
-  const identityColumnWidth = horizontalViewport.width < 600 ? 160 : 240
+  const compactGrid = horizontalViewport.width < 600
+  // On phones the preview and first field scroll together. Avoid spending
+  // half the screen repeating a name already visible in the editable field.
+  // Preserve the pinned identity on desktop and for mixed company/contact lists.
+  const firstField = columns.find(column => column.id === visibleGridColumns[3]?.id)
+  const previewOnly = useMemo(() => {
+    if (!compactGrid || !firstField || firstField.type !== "lead_field" || !data?.rows.length) return false
+    const field = firstField.lead_field || firstField.id
+    return data.rows.every(row => (row.data || row.lead)[field] === rowIdentity(row).name)
+  }, [compactGrid, firstField, data?.rows])
+  const identityColumnWidth = previewOnly ? 72 : compactGrid ? 160 : 240
   const gridColumnWidths = visibleGridColumns.map(column => column.id === "_select" ? 36 : column.id === "_index" ? 50 : column.id === "_identity" ? identityColumnWidth : getColWidth(column.id, columns.find(config => config.id === column.id)?.width || 180))
   const columnWindow = workbookColumnWindow(gridColumnWidths, horizontalViewport.left, horizontalViewport.width, [0, 1, 2, activeCell.column])
 
@@ -1187,8 +1214,9 @@ function WorkbookEditor({ id }: { id: string }) {
       const visible = table.getVisibleLeafColumns()
       const widths = visible.map(col => col.id === "_select" ? 36 : col.id === "_index" ? 50 : col.id === "_identity" ? identityColumnWidth : getColWidth(col.id, columns.find(config => config.id === col.id)?.width || 180))
       const left = widths.slice(0, next.column).reduce((sum, width) => sum + width, 0)
-      if (next.column > 2) {
-        const pinnedWidth=widths.slice(0,3).reduce((sum,width)=>sum+width,0)
+      const pinnedCount = compactGrid ? 1 : 3
+      if (next.column >= pinnedCount) {
+        const pinnedWidth = widths.slice(0, pinnedCount).reduce((sum, width) => sum + width, 0)
         if (left < container.scrollLeft+pinnedWidth) container.scrollLeft=Math.max(0,left-pinnedWidth)
         else if (left+widths[next.column]>container.scrollLeft+container.clientWidth) container.scrollLeft=Math.max(0,Math.min(left-pinnedWidth,left+widths[next.column]-container.clientWidth))
       }
@@ -1198,7 +1226,7 @@ function WorkbookEditor({ id }: { id: string }) {
       const target=next.column===0?cell?.querySelector<HTMLElement>('input[type="checkbox"]'):cell
       target?.focus({preventScroll:true})
     })
-  }, [rowVirtualizer, table, columns, getColWidth, identityColumnWidth])
+  }, [rowVirtualizer, table, columns, getColWidth, identityColumnWidth, compactGrid])
 
   // Quick Look (Space) for the focused grid row: the preview shows the row's
   // visible columns; ←/→ in the preview move the grid's active row with it.
@@ -1212,6 +1240,7 @@ function WorkbookEditor({ id }: { id: string }) {
     const company = text(record.company || row.company)
     const website = text(record.website)
     const linkedin = text(record.linkedin_url)
+    const title = rowIdentity(row).name
     const fields: QuickLookField[] = []
     table.getVisibleLeafColumns().forEach(column => {
       if (column.id === "_select" || column.id === "_index") return
@@ -1221,12 +1250,12 @@ function WorkbookEditor({ id }: { id: string }) {
       const raw = config.type === "lead_field" || config.type === "input"
         ? record[field] : row.enrichments?.[config.id]?.value
       const value = text(raw).trim()
-      if (!value) return
+      if (!value || (value === title && ["full_name", "contact_person", "company", "name"].includes(field))) return
       fields.push({ label: config.name || field, value, href: /^https?:\/\//i.test(value) ? value : undefined })
     })
     return {
       kind: person ? "Person" : "Company",
-      title: person || company || `Row ${rowIndex + 1}`,
+      title,
       subtitle: [text(record.title || record.contact_title), person ? company : ""].filter(Boolean).join(" · ") || undefined,
       domain: website ? website.replace(/^https?:\/\//i, "").split("/")[0] : undefined,
       fields,
@@ -1236,6 +1265,17 @@ function WorkbookEditor({ id }: { id: string }) {
       ],
     }
   }, [columns, table])
+
+  const previewRow = useCallback((row: number, column: number) => {
+    quickLook.open({
+      count: table.getRowModel().rows.length,
+      index: row,
+      get: rowQuickLook,
+      onIndexChange: index => focusGridCell(index, column),
+      elementAt: index => tableContainerRef.current
+        ?.querySelector<HTMLElement>(`[data-grid-row="${index}"][data-grid-column="${column}"]`) ?? null,
+    })
+  }, [focusGridCell, quickLook, rowQuickLook, table])
 
   const gridCellValue = useCallback((rowIndex: number, columnIndex: number) => {
     const row = table.getRowModel().rows[rowIndex]?.original
@@ -1261,14 +1301,7 @@ function WorkbookEditor({ id }: { id: string }) {
     const shortcut = event.ctrlKey || event.metaKey
     if (event.key === " " && !shortcut && !event.shiftKey) {
       event.preventDefault()
-      quickLook.open({
-        count: table.getRowModel().rows.length,
-        index: row,
-        get: rowQuickLook,
-        onIndexChange: index => focusGridCell(index, column),
-        elementAt: index => tableContainerRef.current
-          ?.querySelector<HTMLElement>(`[data-grid-row="${index}"][data-grid-column="${column}"]`) ?? null,
-      })
+      previewRow(row, column)
       return
     }
     const anchor = selectionAnchor ?? { row, column }
@@ -1357,7 +1390,7 @@ function WorkbookEditor({ id }: { id: string }) {
     if (event.shiftKey && event.key !== "Tab" && event.key !== "Enter") setSelectionAnchor(current => current ?? { row, column })
     else setSelectionAnchor(null)
     focusGridCell(nextRow, nextColumn)
-  }, [bulkUpdateWorkbookRows, columns, focusGridCell, gridCellValue, quickLook, rowQuickLook, selectionAnchor, table])
+  }, [bulkUpdateWorkbookRows, columns, focusGridCell, gridCellValue, previewRow, selectionAnchor, table])
 
   const handleGridPaste = useCallback((event: React.ClipboardEvent<HTMLTableCellElement>, startRow: number, startColumn: number) => {
     const target = event.target as HTMLElement
@@ -1695,7 +1728,7 @@ function WorkbookEditor({ id }: { id: string }) {
           strategy={horizontalListSortingStrategy}
         >
       <div ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
-        <table className="workbook-grid border-collapse text-sm" role="grid" aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={visibleGridColumns.length + 1} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, 40)) }}>
+        <table className="workbook-grid border-collapse text-sm" data-compact={compactGrid} role="grid" aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={visibleGridColumns.length + 1} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, 40)) }}>
           <caption className="sr-only">{rows.length} rows loaded on this page, {queryTotalRows} matching rows. Use arrow keys between cells and Space to preview a record.</caption>
           <thead className="sticky top-0 z-10 bg-muted">
             {table.getHeaderGroups().map(headerGroup => (
@@ -1707,7 +1740,8 @@ function WorkbookEditor({ id }: { id: string }) {
                     <th key={header.id} data-col-id={header.id} scope="col" aria-colindex={visibleGridColumns.findIndex(column => column.id === header.id) + 1}
                       className="text-left font-normal border-b border-r h-8 whitespace-nowrap overflow-hidden relative"
                       style={{ width: w, maxWidth: w }}>
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                      {header.id === "_identity" && previewOnly ? "Preview"
+                        : header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                     </th>
                   )
                 })}
@@ -2209,7 +2243,9 @@ function WorkbookEditor({ id }: { id: string }) {
                       }`}
                       style={{ width: w, maxWidth: w }}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {cell.column.id === "_identity"
+                        ? <RecordPreviewButton row={row.original} condensed={previewOnly} onPreview={() => previewRow(virtualRow.index, cellIndex)} />
+                        : flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                     )
                   })}
@@ -2231,18 +2267,18 @@ function WorkbookEditor({ id }: { id: string }) {
 
         {/* Empty State */}
         {rows.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <FileSpreadsheet className="size-10 text-muted-foreground/30 mb-4" />
-            <p className="text-sm text-muted-foreground mb-2">No leads match your filter</p>
-            <p className="text-xs text-muted-foreground/70 mb-4 max-w-xs">
-              {workbook.filter_criteria && Object.keys(workbook.filter_criteria).length > 0
-                ? "Try adjusting the filter criteria or import leads via CSV"
-                : "Import a CSV file to add leads to your database"}
-            </p>
-            <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-              <Upload />
-              Import CSV
-            </Button>
+          <div className="sticky left-0 flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <FileSpreadsheet aria-hidden="true" className="size-8 text-muted-foreground" />
+            {globalFilter || activeViewId ? <>
+              <p role="status" className="text-sm">{globalFilter ? "No matching rows" : "No rows in this view"}</p>
+              <Button variant="outline" onClick={() => {
+                if (globalFilter) { setGlobalFilter(""); resetScope() }
+                else handleSelectView(null)
+              }}>{globalFilter ? "Clear search" : "Show all rows"}</Button>
+            </> : <>
+              <p role="status" className="text-sm">{filterDesc ? "No rows match this filter" : "This workbook is empty"}</p>
+              <Button onClick={() => fileInputRef.current?.click()}><Upload /> Import CSV</Button>
+            </>}
           </div>
         )}
       </div>

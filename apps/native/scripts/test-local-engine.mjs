@@ -197,6 +197,39 @@ test('maintenance and agent access run against the workspace volume and the engi
   } finally { await done() }
 })
 
+test('Windows explains unavailable WSL before attempting any import', async () => {
+  const { resources, done } = await bundle({ arch: process.arch })
+  try {
+    for (const [code, action] of [['ENOENT', /WSL 2.*restart Windows/], [1, /wsl --status/]]) {
+      const calls = []
+      const backend = createWslBackend({ run: async (_, argv) => {
+        calls.push(argv)
+        throw Object.assign(new Error('internal command output'), { code })
+      } })
+      const help = await backend.prerequisite()
+      assert.match(help, action)
+      assert.match(help, /connect to a server without WSL/)
+      await assert.rejects(backend.start(resources, resources), { message: help })
+      assert.deepEqual(calls, [['--list', '--quiet'], ['--list', '--quiet']])
+    }
+  } finally { await done() }
+})
+
+test('Windows import failures offer recovery without exposing paths or continuing setup', async () => {
+  const { resources, done } = await bundle({ arch: process.arch })
+  try {
+    const calls = []
+    const backend = createWslBackend({ run: async (_, argv) => {
+      calls.push(argv[0])
+      if (argv[0] === '--list') return { stdout: Buffer.from('Ubuntu\r\n', 'utf16le') }
+      throw Object.assign(new Error('internal command output'), { killed: true })
+    } })
+    assert.equal(await backend.prerequisite(), null)
+    await assert.rejects(backend.start(resources, resources), /^Error: The WSL import timed out\. Check free disk space.*This computer again\.$/)
+    assert.deepEqual(calls, ['--list', '--list', '--import'])
+  } finally { await done() }
+})
+
 test('the Windows backend uses OpenGTM-Desktop unless a test names a disposable distribution', async () => {
   // A stand-in wsl.exe with no distribution registered yet.
   const calls = [], spawned = []

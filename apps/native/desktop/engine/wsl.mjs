@@ -31,7 +31,15 @@ export function createWslBackend({ env = process.env, run = execute, spawn = spa
   }
 
   async function installed() {
-    return (await call(['--list', '--quiet'])).split(/\r?\n/).map(s => s.trim()).includes(distro)
+    let list
+    try { list = await call(['--list', '--quiet']) }
+    catch (error) {
+      const action = error.code === 'ENOENT'
+        ? 'This computer needs Windows Subsystem for Linux (WSL 2). Enable it and restart Windows.'
+        : 'OpenGTM could not list WSL distributions. Check "wsl --status" in PowerShell and make sure WSL 2 is enabled.'
+      throw new Error(action + ' You can connect to a server without WSL.')
+    }
+    return list.split(/\r?\n/).map(s => s.trim()).includes(distro)
   }
 
   async function provision(resources, data) {
@@ -59,7 +67,11 @@ export function createWslBackend({ env = process.env, run = execute, spawn = spa
     await verifyArchive(archive, manifest)
     const path = join(data, 'runtime', distro)
     await mkdir(path, { recursive: true })
-    await call(['--import', distro, path, archive, '--version', '2'], 600000)
+    try { await call(['--import', distro, path, archive, '--version', '2'], 600000) }
+    catch (error) {
+      const reason = error.killed ? 'The WSL import timed out.' : 'WSL could not import the local engine.'
+      throw new Error(reason + ' Check free disk space and run "wsl --status" in PowerShell. Then choose This computer again.')
+    }
     await verifyOwner()
     await call([...args, python, '-c', "import sys;from pathlib import Path;p=Path('/opt/opengtm');(p/'.package-sha256').write_text(sys.argv[1]);(p/'.components-version').write_text(sys.argv[2])", manifest.sha256, manifest.componentVersion || '0.1.4'])
   }
@@ -104,7 +116,7 @@ export function createWslBackend({ env = process.env, run = execute, spawn = spa
   const pipes = { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true }
   return {
     id: 'wsl', title: 'Windows desktop engine', distribution: distro, endpoint, provision, start, program, action, owned: verifyOwner,
-    prerequisite: async () => null,
+    prerequisite: () => installed().then(() => null, error => error.message),
     maintenance: async (name, options) => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', python, '/opt/opengtm/maintenance.py', name], { ...pipes, ...options }),
     mcp: async () => spawn(wsl, ['-d', distro, '-u', 'root', '--exec', control, 'mcp'], pipes)
   }
