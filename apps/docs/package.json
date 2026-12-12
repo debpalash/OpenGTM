@@ -6,7 +6,8 @@
   "description": "OpenGTM documentation, guides and REST API reference \u2014 https://opengtm.palash.dev",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/llms-full.mjs && astro build",
+    "llms": "node scripts/llms-full.mjs",
     "preview": "astro preview",
     "lint": "astro check",
     "cf:preview": "wrangler dev",

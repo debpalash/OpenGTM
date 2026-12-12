@@ -281,8 +281,11 @@ func ListenSSE(ctx context.Context, h http.Handler, host string, port int) error
 
 func serveSSE(ctx context.Context, h http.Handler, ln net.Listener) error {
 	timeout := 120 * time.Second
-	if sh, ok := h.(*sseHandler); ok {
+	switch sh := h.(type) {
+	case *sseHandler:
 		timeout = sh.s.timeout()
+	case *streamHandler:
+		timeout = sh.toolTimeout()
 	}
 	srv := newHTTPServer(h, timeout)
 	base, cancelBase := context.WithCancel(context.Background())

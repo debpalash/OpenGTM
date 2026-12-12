@@ -12,13 +12,13 @@ import (
 )
 
 // Legacy Specs is generated and defines the original wire-order fixtures.
-var publicSpecs = append(Specs[:len(Specs):len(Specs)], ToolSpec{
+var publicSpecs = append(append(Specs[:len(Specs):len(Specs)], ToolSpec{
 	Name: "get_company", Capability: CapRecordsRead,
 	Description: "Read accepted fields and version for a shared Company in this workspace.",
 	InputSchema: pyjson.NewObj("type", "object", "properties", pyjson.NewObj(
 		"company_id", pyjson.NewObj("type", "string", "description", "Shared Company record ID"),
 	), "required", []any{"company_id"}),
-})
+}), extraReadSpecs...)
 
 func companyTool(d Deps) Tool {
 	return Tool{Name: "get_company", Capability: CapRecordsRead, Handler: func(ctx context.Context, c Ctx, a Args) (string, error) {

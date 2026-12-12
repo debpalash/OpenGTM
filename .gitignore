@@ -90,7 +90,6 @@ apps/searxng-pool/searxng-pool
 # Rust build artifacts
 /crates/target/
 
-/AGENTS.md
 
 # ── Legacy Python backend (kept on disk, untracked; see legacy/python) ──
 /legacy/python/

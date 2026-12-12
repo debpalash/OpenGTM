@@ -391,7 +391,20 @@ type ListOptions struct {
 func (s Store) List(ctx context.Context, ws string, k Kind, search string, limit, offset int) (List, error) {
 	return s.ListFiltered(ctx, ws, k, ListOptions{Search: search, Limit: limit, Offset: offset})
 }
+
+// ListFiltered lists records in its own workspace transaction.
 func (s Store) ListFiltered(ctx context.Context, ws string, k Kind, options ListOptions) (List, error) {
+	var out List
+	err := tenancy.InWorkspace(ctx, s.Pool, ws, func(tx pgx.Tx) error {
+		var e error
+		out, e = ListFilteredTx(ctx, tx, ws, k, options)
+		return e
+	})
+	return out, err
+}
+
+// ListFilteredTx is ListFiltered under the caller's workspace transaction tx.
+func ListFilteredTx(ctx context.Context, tx pgx.Tx, ws string, k Kind, options ListOptions) (List, error) {
 	search, limit, offset := options.Search, options.Limit, options.Offset
 	out := List{Records: []Record{}, Limit: limit, Offset: offset}
 	if !k.Valid() {
@@ -445,7 +458,7 @@ func (s Store) ListFiltered(ctx context.Context, ws string, k Kind, options List
 	default:
 		return out, errors.New("invalid sort direction")
 	}
-	err := tenancy.InWorkspace(ctx, s.Pool, ws, func(tx pgx.Tx) error {
+	err := func() error {
 		// Search the field VALUES. Casting the whole object to text also matched its keys ("domain", "name",
 		// "source", ...), so a short or common term matched every record.
 		where := `workspace_id=$1 AND ($2='' OR ` + name + ` ILIKE $3 ESCAPE '\' OR EXISTS (SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(accepted_fields)='object' THEN accepted_fields ELSE '{}'::jsonb END) AS kv WHERE kv.value ILIKE $3 ESCAPE '\'))` + filter
@@ -507,7 +520,7 @@ func (s Store) ListFiltered(ctx context.Context, ws string, k Kind, options List
 			return e
 		}
 		return nil
-	})
+	}()
 	return out, err
 }
 
