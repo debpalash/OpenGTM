@@ -244,9 +244,11 @@ for (const route of ["/agents", "/outreach"]) {
 
     const viewport = page.viewportSize()!
     if (route === "/agents") {
-      // The filter row wraps instead of pushing its last control off screen.
-      const field = (await page.getByPlaceholder("New collection...").boundingBox())!
+      await expect(page.getByRole("combobox", { name: "Task status" })).toBeInViewport()
+      await page.getByRole("button", { name: "New", exact: true }).click()
+      const field = (await page.getByRole("textbox", { name: "New collection query" }).boundingBox())!
       expect(field.x + field.width).toBeLessThanOrEqual(viewport.width)
+      await expect(page.getByRole("button", { name: "Start collection" })).toBeInViewport()
     }
     const box = (await page.locator("#main-content").boundingBox())!
     expect(box.y, "content starts below the status bar").toBeGreaterThanOrEqual(insets.top)

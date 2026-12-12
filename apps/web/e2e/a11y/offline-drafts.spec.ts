@@ -106,6 +106,30 @@ async function fitsThePhone(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 }
 
+test("a pending save locks the submitted revision and a failed save keeps it editable", async ({ page, context }) => {
+  await workspace(page, context)
+  await page.goto("/outreach")
+  await openSequence(page)
+  await page.getByRole("button", { name: "Edit draft", exact: true }).click()
+  await body(page).fill("Preserve this edit")
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route("**/api/outreach/sequences/seq-1/draft", async route => {
+    await pending
+    await route.fulfill({ status: 503, json: { detail: "Service unavailable" } })
+  })
+  await page.getByRole("button", { name: "Save changes", exact: true }).click()
+  try {
+    await expect(body(page)).toBeDisabled()
+  } finally {
+    release()
+  }
+  await expect(editor(page).getByRole("alert")).toBeVisible()
+  await expect(body(page)).toBeEnabled()
+  await expect(body(page)).toHaveValue("Preserve this edit")
+  expect(await storedDrafts(page)).toBe(1)
+})
+
 for (const device of [{ name: "desktop", use: {} }, { name: "390×844 phone", use: phone }]) {
   test.describe(`offline draft on ${device.name}`, () => {
     test.use(device.use)

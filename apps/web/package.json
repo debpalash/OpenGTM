@@ -10,6 +10,7 @@
     "build:ui-preview": "tsc -b && vite build --config vite.ui-preview.config.ts",
     "lint": "eslint .",
     "test:a11y": "playwright test",
+    "audit:clutter": "playwright test -c e2e/clutter/playwright.config.ts",
     "test:e2e-real": "playwright test -c e2e/real/playwright.config.ts",
     "test:native": "node ../native/scripts/build-ui.mjs && playwright test -c e2e/native/playwright.config.ts",
     "preview": "vite preview",
