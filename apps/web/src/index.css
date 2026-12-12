@@ -324,7 +324,7 @@
 .workbook-record-identity strong { font-size:.8125rem; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .workbook-record-identity span { color:var(--muted-foreground); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-.workbook-grid .gtm-checkbox-target input { width:24px; height:24px; }
+:where(.workbook-grid) .gtm-checkbox-target input { width:24px; height:24px; }
 
 .analytics-data-tables { font-size:.8125rem; padding:12px 16px; background:var(--gtm-surface); border-radius:var(--gtm-radius-card); }
 .analytics-data-tables summary { cursor:pointer; min-height:24px; color:var(--gtm-link); }
@@ -350,6 +350,23 @@
  [role=menuitem],[role=menuitemradio],[role=menuitemcheckbox] { min-height:44px; }
  [data-sidebar=menu-button] { min-height:44px; height:auto; }
  .gtm-notification-trigger { width:44px; height:44px; }
+
+ /* Keep each selection inside its own column and the virtualized row height. */
+ .workbook-grid .gtm-checkbox-target { display:flex; width:32px; height:32px; margin:auto; }
+ .workbook-column-drag { width:36px; height:36px; }
+ [data-slot="table"] :is(th,td):has(> [data-slot="checkbox"]) { padding:0; }
+ [data-slot="table"] :is(th,td) > [data-slot="checkbox"] {
+   width:32px;
+   height:32px;
+   border:8px solid transparent;
+   border-radius:12px;
+   background-clip:padding-box;
+   translate:none;
+ }
+ [data-slot="table"] :is(th,td) > [data-slot="checkbox"]::after { content:none; }
+ .analytics-data-tables { padding-block:4px; }
+ .analytics-data-tables[open] { padding-bottom:12px; }
+ .analytics-data-tables summary { min-height:44px; padding-block:12px; border-radius:4px; }
 }
 .section-disclosure {
   min-width: 0;

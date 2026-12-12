@@ -280,10 +280,10 @@ export default function AgentsPage() {
           <div className="flex-1" />
           {/* View Toggle */}
           <ToggleGroup value={[view]} onValueChange={(v) => { const next = v[0]; if (next) setView(next as "list" | "cards") }} size="sm">
-            <ToggleGroupItem value="list" aria-label="List view">
+            <ToggleGroupItem className="pointer-coarse:size-11" value="list" aria-label="List view">
               <LayoutList className="size-4" />
             </ToggleGroupItem>
-            <ToggleGroupItem value="cards" aria-label="Card view">
+            <ToggleGroupItem className="pointer-coarse:size-11" value="cards" aria-label="Card view">
               <LayoutGrid className="size-4" />
             </ToggleGroupItem>
           </ToggleGroup>
@@ -291,7 +291,7 @@ export default function AgentsPage() {
           {canEdit && (jobs?.length ?? 0) > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger disabled={cleaning || !!error} aria-label="Clean up" title="Clean up"
-                className="inline-flex items-center justify-center gap-1 h-8 px-2 text-xs rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors"
+                className="inline-flex shrink-0 items-center justify-center size-8 pointer-coarse:size-11 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors"
               >
                 {cleaning ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
               </DropdownMenuTrigger>
@@ -402,7 +402,7 @@ function TaskActionsMenu({ job }: { job: Job }) {
       <DropdownMenuTrigger
         disabled={action.isPending}
         aria-label={`Actions for task ${job.query}`}
-        className="size-10 sm:size-7 p-0 sm:opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 transition-opacity inline-flex items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground cursor-pointer"
+        className="size-10 sm:size-7 p-0 sm:opacity-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 transition-opacity inline-flex items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground cursor-pointer"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         <MoreHorizontal className="size-4" />

@@ -10,7 +10,8 @@ What it does, in order:
 
 1. Opens `/`, follows the redirect to `/setup`, creates the admin with the one-time setup token, and records where
    the product lands.
-2. Follows the "Get started" checklist: loads the sample workbook, opens it, reviews and starts the run (25 rows,
+2. Loads the sample workbook from the landing page in one click. The first sample company must appear within 60 seconds
+   of opening the app, including automated setup. This measures browser time with scripted input. It then reviews and starts the run (25 rows,
    one run; free providers make **real outbound requests**), and polls the workbook state until the run settles.
 3. Visits every sidebar and admin route (and the sample workbook) in light and dark at 1440 px, then in light mode at 390 px. Per route it records the
    status of every `/api` and `/auth` response, console errors and warnings, uncaught page errors, visible error
@@ -64,9 +65,25 @@ cd ../.. && $DC down -v --remove-orphans             # tear down, volumes includ
 | `OPENGTM_E2E_OUT` | where screenshots and `findings.json` go (default `./e2e-real-out`, git-ignored) |
 | `OPENGTM_E2E_SKIP_RUN=1` | skip starting the enrichment run (no outbound provider traffic), for a quick route sweep |
 | `OPENGTM_E2E_WATCH=1` | create and pause a watch at 390 px, then reopen the list to check its status. Requires Watches enabled on the test API. |
+| `OPENGTM_E2E_SCALE=1` | run the optional local scale check below after the first-run journey |
 
 The sample run takes a few minutes; the whole journey about seven. To repeat it, reset the stack first
 (`$DC down -v`, then `up -d`), since the admin and sample workbook persist.
+
+## Local scale check
+
+Use a fresh, disposable database. Install `psql` on the test runner and set `PGHOST=127.0.0.1`, `PGPORT`, `PGDATABASE`, `PGUSER`
+and local database credentials for the application's runtime role. Run the command above with `OPENGTM_E2E_SCALE=1` and
+`OPENGTM_E2E_SKIP_RUN=1`. The stack and PostgreSQL must both be accessible on loopback.
+
+The fixture adds 100,001 synthetic legacy leads and a 50,000-row workbook to the new workspace. It requires the
+sample workbook and an empty leads table in that workspace. It commits the data so the real API can read it.
+Discard the test database afterwards. The fixture skips canonical entity projection inside its seed transaction.
+This measures reads and searches, excluding import and enrichment throughput.
+
+The test searches for a lead outside the initial 500 results, checks that its downloaded CSV contains just that
+lead, and searches for the last workbook row. The `lead-scale` entry in `findings.json` gives elapsed milliseconds
+to first visible rows and search results. Use repeated runs on comparable hardware for performance comparisons.
 
 ## Keeping the a11y fixtures honest
 

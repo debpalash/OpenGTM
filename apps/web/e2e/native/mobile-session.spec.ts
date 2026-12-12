@@ -72,6 +72,8 @@ async function connectAndSignIn(page: Page) {
 /** The OS ends the app: the webview and its sessionStorage are gone, the credential store is not. */
 async function relaunch(context: BrowserContext, page: Page, clockAheadMs = 0) {
   await page.close()
+  // Advance both clocks only once the old webview can no longer issue requests.
+  if (clockAheadMs) backend.advance(clockAheadMs)
   const next = await context.newPage()
   if (clockAheadMs) await next.clock.install({ time: Date.now() + clockAheadMs })
   await next.goto("/")
@@ -132,8 +134,10 @@ test("the app killed while the phone slept past the token lifetime reopens signe
   await expect.poll(async () => (await stored(page)).session?.refresh).toBeTruthy()
   const before = (await stored(page)).session!
 
+  // The old page's startup requests may already be in the browser's network
+  // queue when the webview closes. Finish them before measuring the relaunch.
+  await page.waitForLoadState("networkidle")
   const mark = backend.seen.length
-  backend.advance(AWAY_MS)
   const reopened = await relaunch(context, page, AWAY_MS)
   await expect(reopened.locator("#main-content")).toBeVisible()
   await expect(reopened).toHaveURL(/\/overview$/)

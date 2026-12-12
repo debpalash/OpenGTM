@@ -86,7 +86,7 @@ export function SignalFeed({ signals }: { signals: WatchSignal[] }) {
                 {!signal.read && <span aria-label="Unread" role="img" className="mt-2 size-1.5 shrink-0 rounded-full bg-blue-500" />}
                 {signal.description ? (
                   <details className="group min-w-0">
-                    <summary className="flex min-h-6 cursor-pointer items-center gap-2 text-sm font-medium">
+                    <summary className="flex min-h-6 cursor-pointer items-center gap-2 rounded-sm text-sm font-medium pointer-coarse:min-h-10">
                       {signal.title || signal.signal_type || "Signal"}
                       <ChevronDown className="size-3 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
                     </summary>
@@ -102,7 +102,7 @@ export function SignalFeed({ signals }: { signals: WatchSignal[] }) {
                     href={source}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-0.5 hover:underline"
+                    className="flex items-center gap-0.5 rounded-sm hover:underline pointer-coarse:min-h-10"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <ExternalLink className="size-2.5" /> Source

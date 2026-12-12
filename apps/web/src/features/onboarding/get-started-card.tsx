@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "react-router-dom"
-import { ArrowRight, Check, ChevronDown, Circle, Loader2, X } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { ArrowRight, Check, ChevronDown, Circle, Loader2, Table2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
+import { getActiveWorkspace } from "@/lib/auth"
 import { fetchOnboarding, loadSampleWorkbook, type OnboardingState } from "./onboarding-client"
 import {
   DISMISS_EVENT,
@@ -31,8 +32,9 @@ function subscribeDismissal(notify: () => void) {
  * workspace data), so it is never stale after the user does the work elsewhere. The live region is always
  * mounted so the last step finishing, or the card being dismissed, is still announced as the card goes away.
  */
-export function GetStartedCard() {
+export function GetStartedCard({ empty }: { empty: boolean }) {
   const { activeWorkspaceId } = useAuth()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const queryKey = ["onboarding", activeWorkspaceId]
   const dismissed = useSyncExternalStore(subscribeDismissal, () => readDismissed(), () => false)
@@ -63,16 +65,27 @@ export function GetStartedCard() {
       setSampleError("")
       setAnnouncement("Loading the sample workbook.")
     },
-    onSuccess: (result) => {
-      setAnnouncement(sampleLoadedMessage(result.created))
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey })
-      void queryClient.invalidateQueries({ queryKey: ["record-overview"] })
+      void queryClient.invalidateQueries({ queryKey: ["record-overview", activeWorkspaceId] })
+      void queryClient.invalidateQueries({ queryKey: ["workbooks", "list"] })
     },
     onError: (error: Error) => {
       setSampleError(error.message)
       setAnnouncement(error.message)
     }
   })
+
+  // Per-call callbacks are dropped on unmount, e.g. if the user opens Import while this is pending.
+  function openSample() {
+    sample.mutate(undefined, {
+      onSuccess: (result) => {
+        if (getActiveWorkspace() !== activeWorkspaceId) return
+        setAnnouncement(sampleLoadedMessage(result.created))
+        navigate(`/workbooks/${encodeURIComponent(result.workbook_id)}`)
+      }
+    })
+  }
 
   const dismiss = () => {
     writeDismissed(true)
@@ -85,6 +98,7 @@ export function GetStartedCard() {
   // One filled button per view: only the first unfinished step gets it.
   const remaining = steps.filter((step) => !step.done)
   const nextId = remaining[0]?.id
+  const firstRun = empty && nextId === "data" && !state?.sample_workbook_id
   const visibleSteps = expanded ? steps : remaining.slice(0, 1)
   return (
     <>
@@ -92,7 +106,7 @@ export function GetStartedCard() {
         {announcement}
       </div>
       {visible && state && (
-        <section className="workbench-panel getstarted" data-expanded={expanded} aria-labelledby="getstarted-title">
+        <section className="workbench-panel getstarted" data-expanded={expanded} data-first-run={firstRun} aria-labelledby="getstarted-title">
           <div className="getstarted-head">
             <h2 id="getstarted-title">Get started</h2>
             <div className="getstarted-head-side">
@@ -111,6 +125,13 @@ export function GetStartedCard() {
           <div className="getstarted-bar" aria-hidden="true">
             <span style={{ width: `${state.total ? (state.done_count / state.total) * 100 : 0}%` }} />
           </div>
+          {firstRun && !expanded && (
+            <div className="getstarted-welcome">
+              <Table2 aria-hidden="true" />
+              <h3>Explore 25 sample companies</h3>
+              <p>No API key needed.</p>
+            </div>
+          )}
           <ol id="getstarted-steps" className="getstarted-steps">
             {visibleSteps.map((step) => (
               <li key={step.id} className="getstarted-step" data-done={step.done || undefined}>
@@ -133,11 +154,11 @@ export function GetStartedCard() {
                       ) : (
                         <Button
                           key={action.label}
-                          variant="outline"
+                          variant={step.id === nextId ? "default" : "outline"}
                           disabled={sample.isPending}
-                          onClick={() => sample.mutate()}
+                          onClick={openSample}
                         >
-                          {sample.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
+                          {sample.isPending && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
                           {action.label}
                         </Button>
                       )

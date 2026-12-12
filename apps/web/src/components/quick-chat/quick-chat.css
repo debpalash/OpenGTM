@@ -25,7 +25,6 @@
   box-shadow: none;
 }
 .gtm-topbar .quick-chat-launch svg { width: 18px; height: 18px; }
-.quick-chat-launch:hover { transform: translateY(-1px); }
 .quick-chat-launch svg { width: 21px; height: 21px; }
 .quick-chat-panel {
   display: flex;

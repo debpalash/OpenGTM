@@ -4,6 +4,18 @@ import { installMocks } from "./helpers"
 
 test.beforeEach(async ({ page }) => installMocks(page, "light"))
 
+test("the workspace stays usable if pre-paint preference scripts fail", async ({ page }) => {
+  const errors: Error[] = []
+  page.on("pageerror", error => errors.push(error))
+  await page.addInitScript(() => localStorage.setItem("opengtm-ui-scale", "110"))
+  await page.route(/\/(theme|scale)\.js$/, route => route.abort())
+  await page.goto("/analytics")
+  await expect(page.locator("#main-content")).toBeVisible()
+  await expect(page.locator("html")).toHaveClass(/\blight\b/)
+  await expect(page.locator("html")).toHaveAttribute("data-ui-scale", "110")
+  expect(errors).toEqual([])
+})
+
 test("mobile tasks keep filters, the new task form and playbooks within reach", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto("/agents")

@@ -480,8 +480,8 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
           aria-label="Selected records"
         >
           <span>
-            <strong>{selected.size}</strong> records selected · {checkedOnPage}{" "}
-            on this page
+            <strong>{selected.size}</strong> selected
+            {checkedOnPage !== selected.size && ` · ${checkedOnPage} on this page`}
           </span>
           <div>
             <Button
@@ -504,7 +504,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                   />
                 }
               >
-                More actions
+                <span>More<span className="max-sm:sr-only"> actions</span></span>
                 <ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
@@ -698,7 +698,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               next.delete("import")
               return next
             }, { replace: true })
-            toast.success(`${ids.length.toLocaleString()} records selected. Review enrichment in a linked workbook.`)
+            toast.success(`${ids.length.toLocaleString()} selected. Review enrichment in a linked workbook.`)
           }}
         />
       )}

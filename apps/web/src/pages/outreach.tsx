@@ -150,7 +150,7 @@ export default function OutreachPage() {
                 <span className="truncate">{smtpStatus.email || "SMTP ready"}</span>
               </span>
             ) : (
-              <Link className="flex items-center gap-1.5 py-2 text-xs text-[var(--gtm-warning)] hover:underline" to="/settings?tab=email">
+              <Link className="flex items-center gap-1.5 rounded-md py-2 text-xs text-[var(--gtm-warning)] hover:underline pointer-coarse:min-h-11" to="/settings?tab=email">
                 <AlertCircle aria-hidden="true" className="size-3.5" />
                 Set up SMTP
               </Link>

@@ -188,9 +188,9 @@ export default function AnalyticsPage() {
 
         <PageHeader title="Analytics" />
         {staleCount > 0 && <div className="overview-notice" role="alert">The latest refresh failed for {staleCount === 1 ? "one section" : `${staleCount} sections`}. Showing the last successful data, which may be out of date. <button type="button" onClick={retryFailed}>Retry</button></div>}
-        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {hasCurrent && hasLegacy ? (
-            <div role="group" aria-label="Analytics scope" className="flex items-center gap-1">
+            <div role="group" aria-label="Analytics scope" className="flex items-center gap-1 pointer-coarse:*:min-h-11">
               <button type="button" aria-pressed={scope === "current"} onClick={() => setChosenScope("current")} className={`rounded px-2 py-0.5 border ${scope === "current" ? "bg-muted text-foreground font-medium" : ""}`}>Workspace</button>
               <button type="button" aria-pressed={scope === "legacy"} onClick={() => setChosenScope("legacy")} className={`rounded px-2 py-0.5 border ${scope === "legacy" ? "bg-muted text-foreground font-medium" : ""}`}>Legacy leads ({fmt(overview?.legacy?.leads ?? 0)})</button>
             </div>

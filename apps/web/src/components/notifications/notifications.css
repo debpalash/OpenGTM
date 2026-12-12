@@ -100,6 +100,11 @@
   .gtm-notification-row__icon { width: 32px; height: 32px; }
   .gtm-notification-row__arrow { display: none; }
 }
+@media (pointer: coarse) {
+  .gtm-attention__filter, .gtm-attention__refresh, .gtm-attention__state-action { min-height: 44px; }
+  .gtm-attention__refresh { min-width: 44px; }
+  .gtm-notification-row:hover { transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .gtm-attention__spinning { animation: none; }
   .gtm-notification-row:hover { transform: none; }
