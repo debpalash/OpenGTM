@@ -1,6 +1,7 @@
 import { SectionDisclosure } from "@/components/section-disclosure"
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
+import { useAuth } from "@/lib/auth-context"
 import { toast } from "@/lib/notify"
 import {
   Search as SearchIcon,
@@ -21,7 +22,11 @@ const PRESETS = [
 ]
 
 export default function SearchPage() {
-  const [query, setQuery] = useState("")
+  const { state } = useLocation()
+  const { activeWorkspaceId } = useAuth()
+  const [query, setQuery] = useState<string>(() =>
+    state?.workspace === activeWorkspaceId && typeof state?.companyQuery === "string" ? state.companyQuery : ""
+  )
   const collect = useCollect()
   const { canEdit, isLoading, role } = useRole()
   const navigate = useNavigate()

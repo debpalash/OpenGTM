@@ -1002,6 +1002,13 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
         </div>
       </div>
 
+      {seq.description?.trim() && (
+        <details className="text-sm text-muted-foreground">
+          <summary className="w-fit cursor-pointer py-1">Sequence description</summary>
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{seq.description}</p>
+        </details>
+      )}
+
       {!online && <p id="outreach-offline-reason" role="status" className="sequence-draft-note">{OFFLINE_ACTIONS}</p>}
 
       {stored && canAdmin && <div className="sequence-draft-note" role="status">

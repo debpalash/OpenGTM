@@ -26,10 +26,15 @@ test("a researched company's editable draft keeps its source and only saves on r
   await page.getByLabel("Body", { exact: true }).fill("Hi {{name}},\nA < B & C")
   expect(writes).toEqual([])
   await expect(page.getByLabel("Daily limit")).toBeHidden()
-  let saved = { id: "draft-1", name: "Northwind introduction", status: "draft", consent_basis: "",
+  let saved = { id: "draft-1", name: "Northwind introduction", description: "", status: "draft", consent_basis: "",
     updated_at: "2026-11-27T12:00:00+00:00", stats: {}, steps: [{ step_number: 0, subject: "Intro", body_html: "", delay_hours: 0 }] }
-  await page.route("**/api/outreach/sequences", route => route.request().method() === "POST"
-    ? route.fulfill({ json: { id: "draft-1" } }) : route.fallback())
+  await page.route("**/api/outreach/sequences", route => {
+    if (route.request().method() === "POST") {
+      saved.description = route.request().postDataJSON().description
+      return route.fulfill({ json: { id: saved.id } })
+    }
+    return route.fulfill({ json: { sequences: [saved] } })
+  })
   await page.route("**/api/outreach/sequences/draft-1", route => route.fulfill({ json: saved }))
   await page.route("**/api/outreach/sequences/draft-1/draft", route => {
     expect(route.request().method()).toBe("PUT")
@@ -48,6 +53,15 @@ test("a researched company's editable draft keeps its source and only saves on r
   expect(request.headers()["x-workspace-id"]).toBe("ws-1")
   expect(writes).toEqual(["/api/outreach/sequences"])
   await expect(page.getByRole("button", { name: "Activate", exact: true })).toBeDisabled()
+  await page.goto("/outreach")
+  await page.getByRole("button", { name: /^Northwind introduction/ }).click()
+  const description = page.locator("details").filter({ hasText: "Sequence description" })
+  await expect(description.locator("p")).toBeHidden()
+  await description.locator("summary").click()
+  await expect(description.locator("p")).toBeVisible()
+  await expect(description.locator("p")).toContainText("Northwind Logistics (c1)")
+  await expect(description.locator("p")).toContainText(source)
+  await expect(description.getByRole("link")).toHaveCount(0)
   await page.getByRole("button", { name: "Edit draft", exact: true }).click()
   await expect(page.getByLabel("Body", { exact: true })).toHaveValue("Hi {{name}},\nA < B & C")
   await page.getByLabel("Body", { exact: true }).fill("Revised introduction")

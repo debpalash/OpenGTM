@@ -5,7 +5,7 @@
  */
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { ChevronDown, MessageSquare } from "lucide-react"
+import { Building2, ChevronDown, MessageSquare } from "lucide-react"
 import { useConversations } from "@/lib/hooks"
 import { ChatMascot } from "./chat-mascot"
 import { SUGGESTIONS, type ChatAction } from "./commands"
@@ -27,7 +27,9 @@ export function ChatSky() {
   )
 }
 
-export function ChatHome({ composer, onAction }: { composer: React.ReactNode; onAction: (action: ChatAction) => void }) {
+export function ChatHome({ composer, onAction, onCompanies }: {
+  composer: React.ReactNode; onAction: (action: ChatAction) => void; onCompanies?: () => void
+}) {
   const { data: conversations } = useConversations()
   const [showAll, setShowAll] = useState(false)
   const recent = (conversations ?? []).slice(0, 3)
@@ -41,6 +43,10 @@ export function ChatHome({ composer, onAction }: { composer: React.ReactNode; on
       <div className="mt-6 flex w-full justify-center">{composer}</div>
 
       <section aria-label="Suggestions" className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2">
+        {onCompanies && <button type="button" onClick={onCompanies} title="Search saved companies without a model"
+          className="gtm-chat-card inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground">
+          <Building2 aria-hidden="true" className="size-3.5" /> Saved companies
+        </button>}
         {showAll && SUGGESTIONS.map(s => (
           <button key={s.title} type="button" onClick={() => onAction(s.action)} title={s.body}
             className="gtm-chat-card inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-foreground">

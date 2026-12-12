@@ -1,6 +1,10 @@
 import { randomId, copyText } from "@/lib/insecure-context"
 import { useState, useRef, useEffect, useCallback } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import { useAuth } from "@/lib/auth-context"
+import { fetchOnboarding } from "@/features/onboarding/onboarding-client"
+import { isCompanySearch } from "@/components/chat-home/company-search"
+import { SavedCompanies } from "@/components/chat-home/saved-companies"
 import {
   Send, Loader2, Bot, Pencil, RotateCcw, Copy, Check, X,
   Sparkles, Search, Building2, Zap, Globe, BarChart3, Database,
@@ -280,6 +284,8 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
   const [searchParams] = useSearchParams()
   const draft = compact ? null : searchParams.get("draft")
 
+  const { activeWorkspaceId } = useAuth()
+  const [companySearch, setCompanySearch] = useState<{ query: string; noModel: boolean } | null>(null)
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [streamingContent, setStreamingContent] = useState("")
@@ -304,6 +310,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     if (!request || appliedRequest.current === request) return
     appliedRequest.current = request
     if (request.draft) {
+      setCompanySearch(null)
       companyResearchDraft.current = request.companyResearch === true
       const suggestion = request.draft
       setInput(previous => previous.trim() ? `${previous}\n${suggestion}` : suggestion)
@@ -316,6 +323,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
 
   useEffect(() => {
     if (!draft || activeConvId) return
+    setCompanySearch(null)
     companyResearchDraft.current = false
     setInput(draft)
     const next = new URLSearchParams(searchParams)
@@ -329,6 +337,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     const onDraft = (event: Event) => {
       const nextDraft = (event as CustomEvent<{ draft?: string }>).detail?.draft
       if (!nextDraft) return
+      setCompanySearch(null)
       companyResearchDraft.current = false
       setInput(nextDraft)
       requestAnimationFrame(() => inputRef.current?.focus())
@@ -475,6 +484,22 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     if (!text || isLoading) return
     const companyResearch = override === undefined && companyResearchDraft.current
     companyResearchDraft.current = false
+    if (!compact && !activeConvId && activeWorkspaceId && !companyResearch && isCompanySearch(text)) {
+      // Check only on a matching submission. The standard chat path still
+      // handles an unknown configuration or an unavailable checklist.
+      const check = new AbortController()
+      abortRef.current = check
+      setIsLoading(true)
+      const setup = await fetchOnboarding(check.signal).catch(() => null)
+      setIsLoading(false)
+      abortRef.current = null
+      if (check.signal.aborted) return
+      if (setup?.steps.some(step => step.id === "llm_provider" && !step.done)) {
+        setCompanySearch({ query: text, noModel: true })
+        return
+      }
+    }
+    setCompanySearch(null)
 
     const userMsg: ChatMessage = {
       id: randomId(),
@@ -489,7 +514,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
     const history = serverMessages.map(m => ({ role: m.role, content: m.content || "" }))
     history.push({ role: "user", content: text })
     await sendMessages(history, [userMsg], { companyResearch })
-  }, [input, isLoading, activeConvId, serverMessages, sendMessages])
+  }, [input, isLoading, activeConvId, serverMessages, sendMessages, compact, activeWorkspaceId])
 
   // ── Edit & resubmit ──
 
@@ -582,7 +607,14 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
       <div className="gtm-chat relative h-full min-h-0 w-full overflow-hidden bg-background">
         <ChatSky />
         <div className="relative h-full overflow-y-auto">
-          <ChatHome composer={composer} onAction={(action) => inputRef.current?.apply(action)} />
+          {companySearch !== null && activeWorkspaceId
+            ? <SavedCompanies {...companySearch} workspace={activeWorkspaceId}
+              onSearch={query => setCompanySearch({ ...companySearch, query })} onClose={() => {
+              setCompanySearch(null)
+              requestAnimationFrame(() => inputRef.current?.focus())
+            }} />
+            : <ChatHome composer={composer} onAction={(action) => inputRef.current?.apply(action)}
+              onCompanies={activeWorkspaceId && !isLoading ? () => setCompanySearch({ query: input.trim(), noModel: false }) : undefined} />}
         </div>
       </div>
     )

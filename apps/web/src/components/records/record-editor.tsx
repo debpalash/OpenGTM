@@ -110,12 +110,16 @@ function SourceEvidence({ observation, record }: { observation: Observation; rec
   const field = observation.field
   const value = observation.value as Record<string, unknown> | null
   let source: unknown
-  if (field === "website_observation" && value && typeof value === "object") source = value.source_url
-  if (observation.source === "import:global-100-2026") {
+  // A source URL observation owns its historical link. The import label
+  // identifies who supplied it, even after the accepted URL changes.
+  if (observation.record_type === "company" && (field === "source_url" || field.endsWith("_source_url"))) {
+    source = observation.value
+  } else if (field === "website_observation" && value && typeof value === "object") {
+    source = value.source_url
+  } else if (observation.source === "import:global-100-2026") {
     if (field.startsWith("why_now")) source = facts.why_now_source_url
-    else if (field === "favicon_source_url") source = observation.value
     else if (field.startsWith("website_")) source = facts.website
-    else if (["description","target_roles","outreach_draft","fit_hypothesis","business_units"].includes(field)) source = facts.research_source_url || facts.source_url
+    else if (["research_checked_at","description","target_roles","outreach_draft","fit_hypothesis","business_units"].includes(field)) source = facts.research_source_url
     else source = facts.source_url
   }
   const href = safeExternalURL(factText(source))

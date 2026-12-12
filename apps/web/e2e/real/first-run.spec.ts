@@ -203,6 +203,21 @@ async function journey(page: Page) {
     const w = ((await r.json()) as { workbook?: { status?: string; total_rows?: number; completed_rows?: number } }).workbook ?? {}
     return `${w.status} ${w.completed_rows ?? 0}/${w.total_rows ?? 0}`
   }
+  // A reactive column depends on Company. Neither editing nor pasting may queue it.
+  const companyCell = page.locator('[data-grid-row="0"][data-col-id]').filter({ hasText: /^Stripe$/ }).last()
+  await companyCell.press("Enter")
+  const editor = page.getByRole("textbox", { name: "Edit Company" })
+  await editor.fill("Stripe Study")
+  await editor.press("Enter")
+  await expect(page.getByRole("button", { name: "Preview Stripe Study", exact: true })).toBeVisible()
+  expect(await state()).toMatch(/^draft 0\//)
+  await page.locator('[data-grid-row="0"][data-col-id]').filter({ hasText: /^Stripe Study$/ }).last().evaluate(el => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData("text/plain", "Stripe")
+    el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }))
+  })
+  await expect(page.getByRole("button", { name: "Preview Stripe", exact: true })).toBeVisible()
+  expect(await state()).toMatch(/^draft 0\//)
   // The run goes through a review dialog (estimate), then "Start run".
   // OPENGTM_E2E_SKIP_RUN=1 skips it (no outbound provider traffic) when you only want the route sweep.
   if (!process.env.OPENGTM_E2E_SKIP_RUN) {
@@ -359,7 +374,7 @@ async function journey(page: Page) {
     await action("save a draft from a Global 100 research brief", async () => {
       // Install the separate, local demo last. Never enroll a contact or activate a sequence.
       await page.goto("/overview")
-      await page.getByRole("button", { name: "Overview options" }).click()
+      await page.getByRole("button", { name: "Demo and Overview options" }).click()
       await page.getByRole("button", { name: "Install Global 100 demo" }).click()
       await expect(page).toHaveURL(/\/companies$/, { timeout: 30_000 })
       await page.getByRole("searchbox", { name: "Search companies" }).fill("Amazon")
@@ -367,6 +382,14 @@ async function journey(page: Page) {
       await page.getByText("Outreach brief", { exact: true }).click()
       const source = await page.getByRole("link", { name: "Research source" }).getAttribute("href")
       expect(source).toMatch(/^https:\/\//)
+      await page.goto("/chat")
+      await page.getByRole("button", { name: "Saved companies" }).click()
+      const search = page.getByRole("textbox", { name: "Search saved companies" })
+      await search.fill("Find saved details on Amazon and prepare a personalized outreach draft. Do not send.")
+      await search.press("Enter")
+      await page.getByRole("list", { name: "Matching companies" }).getByText("Amazon", { exact: true }).click()
+      await expect(page.getByRole("link", { name: "Research source" })).toHaveAttribute("href", source!)
+      await shot(page, "saved-company", "light")
       await page.getByRole("link", { name: "Draft outreach" }).click()
       await expect(page.getByRole("link", { name: "Research source" })).toHaveAttribute("href", source!)
       const subject = "Local test draft for Amazon"
