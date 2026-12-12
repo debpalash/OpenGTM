@@ -188,10 +188,22 @@ async function journey(page: Page) {
   await details.getByRole("button", { name: "Close preview" }).click()
   await expect(details).toBeHidden()
   await page.goto("/overview")
+  await expect(page.getByRole("region", { name: "Get started" }).getByText(/Export selected/)).toBeVisible()
   await page.getByRole("link", { name: "Continue sample workbook" }).click()
   await expect(page).toHaveURL(workbookUrl)
   await expect(page.getByRole("button", { name: /^Preview Stripe\b/ })).toBeVisible()
-  note("info", "Reviewed the first four companies and resumed the same workbook.")
+  const firstRow = page.getByRole("checkbox", { name: /^Select row / }).first()
+  await firstRow.check()
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Export selected", exact: true }).click()
+  const chunks: Buffer[] = []
+  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk)
+  const exported = Buffer.concat(chunks).toString().trim().split(/\r?\n/)
+  expect(exported).toHaveLength(2)
+  expect(exported[1]).toContain("Stripe")
+  expect(exported[1]).toContain("stripe.com")
+  await firstRow.uncheck()
+  note("info", "Resumed the same sample and exported one selected company without starting a run.")
   await settle(page)
   await shot(page, "sample-workbook-before-run", "light")
   for (const text of await visibleErrors(page)) note("error-state", text)
@@ -271,34 +283,6 @@ async function journey(page: Page) {
     await shot(page, "action-company-created", "light")
   })
 
-  await action("create an audience from a filter", async () => {
-    await page.goto("/companies")
-    await page.getByRole("searchbox", { name: "Search companies" }).fill("stripe")
-    // The filter must actually narrow the list before it is turned into an audience.
-    await expect(page.getByText("1 record", { exact: true })).toBeVisible()
-    await page.getByRole("checkbox", { name: "Select all records on this page" }).check()
-    await page.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Create audience" }).click()
-    await expect(page).toHaveURL(/\/audiences/, { timeout: 20_000 })
-    await expect(page.getByRole("region", { name: "Audience details" }).getByRole("heading", { level: 2 })).toBeVisible()
-    await settle(page)
-    await shot(page, "action-audience-created", "light")
-    for (const text of await visibleErrors(page)) note("error-state", text)
-  })
-
-  await action("open a webhook destination dialog and cancel", async () => {
-    await page.goto("/audiences")
-    await settle(page)
-    await page.getByRole("button", { name: "Add destination" }).click()
-    const dialog = page.getByRole("dialog")
-    await expect(dialog).toBeVisible()
-    const type = dialog.getByLabel(/destination type/i).first()
-    if (await type.count()) await type.selectOption({ label: "Webhook" }).catch(() => type.selectOption("webhook"))
-    await shot(page, "action-destination-dialog", "light")
-    await dialog.getByRole("button", { name: "Cancel" }).click()
-    await expect(dialog).toBeHidden()
-  })
-
   await action("create a workbook from a template", async () => {
     await page.goto("/templates")
     await settle(page)
@@ -362,10 +346,43 @@ async function journey(page: Page) {
     }
     await expect(dialog.getByText("Import complete")).toBeVisible({ timeout: 20_000 })
     await shot(page, "action-import-done", "light")
-    await page.goto("/companies")
+    await page.goto("/overview")
+    const guide = page.getByRole("region", { name: "Get started" })
+    await expect(guide.getByText(/Create audience/)).toBeVisible()
+    await guide.getByRole("link", { name: "Review companies" }).click()
+    await expect(page).toHaveURL(/\/companies\?sort=updated$/)
     await page.getByRole("searchbox", { name: "Search companies" }).fill("E2E Import")
     await expect(page.getByRole("rowheader", { name: /^E2E Import [1-5]$/ })).toHaveCount(5)
   })
+
+  await action("create an audience from a filter", async () => {
+    // Narrow the five imported companies to a single record before saving the audience.
+    await page.getByRole("searchbox", { name: "Search companies" }).fill("E2E Import 1")
+    await expect(page.getByText("1 record", { exact: true })).toBeVisible()
+    await expect(page.getByRole("rowheader", { name: "E2E Import 1", exact: true })).toBeVisible()
+    await page.getByRole("checkbox", { name: "Select all records on this page" }).check()
+    await page.getByRole("region", { name: "Selected records" }).getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Create audience" }).click()
+    await expect(page).toHaveURL(/\/audiences/, { timeout: 20_000 })
+    await expect(page.getByRole("region", { name: "Audience details" }).getByRole("heading", { level: 2 })).toBeVisible()
+    await settle(page)
+    await shot(page, "action-audience-created", "light")
+    for (const text of await visibleErrors(page)) note("error-state", text)
+  })
+
+  await action("open a webhook destination dialog and cancel", async () => {
+    await page.goto("/audiences")
+    await settle(page)
+    await page.getByRole("button", { name: "Add destination" }).click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible()
+    const type = dialog.getByLabel(/destination type/i).first()
+    if (await type.count()) await type.selectOption({ label: "Webhook" }).catch(() => type.selectOption("webhook"))
+    await shot(page, "action-destination-dialog", "light")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect(dialog).toBeHidden()
+  })
+
   if (process.env.OPENGTM_E2E_SCALE === "1") {
     where = "lead-scale"
     note("info", JSON.stringify(await checkLeadScale(page)))

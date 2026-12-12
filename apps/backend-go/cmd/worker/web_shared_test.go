@@ -33,7 +33,7 @@ func TestWorkerLeadwebSeparatesProviderCredentials(t *testing.T) {
 	get := func(k string) string { return env[k] }
 	cfg := config.Config{AppEnv: "test"}
 	a, err := workerLeadweb(cfg, get)
-	if err != nil || !a.Web.Search.KeyedConfigured() {
+	if err != nil || !a.Web.Search.CanSearchWithoutBrowser() {
 		t.Fatal("API-only search not configured", err)
 	}
 	env["FIRECRAWL_API_KEY"] = "fc-account-b"

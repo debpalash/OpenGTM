@@ -52,10 +52,13 @@ func (p jsonldFirmo) Enrich(ctx context.Context, c *http.Client, _ func() (strin
 }
 
 func (p jsonldFirmo) run(ctx context.Context, c *http.Client, website string, in providers.Input) (providers.Output, error) {
-	resp, err := guardedGet(ctx, c, normalizeWebsiteURL(website), hopOpts{maxHops: maxRedirects, header: [][2]string{
+	resp, err := guardedGet(ctx, c, normalizeWebsiteURL(website), hopOpts{maxHops: maxRedirects, allowPrefix: true, header: [][2]string{
 		{"User-Agent", jsonldUA}, {"Accept", "text/html,application/xhtml+xml"}}})
 	if err != nil {
 		return providers.Output{}, err
+	}
+	if resp.Status != http.StatusOK {
+		return fail("no_structured_data"), nil
 	}
 	text := truncChars(decodeText(resp.Body), jsonldCap)
 	fields := extractFirmographics(text)
@@ -120,10 +123,11 @@ func truncChars(s string, n int) string { return providers.TruncRunes(s, n) }
 
 // hopOpts configures guardedGet.
 type hopOpts struct {
-	maxHops int
-	header  [][2]string
-	query   [][2]string // first hop only (redirect targets carry their own)
-	maxBody int         // 0 = providers.MaxBody
+	maxHops     int
+	header      [][2]string
+	query       [][2]string // first hop only (redirect targets carry their own)
+	maxBody     int         // 0 = providers.MaxBody
+	allowPrefix bool        // homepage HTML only; APIs require complete bodies
 	// strict: a 3xx without Location ends the walk with "too many redirects"
 	// (tech stack's `break`); otherwise it is returned as is (httpx and
 	// guarded_get).
@@ -147,7 +151,7 @@ func guardedGet(ctx context.Context, c *http.Client, u string, o hopOpts) (provi
 				return providers.Response{}, err
 			}
 		}
-		req := providers.Req{Method: http.MethodGet, URL: cur, Header: o.header, MaxBody: o.maxBody}
+		req := providers.Req{Method: http.MethodGet, URL: cur, Header: o.header, MaxBody: o.maxBody, AllowPrefix: o.allowPrefix}
 		if hop == 0 {
 			req.Query = o.query
 		}

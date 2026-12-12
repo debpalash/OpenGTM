@@ -24,12 +24,6 @@ import { DesktopChrome } from "./features/connections/desktop-chrome"
 // Vite fires this when a page file from an older build is gone.
 window.addEventListener("vite:preloadError", () => { reloadForNewBuild() })
 
-// Attach Authorization + X-Workspace-Id to every API request, and funnel 401s
-// through the auth context's logout handler. Must run before any fetch fires.
-installFetchInterceptor()
-// Connectivity, the offline read cache and paused-query handling.
-startOffline(queryClient)
-
 const render = () => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -39,9 +33,11 @@ const render = () => createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 )
 
-// A phone keeps its server and session in the OS credential store, which can
-// only be read asynchronously: load them first, so the first render is signed in.
-if (import.meta.env.VITE_OPENGTM_NATIVE === "true") {
+function startWorkspace() {
+  installFetchInterceptor()
+  startOffline(queryClient)
+  if (!nativeClient) return render()
+  // A phone needs its server and credentials before rendering the first screen.
   void restoreNativeSession().catch(() => false).then(reloading => {
     if (reloading) return
     render()
@@ -54,4 +50,13 @@ if (import.meta.env.VITE_OPENGTM_NATIVE === "true") {
     })
     void watchDeepLinks().then(watchPushTaps)
   })
-} else render()
+}
+
+// This window never restores a session, probes a server, or opens a workspace.
+if (nativeClient && window.openGTMDesktop && location.pathname === "/clean-csv") {
+  void import("./features/connections/list-cleaner").then(({ ListCleaner }) => {
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode><ThemeProvider><DesktopChrome /><ListCleaner /></ThemeProvider></StrictMode>,
+    )
+  })
+} else startWorkspace()

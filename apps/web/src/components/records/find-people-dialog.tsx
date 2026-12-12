@@ -23,10 +23,10 @@ export function FindPeopleDialog({ ids, initialTitles, onClose }: { ids: string[
       navigate(`/workbooks/${id}`)
     } catch (e) { setError(e instanceof Error ? e.message : "Could not start discovery") } finally { setBusy(false) }
   }
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}><DialogContent><DialogHeader><DialogTitle>Find contacts</DialogTitle><DialogDescription>Research roles at {ids.length} selected {ids.length === 1 ? "company" : "companies"}.</DialogDescription></DialogHeader>
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}><DialogContent><DialogHeader><DialogTitle>Find contacts</DialogTitle><DialogDescription>{ids.length} {ids.length === 1 ? "company" : "companies"} selected</DialogDescription></DialogHeader>
     <label className="grid gap-1 text-xs font-medium">Job titles, separated by commas<Input disabled={busy || !!workbookId} value={titles} onChange={e => setTitles(e.target.value)} /></label>
     <label className="grid gap-1 text-xs font-medium">Maximum people per company<Input disabled={busy || !!workbookId} type="number" min={1} max={100} value={maxPeople} onChange={e => setMaxPeople(Number(e.target.value))} /></label>
-    <label className="grid gap-1 text-xs font-medium">Search budget<Input disabled={busy || !!workbookId} type="number" min={1} max={1000} value={budget} onChange={e => setBudget(Number(e.target.value))} /><span className="font-normal text-muted-foreground">Maximum searches for this run. A larger budget can cover more companies and roles.</span></label>
+    <label className="grid gap-1 text-xs font-medium">Search budget<Input disabled={busy || !!workbookId} type="number" min={1} max={1000} value={budget} onChange={e => setBudget(Number(e.target.value))} /><span className="font-normal text-muted-foreground">Maximum searches across all companies and roles.</span></label>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}<div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button disabled={busy || ids.length > 100 || maxPeople < 1 || budget < 1} onClick={() => void find()}>Find people</Button></div>
   </DialogContent></Dialog>
 }

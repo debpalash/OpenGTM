@@ -61,15 +61,20 @@ func liveCollectDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, ge
 	if err != nil {
 		return nil, nil, err
 	}
-	sc := config.ScrapeFrom(get)
-	if sc.BrowserURL == "" || sc.BrowserToken == "" {
-		return nil, nil, errNoBrowser
-	}
 	sw, err := workerLeadweb(cfg, get) // the worker's one leadweb (shared rate limits and cache)
 	if err != nil {
 		return nil, nil, err
 	}
-	bc, web := sw.Browser, sw.Web
+	web := sw.Web
+	// Maps and decision-maker discovery call the browser directly, outside
+	// the search chain. Never send those queries in SearXNG-only mode.
+	discovery := collect.LiveDiscovery{}
+	if !web.Search.SearxOnly() {
+		if !sw.Browser.Configured() {
+			return nil, nil, errNoBrowser
+		}
+		discovery.B = sw.Browser
+	}
 	app, reg, llmCfg, local := sh.app, sh.reg, sh.llmCfg, sh.local
 	httpc := llm.OperatorClient(cfg.EgressAllowHosts, app)
 	var py emailverify.ProviderCaller
@@ -102,7 +107,7 @@ func liveCollectDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, ge
 	d := &collect.Deps{
 		Pool: pool,
 		For: func(ws string) *collect.Runner {
-			return &collect.Runner{Web: collect.LiveWeb{W: web, WS: ws}, Discovery: collect.LiveDiscovery{B: bc},
+			return &collect.Runner{Web: collect.LiveWeb{W: web, WS: ws}, Discovery: discovery,
 				Sources: sources, Enrich: enrich, Knobs: knobs,
 				NewLLM: func() collect.LLM {
 					return llm.New(llm.Options{Settings: app, HTTP: httpc, Usage: &llm.PgUsage{Pool: pool}, WorkspaceID: ws,

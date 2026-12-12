@@ -54,10 +54,11 @@ type CellRequest struct {
 
 // CellResult is the route's answer: run_cell's dict.
 type CellResult struct {
-	Success, Skipped, Forced bool
-	Value                    any
-	Provider, Error          *string
-	Research                 any
+	Success, Skipped, Forced      bool
+	Value                         any
+	Provider, Error               *string
+	Research                      any
+	EmailConfidence, VerifyStatus string
 }
 
 // Status is "skipped", "complete" or "error".
@@ -105,6 +106,16 @@ func (r CellResult) MarshalJSON() ([]byte, error) {
 	}{{"status", r.Status()}, {"value", r.Value}, {"provider", r.Provider}, {"error", r.Error},
 		{"skipped", r.Skipped}, {"forced", r.Forced}, {"research", r.Research}} {
 		if err := put(kv.k, kv.v, i == 0); err != nil {
+			return nil, err
+		}
+	}
+	if r.EmailConfidence != "" {
+		if err := put("email_confidence", r.EmailConfidence, false); err != nil {
+			return nil, err
+		}
+	}
+	if r.VerifyStatus != "" {
+		if err := put("verify_status", r.VerifyStatus, false); err != nil {
 			return nil, err
 		}
 	}
@@ -360,7 +371,8 @@ func (rs *runState) unrunnable(col column) string {
 }
 
 func (rs *runState) outcomeResult(o cellOutcome) CellResult {
-	r := CellResult{Success: o.Success, Provider: strPtr(o.Provider), Error: strPtr(o.Err), Research: o.Research}
+	r := CellResult{Success: o.Success, Provider: strPtr(o.Provider), Error: strPtr(o.Err), Research: o.Research,
+		EmailConfidence: o.EmailConfidence, VerifyStatus: o.VerifyStatus}
 	switch {
 	case o.HasRaw:
 		r.Value = o.Raw

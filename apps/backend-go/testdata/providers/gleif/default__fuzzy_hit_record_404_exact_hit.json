@@ -47,7 +47,7 @@
   {
    "request": {
     "method": "GET",
-    "url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Acme+Corporation&page%5Bsize%5D=1",
+    "url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=Acme+Corporation&page%5Bsize%5D=20",
     "headers": {
      "accept": "application/vnd.api+json",
      "user-agent": "OpenGTM Enrichment admin@yupcha.com"

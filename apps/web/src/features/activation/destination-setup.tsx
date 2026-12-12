@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import type { Audience, AudienceDestination, DestinationType } from "@/lib/api"
-import { getActiveWorkspace } from "@/lib/auth"
+import { certificationTime, currentDestinationType, DestinationCertificateError } from "./destination-catalog"
 import { queryKeys } from "@/lib/query-client"
 import { RecordRequestError } from "@/lib/records"
 import { relativeTime } from "@/lib/record-overview"
@@ -36,7 +36,6 @@ import {
   creationFingerprint,
   destinationInput,
   draftValues,
-  fetchSetupCatalog,
   initialDestinationDraft,
   sameDestination,
   type CreateDestinationInput,
@@ -50,9 +49,63 @@ interface Review {
   type: DestinationType
   input: CreateDestinationInput
 }
-export function DestinationSetup({ audience }: { audience: Audience }) {
-  const workspace = getActiveWorkspace(),
-    client = useQueryClient(),
+function IntegrationStatus({ type }: { type: DestinationType }) {
+  const proof = type.certification
+  const crm = type.category === "crm"
+  return (
+    <div className="min-w-0 [overflow-wrap:anywhere]">
+      <p>
+        <strong>{proof ? "Supported on this build" : "Beta"}</strong>
+        {crm && (type.capabilities.includes("inbound")
+          ? " · Outbound and inbound callbacks"
+          : " · Outbound only")}
+      </p>
+      {proof ? (
+        <p>
+          Controlled-live validation expires{" "}
+          <time dateTime={proof.expires_at}>
+            {new Date(certificationTime(proof.expires_at)).toISOString().slice(0, 19).replace("T", " ")} UTC
+          </time>.{" "}
+          <a
+            href={proof.evidence_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            View evidence ({new URL(proof.evidence_url).hostname})
+          </a>
+        </p>
+      ) : (
+        <p>
+          No current controlled-live certificate for this build.
+          {crm && " Choose Disabled until an admin verifies the checks below."}
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer underline">
+          {proof ? "Validation details" : `Required checks (${type.required_checks.length})`}
+        </summary>
+        {proof && (
+          <>
+            <p>Validated {proof.validated_at} · Run {proof.validation_run_id}</p>
+            <p>Build <code>{proof.build_sha}</code></p>
+            <p>Evidence SHA-256: <code>{proof.evidence_sha256}</code></p>
+          </>
+        )}
+        <p>
+          {proof && "Required checks: "}
+          {type.required_checks.map((check) => check.replaceAll("_", " ")).join(", ")}
+        </p>
+      </details>
+    </div>
+  )
+}
+
+export function DestinationSetup({ audience, catalog }: {
+  audience: Audience
+  catalog: UseQueryResult<DestinationType[]>
+}) {
+  const client = useQueryClient(),
     leave = useLeaveConfirmation()
   const access = useActivationAccess(),
     canWrite = access.data?.can_write === true && !access.isError
@@ -105,12 +158,12 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
       ? "The destination request may already be saved. Discarding this draft does not undo it; check saved destinations before sending again."
       : "Your destination setup has unsaved configuration. Keep editing or discard it to continue."
   })
-  const catalog = useQuery({
-    queryKey: ["destination-setup-catalog", workspace],
-    queryFn: ({ signal }) => fetchSetupCatalog(signal),
-    enabled: open,
-    staleTime: 15000
-  })
+  // A failed or in-flight refresh can retain old data in React Query. Never
+  // use it (or the frozen review snapshot) to make a current support claim.
+  const selected = open && catalog.isSuccess && !catalog.isFetching
+    ? currentDestinationType(catalog.data, draft.type)
+    : undefined
+  const refreshRequired = needsReview || (!!review && selected !== review.type)
   useLayoutEffect(() => {
     alive.current = true
     return () => {
@@ -153,6 +206,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
     setEnabledConfirmed(false)
     setConsentConfirmed(false)
     setShowEndpoint(false)
+    void catalog.refetch()
     setOpen(true)
   }
   function stopRead() {
@@ -180,7 +234,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
     // A subsequent review must check the saved list before another POST.
   }
   async function loadReview() {
-    if (pending.current || !canWrite) return
+    if (pending.current || !canWrite || (step === "configure" && !selected)) return
     let input: CreateDestinationInput
     try {
       input = destinationInput(audience.id, draft)
@@ -204,7 +258,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
     try {
       const [context, types, permission] = await Promise.all([
         fetchAudienceActivationContext(audience.id, abort.signal),
-        fetchSetupCatalog(abort.signal),
+        catalog.refetch({ throwOnError: true }),
         fetchActivationAccess(abort.signal)
       ])
       if (abort.signal.aborted || !alive.current) return
@@ -214,7 +268,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
           "Your activation permission changed. Nothing was submitted."
         )
       }
-      const type = types.find((t) => t.id === input.destination_type)
+      const type = currentDestinationType(types.data, input.destination_type)
       if (!type)
         throw new Error(
           "This destination type is no longer available. Choose an available type."
@@ -282,7 +336,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
       pending.current ||
       !review ||
       !canWrite ||
-      needsReview ||
+      refreshRequired ||
       uncertain ||
       (review.input.enabled && !enabledConfirmed) ||
       (review.input.destination_type.endsWith("_ads") && !consentConfirmed)
@@ -298,7 +352,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
     try {
       const [context, types, permission] = await Promise.all([
         fetchAudienceActivationContext(audience.id, abort.signal),
-        fetchSetupCatalog(abort.signal),
+        catalog.refetch({ throwOnError: true }),
         fetchActivationAccess(abort.signal)
       ])
       if (abort.signal.aborted || !alive.current) return
@@ -308,7 +362,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
           "Your activation permission changed. The destination was not submitted."
         )
       }
-      const type = types.find((t) => t.id === baseline.input.destination_type)
+      const type = currentDestinationType(types.data, baseline.input.destination_type)
       if (
         !type ||
         creationFingerprint(context, type, baseline.input) !==
@@ -473,8 +527,9 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
               {catalog.isError && (
                 <div className="destination-error-block" role="alert">
                   <p>
-                    Destination availability could not be verified. Your draft
-                    is kept.
+                    {catalog.error instanceof DestinationCertificateError
+                      ? catalog.error.message
+                      : "Destination availability could not be verified."} Your draft is kept.
                   </p>
                   <Button
                     type="button"
@@ -545,7 +600,8 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                   <NativeSelect
                     id={`${id}-type`}
                     value={draft.type}
-                    disabled={!catalog.data?.length || catalog.isError}
+                    disabled={!catalog.data?.length || catalog.isError || catalog.isFetching}
+                    aria-describedby={selected?.category === "crm" ? `${id}-proof` : undefined}
                     onChange={(event) => {
                       setDraft((d) => ({
                         ...d,
@@ -586,6 +642,11 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                     </option>
                   </NativeSelect>
                 </div>
+                {selected?.category === "crm" && (
+                  <div className="destination-setup-wide min-w-0" id={`${id}-proof`} role="status">
+                    <IntegrationStatus type={selected} />
+                  </div>
+                )}
                 {definition.fields.map((field) => {
                   const fieldID = `${id}-${field.key}`,
                     help = `${fieldID}-help`
@@ -657,7 +718,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                   )
                 })}
               </fieldset>
-              <p className="destination-muted">{definition.help}</p>
+              <p className="destination-muted [overflow-wrap:anywhere]">{definition.help}</p>
               <p className="destination-muted">
                 Enabled destinations can be queued when audience membership
                 changes, including scheduled refreshes and Refresh now. Creation
@@ -763,10 +824,14 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                 </div>
                 <div>
                   <dt>Integration status</dt>
-                  <dd>
-                    {review.type.maturity === "supported"
-                      ? "Supported on this deployment"
-                      : "Beta — no current controlled-live certification"}
+                  <dd aria-live="polite">
+                    {catalog.isFetching
+                      ? "Checking status…"
+                      : !selected
+                        ? "Status unavailable. Refresh the review."
+                        : selected !== review.type
+                          ? "Integration status changed. Refresh the review."
+                          : <IntegrationStatus type={selected} />}
                   </dd>
                 </div>
               </dl>
@@ -795,7 +860,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                       </div>
                     ))}
                 </dl>
-                <p className="destination-muted">
+                <p className="destination-muted [overflow-wrap:anywhere]">
                   {SETUP_TYPES[reviewed.destination_type].help}
                 </p>
               </section>
@@ -867,7 +932,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                   )}
                 </div>
               )}
-              {needsReview && !uncertain && (
+              {refreshRequired && !catalog.isFetching && !uncertain && (
                 <Button
                   variant="outline"
                   disabled={working || !canWrite}
@@ -932,12 +997,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
               <Button
                 type="submit"
                 form={`${id}-form`}
-                disabled={
-                  working ||
-                  !canWrite ||
-                  !catalog.data?.length ||
-                  catalog.isError
-                }
+                disabled={working || !canWrite || !selected}
               >
                 {phase === "loading" ? "Loading review…" : "Review destination"}
               </Button>
@@ -951,7 +1011,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
                   disabled={
                     working ||
                     !canWrite ||
-                    needsReview ||
+                    refreshRequired ||
                     uncertain ||
                     (!!reviewed?.enabled && !enabledConfirmed) ||
                     (!!reviewed?.destination_type.endsWith("_ads") &&

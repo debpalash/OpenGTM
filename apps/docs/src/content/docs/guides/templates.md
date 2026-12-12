@@ -7,6 +7,12 @@ sidebar:
 
 ## Recipes
 
+[Browse the public playbooks](/playbooks/) to inspect the columns, download a
+definition or copy a link. Only the built-in recipe is shared. Open the link
+and enter your own server address to review the recipe in Templates. The
+server's installed recipe is authoritative. Creating a workbook takes a
+separate click; check providers and outputs before starting a run.
+
 Recipes are complete workbook definitions (sources, waterfalls, AI and research
 columns, outputs) validated at load time against the live column types,
 provider registry, source registry and lead fields. A malformed recipe fails

@@ -39,9 +39,10 @@ import {
   FileSpreadsheet, ExternalLink, Filter, Search, Trash2, Copy,
   ChevronRight, ArrowUp, ArrowDown, EyeOff, Eye, Pencil, Settings, GripVertical,
   ChevronDown, ChevronUp, Zap, Columns3, Webhook, Calculator,
-  DollarSign, RefreshCw, Mail, MailCheck, MailX, Smartphone, Building2, Users,
-  ChartColumn, Target, PenLine, Lightbulb, TriangleAlert,
+  DollarSign, RefreshCw, Mail, MailCheck, Smartphone, Building2, Users,
+  ChartColumn, Target, PenLine, Lightbulb,
 } from "lucide-react"
+import { reviewWorkbookEmails, workbookEmailKind, workbookEmailResult, type WorkbookEmailResult } from "@/lib/workbook-email"
 import { cellOutcome, runNeedsAttention } from "@/lib/workbook-outcomes"
 import { LinkedInIcon } from "@/components/semantic-icons"
 import { Button } from "@/components/ui/button"
@@ -217,22 +218,11 @@ function ProvenanceCard({ prov, ttlDays }: { prov: Provenance; ttlDays?: number 
 
 // ── Editable Cell ────────────────────────────────────────────────────────
 
-function VerifyBadge({ verify }: { verify?: string | null }) {
-  if (!verify || verify === "unknown") return null
-  const meta: Record<string, { icon: typeof MailCheck; cls: string; title: string }> = {
-    valid:     { icon: MailCheck,     cls: "text-[var(--t-color-green9)] bg-[var(--t-color-green9)]/10",  title: "Email verified deliverable" },
-    catch_all: { icon: TriangleAlert, cls: "text-[var(--t-color-orange9)] bg-[var(--t-color-orange9)]/10", title: "Catch-all domain (risky but usable)" },
-    invalid:   { icon: MailX,         cls: "text-destructive bg-destructive/10",                           title: "Email undeliverable" },
-  }
-  const m = meta[verify]
-  if (!m) return null
-  const Icon = m.icon
-  return (
-    <span title={m.title} role="img" aria-label={m.title}
-      className={`shrink-0 inline-flex items-center justify-center size-4 rounded-sm ${m.cls}`}>
-      <Icon aria-hidden="true" className="size-3" />
-    </span>
-  )
+const emailTone = {
+  success: "text-[var(--gtm-success)]",
+  danger: "text-[var(--gtm-danger)]",
+  warning: "text-[var(--gtm-warning)]",
+  neutral: "text-muted-foreground",
 }
 
 import { ResearchEvidenceInspector } from "@/components/workbooks/research-evidence"
@@ -240,12 +230,12 @@ import type { ResearchEvidence } from "@/lib/workbook-api"
 import { useQuickLook, type QuickLookField, type QuickLookPayload } from "@/components/quick-look/quick-look"
 
 function CellContent({
-  value, displayOverride, status, provider, error, verify, provenance, staleTtlDays, isEditable,
+  value, displayOverride, status, provider, error, email, provenance, staleTtlDays, isEditable,
   onRerun, rerunning, research, skipped,
 }: {
   value: any; status?: string; provider?: string | null; error?: string | null
   displayOverride?: React.ReactNode
-  verify?: string | null; provenance?: Provenance | null; staleTtlDays?: number
+  email?: WorkbookEmailResult | null; provenance?: Provenance | null; staleTtlDays?: number
   isEditable: boolean
   research?: ResearchEvidence | null
   /** Selected providers that never ran for this result, with the reason. */
@@ -278,19 +268,32 @@ function CellContent({
   return (
     <div
       data-editable-cell={isEditable ? "true" : undefined}
-      className="relative flex items-center gap-1.5 px-2 py-1 h-full min-h-[32px] max-w-full cursor-default group/cell overflow-hidden"
-      title={showProvenance ? undefined : [
-        error ? `Error: ${error}` : displayValue || (provider ? `via ${provider}` : undefined),
+      className={`relative flex items-center gap-1.5 px-2 h-full min-h-[32px] max-w-full cursor-default group/cell overflow-hidden ${email?.kind === "address" ? "" : "py-1"}`}
+      title={showProvenance && !email ? undefined : [
+        email?.kind === "verdict" ? email.label : displayValue,
+        email?.kind === "address" ? email.label : undefined,
+        email && provider ? `via ${provider}` : undefined,
+        error ? `Error: ${error}` : !email && !displayValue && provider ? `via ${provider}` : undefined,
         skipped?.length ? `Skipped: ${skipped.map(s => `${s.provider} (${s.reason})`).join(", ")}` : undefined,
         isEditable ? "Double-click or press Enter to edit" : undefined,
       ].filter(Boolean).join("\n") || undefined}
     >
       {showProvenance && <ProvenanceCard prov={provenance!} ttlDays={staleTtlDays} />}
       <CellStatus status={status} error={error} />
-      <span className="truncate text-sm flex-1 min-w-0">
-        {displayOverride ?? displayValue}
-      </span>
-      {displayValue && <VerifyBadge verify={verify} />}
+      {email ? (
+        <span className="min-w-0 flex-1">
+          {email.kind === "address" && (
+            <span className="block truncate text-sm leading-4">{displayOverride ?? displayValue}</span>
+          )}
+          <span className={`block truncate text-xs font-medium leading-4 ${emailTone[email.tone]}`}>
+            {email.label}
+          </span>
+        </span>
+      ) : (
+        <span className="truncate text-sm flex-1 min-w-0">
+          {displayOverride ?? displayValue}
+        </span>
+      )}
       {research && <ResearchEvidenceInspector evidence={research} />}
       {onRerun && (
         <button
@@ -315,7 +318,7 @@ function CellContent({
           <Copy className="size-3 text-muted-foreground" />
         </button>
       )}
-      {provider && status === "complete" && (
+      {!email && provider && status === "complete" && (
         <span className="hidden group-hover/cell:inline text-xs text-muted-foreground/50 shrink-0">
           {provider}
         </span>
@@ -509,6 +512,75 @@ function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
   )
 }
 
+function downloadCsv(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+// Mounted inside the popup so the grid doesn't scan email cells during normal use.
+function EmailQualityReview({ columns, rows, page, selected, busy, onVisit }: {
+  columns: ColumnConfig[]
+  rows: { index: number; original: WorkbookLeadRow }[]
+  page: number
+  selected: boolean
+  busy: boolean
+  onVisit: (row: number, column: string) => void
+}) {
+  const [columnId, setColumnId] = useState("")
+  const [expanded, setExpanded] = useState("")
+  const column = columns.find(c => c.id === columnId) ?? columns.find(c => workbookEmailKind(c) === "address") ?? columns[0]
+  const review = useMemo(() => reviewWorkbookEmails(column, rows), [column, rows])
+  const input = workbookEmailKind(column) === "input"
+  function download() {
+    if (busy) return
+    const csv = review.csv()
+    if (csv) downloadCsv(new Blob([csv], { type: "text/csv;charset=utf-8" }), `verified-emails-page-${page}.csv`)
+  }
+  return <>
+    <Dialog.Header>
+      <Dialog.Title>Email quality</Dialog.Title>
+      <Dialog.Description>Page {page} only · {rows.length} {selected ? "selected" : "loaded"} {rows.length === 1 ? "row" : "rows"}</Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Body>
+      {columns.length === 1 ? <p className="break-words text-sm font-medium">{column.name}</p> :
+        <NativeSelect className="w-full" aria-label="Email column" value={column.id}
+          onChange={e => { setColumnId(e.target.value); setExpanded("") }}>
+          {columns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </NativeSelect>}
+      <p className="mt-2 text-sm text-muted-foreground">
+        {input ? "Input addresses have no attached checks. Review a Find Email result instead."
+          : "Only unique addresses marked Valid in this column with a known source. No guesses or separate checks."}
+      </p>
+      {!rows.length ? <p role="status" className="mt-3 text-sm">No {selected && "selected "}rows on this page.</p> :
+        <div className="mt-3 divide-y text-sm">
+          {Array.from(review.groups, ([reason, indices]) => (
+            <div key={reason}>
+              <button type="button" aria-expanded={expanded === reason}
+                onClick={() => setExpanded(expanded === reason ? "" : reason)}
+                className="flex w-full items-center gap-2 rounded px-1 py-2 hover:bg-muted">
+                {reason}<span className="ml-auto tabular-nums">{indices.length}</span>
+                <ChevronDown aria-hidden="true" className={`size-4 ${expanded === reason ? "rotate-180" : ""}`} />
+              </button>
+              {expanded === reason && <div className="flex max-h-40 flex-wrap gap-1 overflow-auto py-1">
+                {indices.map(index => <Dialog.Close key={index} render={<DesignButton disabled={busy}
+                  onClick={() => onVisit(index, column.id)} />}>Row {index + 1}</Dialog.Close>)}
+              </div>}
+            </div>
+          ))}
+        </div>}
+      <p className="mt-3 text-xs text-muted-foreground">Mailbox checks don’t confirm identity or consent.</p>
+    </Dialog.Body>
+    <Dialog.Footer>
+      <Dialog.Close render={<DesignButton />}>Close</Dialog.Close>
+      <DesignButton variant="solid" disabled={busy || !review.count} onClick={download}>Download verified CSV ({review.count})</DesignButton>
+    </Dialog.Footer>
+  </>
+}
+
 // ── Main Editor Page ─────────────────────────────────────────────────────
 
 export default function WorkbookEditorPage() {
@@ -642,6 +714,7 @@ function WorkbookEditor({ id }: { id: string }) {
   const [activityOpen, setActivityOpen] = useState(false)
   const activityTriggerRef = useRef<HTMLButtonElement>(null)
   const [exportingCsv, setExportingCsv] = useState(false)
+  const reviewCell = useRef<{ index: number; column: string } | null>(null)
   const [activeCell, setActiveCell] = useState({ row: 0, column: 2 })
   const [selectionAnchor, setSelectionAnchor] = useState<{ row: number; column: number } | null>(null)
   const availableProviders = providersData?.providers ?? []
@@ -749,6 +822,11 @@ function WorkbookEditor({ id }: { id: string }) {
   const viewRows = rows
 
   const columnMovement = useColumnMovement(id!, columns, hiddenColumns)
+  const emailColumns = useMemo(() => columns.filter(column => {
+    if (hiddenColumns.has(column.id)) return false
+    const kind = workbookEmailKind(column)
+    return kind === "address" || kind === "input"
+  }), [columns, hiddenColumns])
 
   // Initialize column widths from config (once)
   useEffect(() => {
@@ -926,6 +1004,7 @@ function WorkbookEditor({ id }: { id: string }) {
             )
           },
           cell: ({ row }: CellContext<WorkbookTableFeatures, WorkbookLeadRow, unknown>) => {
+            const email = workbookEmailResult(col, row.original)
             // For lead_field columns (or legacy "input" type), get value from lead data
             if (col.type === "lead_field" || col.type === "input") {
               const leadField = col.lead_field || col.id
@@ -935,6 +1014,7 @@ function WorkbookEditor({ id }: { id: string }) {
               return (
                 <CellContent
                   value={value}
+                  email={email}
                   displayOverride={strVal && TYPED_FIELDS.has(leadField)
                     ? <TypedCellValue value={strVal} fieldName={leadField} accountDomain={String((row.original.data || row.original.lead).domain || "")} />
                     : undefined}
@@ -951,7 +1031,7 @@ function WorkbookEditor({ id }: { id: string }) {
             // Fallback: if enrichment has no value, check if lead already has this field
             const hasOverlayValue = overlay?.value != null && overlay.value !== ""
             const sourceData = row.original.data || row.original.lead
-            const leadFallback = hasOverlayValue ? null : (sourceData[col.id] ?? sourceData[col.lead_field || ""] ?? null)
+            const leadFallback = hasOverlayValue || email?.kind === "verdict" ? null : (sourceData[col.id] ?? sourceData[col.lead_field || ""] ?? null)
             const hasLeadFallback = leadFallback != null && leadFallback !== ""
             const displayValue = hasOverlayValue ? overlay.value : (hasLeadFallback ? String(leadFallback) : null)
             const displayStatus = hasLeadFallback ? "complete" : overlay?.status
@@ -973,6 +1053,7 @@ function WorkbookEditor({ id }: { id: string }) {
               runCell({ rowId: cellRowId, colId: col.id, force: true }, {
                 onSuccess: (res) => {
                   if (res.status === "complete") toast.success("Cell re-run complete")
+                  else if (res.verify_status === "unknown" && cellOutcome(res.status, res.error) === "no_data") toast.info("Email check inconclusive")
                   else if (res.status === "skipped") toast.info("Skipped — output cell already ran (use force)")
                   else toast.error(res.error ? `Cell failed: ${res.error}` : "Cell failed")
                 },
@@ -986,7 +1067,7 @@ function WorkbookEditor({ id }: { id: string }) {
                 status={displayStatus}
                 provider={hasOverlayValue ? overlay.provider : (hasLeadFallback ? "lead" : null)}
                 error={hasLeadFallback ? null : overlay?.error}
-                verify={hasOverlayValue ? overlay.verify_status : null}
+                email={email}
                 provenance={hasOverlayValue ? overlay.provenance : null}
                 research={overlay?.research}
                 skipped={Array.isArray(overlay?.skipped_providers) ? overlay.skipped_providers : null}
@@ -1023,12 +1104,7 @@ function WorkbookEditor({ id }: { id: string }) {
       const rowIds = selectedWorkbookRowIds(rowSelection)
       if (!rowIds.length) return
       const blob = await exportWorkbookCsv(workbook.id, activeViewId, deferredGlobalFilter, rowIds)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `${workbook.name || "export"}_selected.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+      downloadCsv(blob, `${workbook.name || "export"}_selected.csv`)
       toast.success(`Exported ${rowIds.length} selected ${rowIds.length === 1 ? "row" : "rows"}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Selected CSV export failed")
@@ -1232,9 +1308,11 @@ function WorkbookEditor({ id }: { id: string }) {
       const field = config.lead_field || config.id
       const raw = config.type === "lead_field" || config.type === "input"
         ? record[field] : row.enrichments?.[config.id]?.value
-      const value = text(raw).trim()
+      const email = workbookEmailResult(config, row)
+      const value = email?.kind === "verdict" ? email.label : text(raw).trim()
       if (!value || (value === title && ["full_name", "contact_person", "company", "name"].includes(field))) return
-      fields.push({ label: config.name || field, value, href: /^https?:\/\//i.test(value) ? value : undefined })
+      const label = config.name || field
+      fields.push({ label: email?.kind === "address" ? `${label} · ${email.label}` : label, value, href: /^https?:\/\//i.test(value) ? value : undefined })
     })
     return {
       kind: person ? "Person" : "Company",
@@ -1478,12 +1556,7 @@ function WorkbookEditor({ id }: { id: string }) {
     setExportingCsv(true)
     try {
       const blob = await exportWorkbookCsv(workbook.id, activeViewId, deferredGlobalFilter)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `${workbook.name || "export"}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+      downloadCsv(blob, `${workbook.name || "export"}.csv`)
       toast.success(`Exported ${queryTotalRows} row${queryTotalRows === 1 ? "" : "s"}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "CSV export failed")
@@ -1526,6 +1599,7 @@ function WorkbookEditor({ id }: { id: string }) {
   }
 
   const isRunning = workbook.status === "running"
+  const emailReviewBusy = scopeChanging || isFetching || (!!activeViewId && !activeView)
   const connectorRun = connectorRunsData?.runs[0]
   const connectorActive = connectorRun?.status === "pending" || connectorRun?.status === "running" || connectorRun?.status === "retrying"
   const filterDesc = workbook.filter_criteria
@@ -1688,6 +1762,27 @@ function WorkbookEditor({ id }: { id: string }) {
             {exportingCsv ? <Loader2 className="animate-spin" /> : <Download />}
             {exportingCsv ? "Exporting…" : "Export"}
           </Button>
+
+          {emailColumns.length > 0 && <Dialog.Root>
+            <Dialog.Trigger render={<DesignButton className="workbook-secondary" disabled={emailReviewBusy}
+              startIcon={<MailCheck aria-hidden="true" className="size-4" />} />}>Email quality</Dialog.Trigger>
+            <Dialog.Popup size="sm" finalFocus={() => {
+              const target = reviewCell.current
+              reviewCell.current = null
+              if (!target) return true
+              const row = table.getRowModel().rows.findIndex(r => r.index === target.index)
+              const column = table.getVisibleLeafColumns().findIndex(c => c.id === target.column)
+              if (row < 0 || column < 0) return true
+              setSelectionAnchor(null)
+              focusGridCell(row, column)
+              return false
+            }}>
+              <EmailQualityReview columns={emailColumns} page={displayedWorkbookPage}
+                rows={selectedCount ? table.getSelectedRowModel().rows : table.getRowModel().rows}
+                selected={!!selectedCount || allMatchingSelected} busy={emailReviewBusy}
+                onVisit={(index, column) => { reviewCell.current = { index, column } }} />
+            </Dialog.Popup>
+          </Dialog.Root>}
 
           <CostChip workbookId={id!} isRunning={isRunning} viewId={activeViewId} search={deferredGlobalFilter} onClick={() => openSourcePanel("cost")} />
 

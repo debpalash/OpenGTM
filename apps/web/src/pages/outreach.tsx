@@ -130,8 +130,8 @@ export default function OutreachPage() {
           : sameWorkspace && confirmedAdmin ? <CompanySequenceCreator key={workspace + ":" + companyId} workspace={workspace} id={companyId}
             onCancel={back} onCreated={id => { back(); openDetail(id) }} />
           : <div className="space-y-2"><p role="alert">{sameWorkspace
-            ? "Creating an outreach sequence requires an administrator in this workspace."
-            : "Open the company in its original workspace to draft outreach."}</p>
+            ? "Only workspace administrators can create sequences."
+            : "Open this company in its original workspace."}</p>
             <Button variant="outline" onClick={back}>Back to outreach</Button></div>}
       </div>
     </div>
@@ -161,7 +161,7 @@ export default function OutreachPage() {
               <Button
                 variant="outline"
                 disabled={!online}
-                title={online ? undefined : "Creating a sequence needs a connection."}
+                title={online ? undefined : "Reconnect to create a sequence."}
                 onClick={() => { setBrief(undefined); setView("create") }}
               >
                 <Plus /> New sequence
@@ -176,7 +176,7 @@ export default function OutreachPage() {
       {!draftId && !roleLoading && !canAdmin && !isOwner && (
         <div className="flex items-start gap-2 rounded-md border border-sky-400/20 bg-sky-400/5 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
           <Info className="mt-0.5 size-3.5 shrink-0" />
-          <span>You can enroll leads. Only admins can activate or send.</span>
+          <span>You can enroll leads. Admins activate and send.</span>
         </div>
       )}
 
@@ -304,7 +304,7 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
           </Button>
           <div>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">Draft only · not sent</Badge>
+              <Badge variant="secondary">Unsent draft</Badge>
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <ShieldCheck aria-hidden="true" className="size-3.5" />
                 {row.contact_status === "verified" ? "Verified address" : "Risky address approved"}
@@ -383,7 +383,7 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
       {(row.send_performed || row.generic_inbox || row.is_role_address) && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          This draft failed a safety invariant. Do not use it until the saved record is reviewed.
+          Safety check failed. Don’t use this draft until someone reviews the saved record.
         </div>
       )}
     </article>
@@ -493,7 +493,7 @@ function SequenceList({
         title="Delete sequence?"
         description={
           confirmDelete
-            ? `"${confirmDelete.name}" and its enrollments will be removed. This cannot be undone.`
+            ? `Permanently delete “${confirmDelete.name}” and its enrollments?`
             : undefined
         }
         confirmLabel="Delete"
@@ -626,7 +626,7 @@ function SequenceCreator({
                 <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                   {idx + 1}
                 </span>
-                {idx === 0 ? "Initial Email" : `Follow-up ${idx}`}
+                {idx === 0 ? "First email" : `Follow-up ${idx}`}
               </CardTitle>
               <div className="flex items-center gap-2">
                 {idx > 0 && (
@@ -643,7 +643,7 @@ function SequenceCreator({
                       }
                       className="h-6 w-14 text-center text-xs"
                     />
-                    <span>hrs after prev</span>
+                    <span>hours later</span>
                   </div>
                 )}
                 {steps.length > 1 && (
@@ -722,7 +722,7 @@ function SequenceCreator({
           <Label htmlFor="seq-consent" className="text-xs">Consent basis</Label>
           <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
             <SelectTrigger id="seq-consent" className="w-full">
-              <SelectValue placeholder="Choose a consent basis" />
+              <SelectValue placeholder="Select…" />
             </SelectTrigger>
             <SelectContent>
               {CONSENT_BASES.map((c) => (
@@ -801,13 +801,13 @@ function SequenceCreator({
     <fieldset disabled={create.isPending} className={brief ? "account-draft-composer min-w-0" : "mx-auto w-full min-w-0 max-w-2xl space-y-4"}>
       {!brief?.companyId && <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>← Back</Button>
-        <h2 className="text-sm font-medium">{brief ? "Draft outreach" : "New Sequence"}</h2>
+        <h2 className="text-sm font-medium">{brief ? "Draft outreach" : "New sequence"}</h2>
       </div>}
 
       {brief?.companyId && <section aria-label="Draft source" className="account-draft-source">
         <Link className="account-draft-company" to={`/companies?record=${encodeURIComponent(brief.companyId)}`}>{brief.name}</Link>
         <div>
-          <span>{brief.savedDraft ? "Saved company brief" : "Starting from a general introduction"}</span>
+          <span>{brief.savedDraft ? "Saved brief" : "Template: general introduction"}</span>
           {brief.source && <a href={brief.source} target="_blank" rel="noopener noreferrer">
             {brief.savedDraft ? "Research source" : "Company source"}<ExternalLink aria-hidden="true" /></a>}
           {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
@@ -842,13 +842,13 @@ function SequenceCreator({
             ) : (
               <Zap className="size-3.5" />
             )}
-            {brief ? "Save draft sequence" : "Create Sequence"}
+            {brief ? "Save draft sequence" : "Create sequence"}
           </Button>
         </Gate>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
-      {!online && <p className="text-xs text-muted-foreground" role="status">Creating a sequence needs a connection. Keep this page open and save when you are back online.</p>}
-      {brief && <p className="text-xs text-muted-foreground">Enroll recipients and start delivery separately after saving.</p>}
+      {!online && <p className="text-xs text-muted-foreground" role="status">Keep this page open. Reconnect to save.</p>}
+      {brief && <p className="text-xs text-muted-foreground">Saving won’t enroll leads or send email.</p>}
     </fieldset>
   )
 }
@@ -936,7 +936,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   if (!seq) {
     return online ? null : <div className="space-y-2">
       <p role="status" className="text-sm text-muted-foreground">
-        This sequence was not loaded on this device before the connection was lost. It opens once you are back online.
+        Not available offline. Reconnect to open this sequence.
       </p>
       <Button variant="outline" onClick={onBack}>Back to outreach</Button>
     </div>
@@ -1012,7 +1012,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {!online && <p id="outreach-offline-reason" role="status" className="sequence-draft-note">{OFFLINE_ACTIONS}</p>}
 
       {stored && canAdmin && <div className="sequence-draft-note" role="status">
-        <p>You have unsaved edits to this draft on this device, last changed {refreshedLabel(stored.savedAt, Date.now())}. They have not been sent to the workspace.</p>
+        <p>Unsaved edits on this device only · {refreshedLabel(stored.savedAt, Date.now())}</p>
         <Button variant="outline" onClick={() => setEditing({ sequence: seq, restored: stored })}>Resume editing</Button>
       </div>}
 
@@ -1044,7 +1044,7 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
           <Select value="" disabled={!online || updateBasis.isPending} onValueChange={value => {
             if (value) updateBasis.mutate({ id: seq.id, body: { consent_basis: value } })
           }}>
-            <SelectTrigger id="activation-basis"><SelectValue placeholder="Choose a basis" /></SelectTrigger>
+            <SelectTrigger id="activation-basis"><SelectValue placeholder="Select…" /></SelectTrigger>
             <SelectContent>{CONSENT_BASES.map(value =>
               <SelectItem key={value} value={value}>{fmtConsent(value)}</SelectItem>)}</SelectContent>
           </Select>
@@ -1324,7 +1324,7 @@ function SuppressionsView({ canAdmin }: { canAdmin: boolean }) {
       ) : supp.isError ? (
         <ErrorState error={supp.error} onRetry={() => supp.refetch()} />
       ) : (supp.data?.suppressions ?? []).length === 0 ? (
-        <Empty icon={Ban} title="No suppressions" description="Suppressed addresses are skipped during sends." />
+        <Empty icon={Ban} title="No suppressed addresses" />
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-xs">

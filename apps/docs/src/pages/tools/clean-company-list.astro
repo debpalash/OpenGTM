@@ -1,0 +1,143 @@
+---
+import Workbench from '../../layouts/Workbench.astro';
+import { accounts } from '../../lib/accounts';
+import CopyText from '../../components/CopyText.astro';
+---
+<Workbench title="Free company CSV cleaner" description="Normalize website domains, flag duplicate companies and match a sample of 100 company profiles in your browser. No file upload or API keys.">
+  <h1>CSV cleaner</h1>
+  <p class="intro">Local only · No upload</p>
+  <noscript>Enable JavaScript for local file processing.</noscript>
+  <section id="cleaner" class="panel stack" data-accounts={JSON.stringify(accounts)}>
+    <div class="split">
+      <div class="stack">
+        <label>Company CSV / TSV<input type="file" id="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" /></label>
+        <p class="hint">UTF-8 · 2 MB · 10,000 rows</p>
+        <div class="actions"><button class="primary" id="sample">Try sample</button><button id="clear" hidden>Clear</button></div>
+      </div>
+      <details>
+        <summary>Matching rules</summary>
+        Use distinct headers (100 columns max). Matching ignores case, <code>www.</code>, paths and query parameters. Subdomains stay separate. Exact matches add fields from the <a href="/try/">Global 100 snapshot</a>, not live verification.
+      </details>
+    </div>
+    <p role="alert" id="error"></p>
+    <label id="mapping" hidden>Website or domain column<select id="column"></select></label>
+  </section>
+  <section class="stack" id="report" aria-label="List report" hidden>
+    <h2 id="result" role="status"></h2>
+    <p id="summary"></p>
+    <div class="actions">
+      <button class="primary" id="clean">Download unique hosts</button>
+      <button id="all">Download full report</button>
+      <select id="filter" aria-label="Filter preview">
+        <option value="">All rows</option><option>Keep</option><option>Duplicate</option><option>Review</option>
+      </select>
+    </div>
+    <p class="hint">Unique: first valid row per host. Full: all rows. Formulas escaped.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Preview rows">
+      <table>
+        <caption id="caption"></caption>
+        <thead><tr><th>Data row</th><th>Original</th><th>Clean host</th><th>Status</th><th>Snapshot match</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <a href="/playbooks/crm-record-enrichment/">CRM refresh playbook →</a>
+  </section>
+  <footer class="actions">
+    <input type="hidden" value={new URL('/tools/clean-company-list/', Astro.site).href} id="tool-url" />
+    <CopyText target="tool-url" label="Copy tool link" />
+  </footer>
+</Workbench>
+<style>
+  #report, footer { margin-top: 2rem; }
+  footer { width: 100%; padding-bottom: 0; }
+  #mapping, #filter { max-width: min(100%, 21rem); }
+  #filter { width: auto; }
+  input[type=file] { display: block; }
+  .scroll { overflow: auto; max-height: 28rem; }
+  table { border-collapse: collapse; width: 100%; text-align: left; }
+  caption { text-align: left; padding-bottom: .5rem; font-size: .87rem; }
+  th { background: var(--og-surface-2); position: sticky; top: 0; white-space: nowrap; }
+  th, tbody :global(td) { border-bottom: 1px solid var(--og-line); padding: .65rem; max-width: 20rem; overflow-wrap: anywhere; }
+</style>
+<script>
+  import Papa from 'papaparse';
+  import { auditList, maxBytes, parseList, reportCsv, type AuditRow, type CompanyList } from '../../../../web/src/lib/clean-list';
+  import type { Account } from '../../lib/accounts';
+  import { downloadCsv } from '../../lib/download';
+  const el = (id: string) => document.getElementById(id)!;
+  (el('tool-url') as HTMLInputElement).value = new URL('/tools/clean-company-list/', location.origin).href;
+  const accounts: Account[] = JSON.parse(el('cleaner').dataset.accounts!);
+  const file = el('file') as HTMLInputElement;
+  const column = el('column') as HTMLSelectElement;
+  const filter = el('filter') as HTMLSelectElement;
+  let list: CompanyList | undefined;
+  let report: AuditRow[] = [];
+  let revision = 0;
+
+  function clear(resetFile = true) {
+    revision++;
+    if (resetFile) file.value = '';
+    list = undefined;
+    report = [];
+    column.replaceChildren();
+    el('rows').replaceChildren();
+    el('report').hidden = el('mapping').hidden = el('clear').hidden = true;
+    el('error').textContent = '';
+  }
+  function preview() {
+    const matching = filter.value ? report.filter(row => row.status === filter.value) : report;
+    const visible = matching.slice(0, 100);
+    el('caption').textContent = `Preview only · ${visible.length}/${matching.length}`;
+    el('rows').replaceChildren(...visible.map(row => {
+      const tr = document.createElement('tr');
+      for (const value of [String(row.row), row.values[Number(column.value)], row.host,
+          row.duplicateOf ? `Duplicate of ${row.duplicateOf}` : row.status, row.account?.name]) {
+        tr.insertCell().textContent = value || '—';
+      }
+      return tr;
+    }));
+  }
+  function processList() {
+    if (!list || !column.value) { el('report').hidden = true; return; }
+    report = auditList(list.rows, Number(column.value), accounts);
+    const keep = report.filter(row => row.status === 'Keep');
+    const duplicates = report.filter(row => row.duplicateOf).length;
+    el('report').hidden = false;
+    el('result').textContent = `${keep.length} unique hosts from ${report.length} rows`;
+    el('summary').textContent = `Duplicates: ${duplicates} · Review: ${report.length - duplicates - keep.length} · Snapshot matches: ${keep.filter(row => row.account).length}`;
+    (el('clean') as HTMLButtonElement).disabled = !keep.length;
+    filter.value = '';
+    preview();
+  }
+  async function load(source: File | string) {
+    clear(typeof source === 'string');
+    const current = revision;
+    try {
+      if (typeof source !== 'string' && source.size > maxBytes) throw new Error('Choose a file up to 2 MB.');
+      const text = typeof source === 'string' ? source : await source.text();
+      if (revision !== current) return;
+      list = parseList(text, Papa);
+      column.add(new Option('Choose a column…', ''));
+      list.headers.forEach((name, index) => column.add(new Option(name, String(index))));
+      column.selectedIndex = list.column + 1;
+      el('mapping').hidden = el('clear').hidden = false;
+      processList();
+    } catch (error) {
+      if (revision !== current) return;
+      clear();
+      el('error').textContent = error instanceof Error ? error.message : 'Could not read file.';
+    }
+  }
+  function download(unique: boolean) {
+    if (!list) return;
+    const csv = reportCsv(list.headers, unique ? report.filter(row => row.status === 'Keep') : report, Papa);
+    downloadCsv(unique ? 'opengtm-unique.csv' : 'opengtm-report.csv', csv);
+  }
+  el('sample').onclick = () => load('Company,Website\nAmazon,https://www.amazon.com/about\nAmazon retail,AMAZON.COM\nApple,apple.com\nNorthwind,northwind.example\nUnknown,not a domain\nMicrosoft,microsoft.com');
+  el('clear').onclick = () => { clear(); file.focus(); };
+  file.onchange = () => { if (file.files?.[0]) void load(file.files[0]); };
+  column.onchange = processList;
+  filter.onchange = preview;
+  el('clean').onclick = () => download(true);
+  el('all').onclick = () => download(false);
+</script>

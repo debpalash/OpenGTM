@@ -106,21 +106,17 @@ function ColumnDialog({
             {kind === "company" ? "Company" : "People"} columns
           </DialogTitle>
           <DialogDescription>
-            Choose and order columns in this workspace.{" "}
-            {kind === "company" ? "Company" : "Person"} identity stays pinned.
-            Applies to your browser; filters and selected records stay
-            unchanged.
+            This workspace and browser only. Filters and selections stay unchanged.
           </DialogDescription>
         </DialogHeader>
         <div className="record-columns-scroll">
           <p className="record-columns-meta">
-            {visibleColumns(kind, draft).length} of {columns.length} columns
-            shown. Hidden columns keep their position.
+            {visibleColumns(kind, draft).length} of {columns.length} shown.
+            Hidden columns keep their position.
           </p>
           {temporary && (
             <p className="record-columns-notice">
-              This browser could not store the preference. Changes will apply to
-              this view until you leave.
+              This browser couldn’t save the layout. Changes last until you leave.
             </p>
           )}
           <ol className="record-columns-list" aria-label="Column order">
@@ -191,9 +187,7 @@ function ColumnDialog({
             variant="ghost"
             onClick={() => {
               setDraft(defaultColumnLayout(kind))
-              setAnnouncement(
-                "Default columns restored in this preview. Apply columns to save."
-              )
+              setAnnouncement("Previewing defaults. Apply columns to save.")
             }}
           >
             Reset to default

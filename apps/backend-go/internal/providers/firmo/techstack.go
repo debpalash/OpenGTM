@@ -418,11 +418,14 @@ func (p techStack) run(ctx context.Context, c *http.Client, website string, in p
 			return fail("robots_disallowed"), nil
 		}
 	}
-	headers, text, cookies, err := safeGet(ctx, c, u)
+	resp, err := techGet(ctx, c, u, true)
 	if err != nil {
 		return providers.Output{}, err
 	}
-	techs := detectTech(headers, text, cookies)
+	if resp.Status != http.StatusOK {
+		return fail("No technologies detected"), nil
+	}
+	techs := detectWebsiteTech(resp)
 	if len(techs) == 0 {
 		return fail("No technologies detected"), nil
 	}
@@ -440,32 +443,32 @@ func (p techStack) robotsAllow(ctx context.Context, c *http.Client, base string)
 	if checkURL(robotsURL) != nil {
 		return true, nil
 	}
-	_, body, _, err := safeGet(ctx, c, robotsURL)
+	resp, err := techGet(ctx, c, robotsURL, false)
 	if cerr := ctx.Err(); cerr != nil {
 		return false, cerr
 	}
 	if err != nil {
 		return true, nil
 	}
-	return parseRobots(body).canFetchRoot(techUA), nil
+	return parseRobots(truncChars(decodeText(resp.Body), techHTMLCap)).canFetchRoot(techUA), nil
 }
 
-// safeGet is _safe_get: every hop (initial and each redirect) is checked
-// before the request; redirects are followed manually, at most techRedirect.
-func safeGet(ctx context.Context, c *http.Client, u string) (headers map[string]string, text string, cookies []string, err error) {
-	resp, err := guardedGet(ctx, c, u, hopOpts{maxHops: techRedirect, strict: true, header: [][2]string{
+// Only the homepage parser can use a prefix. Keep robots.txt on strict reads.
+func techGet(ctx context.Context, c *http.Client, u string, allowPrefix bool) (providers.Response, error) {
+	return guardedGet(ctx, c, u, hopOpts{maxHops: techRedirect, strict: true, allowPrefix: allowPrefix, header: [][2]string{
 		{"User-Agent", techUA}, {"Accept", "text/html,application/xhtml+xml"}, {"Accept-Language", "en-US,en;q=0.9"}}})
-	if err != nil {
-		return nil, "", nil, err
-	}
-	headers = make(map[string]string, len(resp.Header))
+}
+
+func detectWebsiteTech(resp providers.Response) []detected {
+	headers := make(map[string]string, len(resp.Header))
 	for k, vs := range resp.Header {
 		headers[strings.ToLower(k)] = strings.Join(vs, ", ")
 	}
+	var cookies []string
 	for _, sc := range resp.Header.Values("Set-Cookie") {
 		if name, _, ok := strings.Cut(sc, "="); ok {
 			cookies = append(cookies, providers.PyStrip(name))
 		}
 	}
-	return headers, truncChars(decodeText(resp.Body), techHTMLCap), cookies, nil
+	return detectTech(headers, truncChars(decodeText(resp.Body), techHTMLCap), cookies)
 }

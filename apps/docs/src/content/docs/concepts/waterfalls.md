@@ -6,8 +6,7 @@ sidebar:
 ---
 
 A `waterfall` column tries providers one after another until one returns a
-confident value. The point of the design is to spend nothing when a free source
-answers, and to spend the cheapest paid dollar first when it does not.
+value for the requested field. A result is not necessarily verified.
 
 ## Default chains
 
@@ -25,9 +24,9 @@ cost-ordered. Chains exist for phone, description, decision makers, contact
 person and title, social URLs, company size, industry tags, address, founding
 year, funding, news, technologies, hiring signals and score.
 
-When a column lists an explicit `waterfall`, the free defaults that are not
-already present are prepended, and then the whole chain is reordered by the
-planner.
+An explicit `waterfall` limits the column to the providers you list, in
+your chosen order. The planner does not add other providers. Budget and
+cooldown checks still apply. Email verification is a separate step.
 
 ## The planner
 
@@ -50,7 +49,7 @@ providers whose cost exceeds the workbook's remaining budget.
 
 ## Stopping early
 
-- A hit with confidence above the threshold ends the chain.
+- The first usable value for the target field ends the chain.
 - Results are cached across rows and columns, so a second column asking a
   provider about the same company does not pay twice.
 - `max_providers` caps chain depth (0 means unlimited).
@@ -58,6 +57,12 @@ providers whose cost exceeds the workbook's remaining budget.
   it is exhausted; free providers keep running.
 
 ## Email verification cascade
+
+In an email cell, distinguish how the address was found from the verifier's
+answer. A guess is a prediction, not a published contact. A catch-all domain
+accepts mail for arbitrary addresses, so it does not confirm this mailbox.
+Unknown means the check was inconclusive. Older results may lack discovery
+evidence. No verification result establishes permission to send.
 
 Verification is a separate cascade that normalises every verifier to
 `valid`, `invalid`, `catch_all` or `unknown`. The first three are definitive

@@ -26,8 +26,8 @@ func (d Deps) leadweb() *leadweb.Web {
 	fallbackWebOnce.Do(func() {
 		cfg, err := config.LeadwebFrom(d.getenv())
 		if err != nil {
-			d.logger().Error("leadweb settings invalid; the defaults are used", "err_type", errTypeName(err))
-			cfg, _ = config.LeadwebFrom(func(string) string { return "" })
+			d.logger().Error("leadweb settings invalid; search unavailable", "err_type", errTypeName(err))
+			cfg = config.LeadwebSettings{SearxOnly: true, SearxDisabled: true}
 		}
 		var bc *browserclient.Client
 		if b := d.browser(); b.Configured() {

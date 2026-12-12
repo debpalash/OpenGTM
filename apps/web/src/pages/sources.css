@@ -56,3 +56,21 @@ summary.source-name:focus-visible { outline: 2px solid var(--ring); }
   }
   .source-row { padding: 0 .25rem; }
 }
+
+@container (max-width: 420px) {
+  .source-name {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0 .5rem;
+    padding-block: .375rem;
+  }
+  .source-name > .source-logo,
+  .source-name > svg { grid-row: 1 / span 2; }
+  .source-name > svg { grid-column: 3; }
+  .source-name > svg + span {
+    grid-column: 2;
+    margin-left: 0;
+    text-align: left;
+  }
+}

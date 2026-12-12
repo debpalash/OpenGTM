@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { connection, managedLocal, showConnections } from "@/lib/native-connection"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, ShieldCheck, Smartphone, User } from "lucide-react"
 
 import { LauncherBrand } from "@/features/connections/launcher-brand"
@@ -8,6 +8,7 @@ import { GlassSurface } from "@/features/connections/glass-surface"
 import { useDarkCaption } from "@/features/connections/use-dark-caption"
 import { LoginScene } from "@/components/login-scene/login-scene"
 import { useAuth } from "@/lib/auth-context"
+import { rememberSSORecipe } from "@/lib/login-return"
 import { openPairing } from "@/lib/deep-link-runtime"
 import { mobileSession } from "@/lib/mobile-session"
 import { sessionEndNoticePending, takeSessionEndNotice } from "@/lib/session-end"
@@ -16,7 +17,7 @@ import "./login.css"
 
 type AuthMode = "login" | "setup" | "reset"
 
-const COPY: Record<AuthMode, { icon: typeof LogIn; title: string; subtitle?: string; submit: string }> = {
+const COPY: Record<AuthMode, { icon: typeof LogIn; title: string; submit: string }> = {
   login: {
     icon: LogIn,
     title: "Sign in to OpenGTM",
@@ -30,7 +31,6 @@ const COPY: Record<AuthMode, { icon: typeof LogIn; title: string; subtitle?: str
   reset: {
     icon: KeyRound,
     title: "Recover access",
-    subtitle: "Enter your username. Your OpenGTM administrator resets passwords on this deployment.",
     submit: "Show recovery instructions",
   },
 }
@@ -67,11 +67,10 @@ function XMark({ className }: { className?: string }) {
 const fieldClass = "gtm-login-field h-11 w-full rounded-xl border pr-3 pl-10 text-base"
 
 /** `setup` renders the first-run admin form (the /setup route); otherwise the sign-in page. */
-export default function LoginPage({ setup = false }: { setup?: boolean }) {
+export default function LoginPage({ from, setup = false }: { from: string; setup?: boolean }) {
   useDarkCaption()
   const { login, completeSetup, setupRequired, setupTokenRequired } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [mode, setMode] = useState<AuthMode>(setup ? "setup" : "login")
   const usernameInput = useRef<HTMLInputElement>(null)
   useEffect(() => { usernameInput.current?.focus() }, [mode])
@@ -83,14 +82,13 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
   // Shown once when the server ended this device's session: revoked from another device, or expired.
   // Read while rendering and forgotten once shown: a render may run more than once.
   const [notice, setNotice] = useState<string | null>(() => sessionEndNoticePending()
-    ? "Your session on this device ended. Sign in again to continue." : null)
+    ? "Your session on this device ended. Sign in again." : null)
   useEffect(() => { takeSessionEndNotice() }, [])
   const [busy, setBusy] = useState(false)
   const [workspaceSlug, setWorkspaceSlug] = useState("")
   const [workspaceName, setWorkspaceName] = useState("")
   const [setupToken, setSetupToken] = useState("")
 
-  const from = (location.state as { from?: string } | null)?.from ?? "/overview"
   const copy = COPY[mode]
   const ModeIcon = copy.icon
 
@@ -116,11 +114,11 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
       setBusy(true)
       try {
         await completeSetup({ username: username.trim(), password, workspaceName: workspaceName.trim(), setupToken: setupToken.trim() })
-        navigate("/overview", { replace: true })
+        navigate(from, { replace: true })
       } catch (err) {
         setError(err instanceof Error ? err.message : "Setup failed")
         // 409: another visitor finished setup first; hand over to the sign-in page.
-        if (err instanceof Error && err.message === "Setup already completed") navigate("/login", { replace: true })
+        if (err instanceof Error && err.message === "Setup already completed") navigate("/login", { replace: true, state: { from } })
       } finally {
         setBusy(false)
       }
@@ -128,7 +126,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
     }
 
     if (mode === "reset") {
-      setNotice("Password recovery is administrator-managed. Share this username with your OpenGTM administrator to reset access.")
+      setNotice("Give your admin this username and ask for a password reset.")
       return
     }
 
@@ -180,12 +178,10 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
               {connection && <p className="mt-2 text-center text-sm text-muted-foreground">
                 {managedLocal ? "This computer" : <>Server <bdi className="wrap-anywhere font-medium text-foreground">{connection}</bdi></>}
               </p>}
-              {copy.subtitle && <p id="login-instructions" className="mx-auto mt-2 max-w-[20rem] text-center text-sm leading-5 text-muted-foreground">{copy.subtitle}</p>}
 
               <form onSubmit={handleSubmit} className="mt-6 grid gap-3">
                 <Field id="username" label="Username" icon={<User />}>
                   <input id="username" ref={usernameInput} autoComplete="username" required value={username}
-                    aria-describedby={copy.subtitle ? "login-instructions" : undefined}
                     onChange={event => setUsername(event.target.value)} autoCapitalize="none" spellCheck={false} className={fieldClass} />
                 </Field>
 
@@ -194,7 +190,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                     <input id="password" type={showPassword ? "text" : "password"} required
                       autoComplete={mode === "login" ? "current-password" : "new-password"}
                       minLength={mode === "setup" ? 12 : undefined} maxLength={mode === "setup" ? 72 : undefined} value={password}
-                      onChange={event => setPassword(event.target.value)} placeholder={mode === "setup" ? "At least 12 characters" : undefined}
+                      onChange={event => setPassword(event.target.value)} placeholder={mode === "setup" ? "12–72 characters" : undefined}
                       className={cn(fieldClass, "pr-11")} />
                   </Field>
                 )}
@@ -214,7 +210,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
                     {setupTokenRequired && !managedLocal && (
                       <Field id="setup-token" label="Setup token" icon={<KeyRound />}>
                         <input id="setup-token" required autoComplete="off" spellCheck={false} value={setupToken}
-                          onChange={event => setSetupToken(event.target.value)} placeholder="Setup token from the API log"
+                          onChange={event => setSetupToken(event.target.value)} placeholder="From the API log"
                           className={fieldClass} />
                       </Field>
                     )}
@@ -247,49 +243,45 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
               )}
 
               {mode === "login" && !connection && (
-                <>
-                  <div className="mt-6 flex items-center gap-3" role="presentation">
-                    <span className="gtm-login-divider flex-1" />
-                    <span className="text-xs text-muted-foreground">Or continue with SSO</span>
-                    <span className="gtm-login-divider flex-1" />
+                <form className="mt-5 flex flex-col gap-2 border-t border-[var(--glass-line)] pt-4 sm:flex-row sm:items-end" onSubmit={event => {
+                  event.preventDefault()
+                  if (!workspaceSlug.trim()) return
+                  rememberSSORecipe(from)
+                  window.location.assign(`/auth/sso/${encodeURIComponent(workspaceSlug.trim())}/login`)
+                }}>
+                  <div className="min-w-0 flex-1">
+                    <Field id="sso-workspace" label="SSO workspace slug" icon={<Building2 />}>
+                      <input id="sso-workspace" value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)}
+                        autoComplete="organization" className={cn(fieldClass, "h-10")} />
+                    </Field>
                   </div>
-                  <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={event => {
-                    event.preventDefault()
-                    if (workspaceSlug.trim()) window.location.assign(`/auth/sso/${encodeURIComponent(workspaceSlug.trim())}/login`)
-                  }}>
-                    <div className="flex-1">
-                      <Field id="sso-workspace" label="SSO workspace slug" icon={<Building2 />}>
-                        <input id="sso-workspace" value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)}
-                          placeholder="workspace-slug" autoComplete="organization" className={cn(fieldClass, "h-10")} />
-                      </Field>
-                    </div>
-                    <button type="submit" disabled={!workspaceSlug.trim()}
-                      className="h-10 shrink-0 rounded-xl bg-[var(--gtm-control-bezel)] px-3.5 text-[13px] font-medium text-foreground shadow-[var(--gtm-control-shadow)] outline-none transition-[filter] hover:brightness-[0.97] focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)] disabled:opacity-50">
-                      Continue with SSO
-                    </button>
-                  </form>
-                </>
+                  <button type="submit" disabled={!workspaceSlug.trim()}
+                    className="h-10 shrink-0 rounded-xl bg-[var(--gtm-control-bezel)] px-3.5 text-[13px] font-medium text-foreground shadow-[var(--gtm-control-shadow)] outline-none transition-[filter] hover:brightness-[0.97] focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)] disabled:opacity-50">
+                    Continue with SSO
+                  </button>
+                </form>
               )}
 
-              <p className="mt-6 text-center text-[13px] text-muted-foreground">
-                {mode === "login" && (setupRequired
-                  ? <>New to OpenGTM? <button type="button" onClick={() => navigate("/setup")} className="font-medium text-foreground hover:underline">Create the admin account</button></>
-                  : <>Ask your workspace admin for an account.</>)}
-                {mode === "reset" && <button type="button" onClick={() => changeMode("login")} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"><ArrowLeft className="size-3.5" aria-hidden="true" />Back to sign in</button>}
-              </p>
+              {mode === "login" && setupRequired && (
+                <button type="button" onClick={() => navigate("/setup", { state: { from } })}
+                  className="mx-auto mt-6 block text-[13px] font-medium text-foreground hover:underline">Create the admin account</button>
+              )}
+              {mode === "reset" && (
+                <button type="button" onClick={() => changeMode("login")}
+                  className="mx-auto mt-6 flex items-center gap-1.5 text-[13px] font-medium text-foreground hover:underline">
+                  <ArrowLeft className="size-3.5" aria-hidden="true" />Back to sign in
+                </button>
+              )}
             </GlassSurface>
-            <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-              <LockKeyhole className="size-3.5" aria-hidden="true" /> Credentials stay on your OpenGTM deployment
-            </p>
           </div>
         </section>
 
         <footer className="gtm-login-credits pointer-events-none relative z-10 px-14 pb-5 text-center text-xs text-muted-foreground [&_a]:pointer-events-auto">
           Inspired by{" "}
           <a href="https://dribbble.com/BagasPrayogo" target="_blank" rel="noreferrer" className="underline decoration-current/30 underline-offset-2 hover:text-foreground">Bagas Prayogo</a>
-          {" "}(sign-in design) and{" "}
+          {" (design) · "}
           <a href="https://dribbble.com/koniu" target="_blank" rel="noreferrer" className="underline decoration-current/30 underline-offset-2 hover:text-foreground">koniu</a>
-          {" "}(mascot).
+          {" (mascot)"}
         </footer>
       </div>
     </main>

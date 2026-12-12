@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { SectionDisclosure } from "@/components/section-disclosure"
+import { useConfirm } from "@/components/dialog-provider"
+import { downloadData } from "@/lib/records"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import "./sources.css"
@@ -152,6 +154,44 @@ interface Source {
   category?: string
 }
 
+interface SearchCheck {
+  name: string
+  state: "healthy" | "degraded" | "auto_disabled"
+  last_probe_at: string | null
+  last_ok_at: string | null
+  last_outage_at: string | null
+  last_yield: number | null
+  manual_override: boolean
+}
+
+async function loadChecks({ signal }: { signal: AbortSignal }) {
+  const response = await fetch(`${API_BASE}/api/settings/sources/health`, { signal })
+  if (!response.ok) throw new Error("Search checks unavailable")
+  const result = await response.json()
+  if (!Array.isArray(result?.sources) || result.error ||
+      typeof result.enforce !== "boolean" || typeof result.probe_enabled !== "boolean")
+    throw new Error("Search checks unavailable")
+  return {
+    scheduled: result.probe_enabled as boolean,
+    enforce: result.enforce as boolean,
+    rows: new Map<string, SearchCheck>(result.sources.map((row: SearchCheck) => [row.name, row]))
+  }
+}
+
+function checkLabel(check: SearchCheck | undefined, enforce: boolean) {
+  if (check?.state === "auto_disabled") return enforce ? "Auto-skipped" : "Flagged"
+  if (check?.state === "degraded") return "Degraded"
+  if (!check?.last_probe_at || check.last_yield == null) return "Not checked"
+  if (check.last_probe_at === check.last_outage_at) return "Outage"
+  if (!check.last_yield) return "No hits"
+  return `${check.last_yield} ${check.last_yield === 1 ? "hit" : "hits"}`
+}
+
+// The source health API returns UTC timestamps without a zone.
+function checkTime(value: string) {
+  return value.slice(0, 16).replace("T", " ") + " UTC"
+}
+
 export default function SourcesPage() {
   const { user } = useAuth()
   const canManage = user?.is_admin || user?.role === "admin" || user?.role === "superadmin"
@@ -171,6 +211,42 @@ export default function SourcesPage() {
     }
   })
   const sources = query.data ?? []
+  const confirm = useConfirm()
+  const health = useQuery({
+    queryKey: ["source-health", workspace],
+    queryFn: loadChecks,
+    enabled: sources.length > 0,
+    retry: false
+  })
+  const checks = health.isError ? undefined : health.data
+  function refreshChecks() {
+    return client.invalidateQueries({ queryKey: ["source-health", workspace] })
+  }
+  function needsReview(source: Source) {
+    const row = checks?.rows.get(source.id)
+    return !!row && (row.state !== "healthy" || row.last_yield === 0)
+  }
+  let reviewed = 0
+  let flagged = 0
+  if (checks) {
+    for (const source of sources) {
+      if (checks.rows.get(source.id)?.last_probe_at) reviewed++
+      if (needsReview(source)) flagged++
+    }
+  }
+  function exportReport() {
+    if (!checks) return
+    const report = {
+      exported_at: new Date().toISOString(),
+      scope: "Server discovery settings and last search checks, not verified leads",
+      probe_enabled: checks.scheduled,
+      enforce: checks.enforce,
+      sources: sources.map(({ id, name, strategy, enabled }) => ({
+        id, name, strategy, enabled, check: checks.rows.get(id) ?? null
+      }))
+    }
+    downloadData(JSON.stringify(report, null, 2), "opengtm-source-checks.json")
+  }
   const navigate = useNavigate()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
@@ -178,6 +254,28 @@ export default function SourcesPage() {
   const [toggling, setToggling] = useState<Set<string>>(new Set())
   const [confirmAll, setConfirmAll] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
+  async function resetCheck(source: Source) {
+    if (!canManage || !await confirm({
+      title: `Reset checks for ${source.name}?`,
+      description: "Clears failures, automatic skips and manual overrides across all workspaces. Keeps the last search result. No search runs now.",
+      confirmLabel: "Reset checks"
+    }) || workspace !== getActiveWorkspace()) return
+    setToggling(previous => new Set(previous).add(source.id))
+    try {
+      const response = await fetch(`${API_BASE}/api/settings/sources/${encodeURIComponent(source.id)}/health/reset`, { method: "POST" })
+      if (!response.ok || (await response.json()).name !== source.id) throw new Error("Reset failed")
+      await refreshChecks()
+      if (workspace === getActiveWorkspace()) toast.success(`${source.name} checks reset`)
+    } catch {
+      if (workspace === getActiveWorkspace()) toast.error("Could not reset search checks.")
+    } finally {
+      setToggling(previous => {
+        const next = new Set(previous)
+        next.delete(source.id)
+        return next
+      })
+    }
+  }
   async function handleToggle(
     sourceId: string,
     enabled: boolean,
@@ -205,6 +303,7 @@ export default function SourcesPage() {
             source.id === sourceId ? { ...source, enabled } : source
           )
       )
+      if (!quiet && enabled) void refreshChecks()
       if (!quiet)
         toast.success(
           `${sources.find((source) => source.id === sourceId)?.name || sourceId} ${enabled ? "enabled" : "disabled"}`
@@ -227,7 +326,12 @@ export default function SourcesPage() {
   const needle = search.trim().toLowerCase()
   const statusMatches = sources.filter(
     (source) =>
-      (status === "all" || source.enabled === (status === "enabled")) &&
+      (status === "all" ||
+        (status === "enabled" && source.enabled) ||
+        (status === "disabled" && !source.enabled) ||
+        (status === "review" && needsReview(source)) ||
+        (status === "unchecked" && checks && !checks.rows.get(source.id)?.last_probe_at) ||
+        (status === "manual" && checks?.rows.get(source.id)?.manual_override)) &&
       (!needle ||
         `${source.name} ${source.description}`.toLowerCase().includes(needle))
   )
@@ -245,6 +349,7 @@ export default function SourcesPage() {
       if (workspace !== getActiveWorkspace()) break
       if (await handleToggle(source.id, true, true)) succeeded++
     }
+    if (succeeded) void refreshChecks()
     setBulkBusy(false)
     setConfirmAll(false)
     if (workspace !== getActiveWorkspace()) return
@@ -281,6 +386,8 @@ export default function SourcesPage() {
   const renderSource = (source: Source) => {
     const IconComponent = ICON_MAP[source.icon] || Database
     const busy = toggling.has(source.id)
+    const check = checks?.rows.get(source.id)
+    const label = checks && checkLabel(check, checks.enforce)
     const name = (
       <>
         <SourceLogo id={source.id} fallback={IconComponent} />
@@ -289,21 +396,49 @@ export default function SourcesPage() {
     )
     return (
       <li key={source.id} className="source-row">
-        {source.description ? (
-          <details>
-            <summary className="source-name">
-              {name}<ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-            </summary>
-            <p className="pb-3 text-xs text-muted-foreground break-words">{source.description}</p>
-          </details>
-        ) : <div className="source-name">{name}</div>}
+        <details>
+          <summary className="source-name">
+            {name}
+            <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            {check && (
+              <span className="ml-auto text-right text-xs text-muted-foreground">
+                {label}{check.manual_override && " · Manual"}
+              </span>
+            )}
+          </summary>
+          <div className="space-y-1 pb-3 text-xs text-muted-foreground break-words">
+            {source.description && <p>{source.description}</p>}
+            {source.strategy === "registry" && <p>Web search, not a direct API.</p>}
+            {checks && !check && <p>{label}</p>}
+            {check?.last_probe_at && <p>
+              Last check: {checkTime(check.last_probe_at)} · {check.last_probe_at === check.last_outage_at
+                ? "Outage — inconclusive" : `${check.last_yield} search hits`}
+            </p>}
+            {check?.last_ok_at && <p>Last hit: {checkTime(check.last_ok_at)}</p>}
+            {check?.state === "auto_disabled" && <p>
+              Repeated empty searches. {checks?.enforce ? "Skipped during registry collection." : "Automatic skipping is off."}
+            </p>}
+            {check?.manual_override && <p>Manual override prevents automatic skipping.</p>}
+            {canManage && check && (check.manual_override || check.state !== "healthy") && (
+              <Button variant="outline" size="sm" disabled={busy || bulkBusy || health.isFetching}
+                onClick={() => void resetCheck(source)}>Reset checks</Button>
+            )}
+          </div>
+        </details>
         <Switch
           id={`source-${source.id}`}
           aria-label={`${source.name} data source`}
           aria-busy={busy || undefined}
           disabled={!canManage || busy || bulkBusy || query.isFetching}
           checked={source.enabled}
-          onCheckedChange={(checked) => void handleToggle(source.id, checked)}
+          onCheckedChange={async (checked) => {
+            if (checked && !await confirm({
+              title: `Enable ${source.name} for all workspaces?`,
+              description: "Future jobs may send queries to external services. Enabling a registry source overrides automatic skipping.",
+              confirmLabel: "Enable source"
+            })) return
+            void handleToggle(source.id, checked)
+          }}
         />
       </li>
     )
@@ -350,6 +485,9 @@ export default function SourcesPage() {
             <option value="all">All</option>
             <option value="enabled">Enabled</option>
             <option value="disabled">Disabled</option>
+            <option value="review" disabled={!checks}>Needs review</option>
+            <option value="unchecked" disabled={!checks}>Not checked</option>
+            <option value="manual" disabled={!checks}>Manual override</option>
           </NativeSelect>
           {allCategories.length > 1 && (
             <NativeSelect
@@ -375,6 +513,30 @@ export default function SourcesPage() {
         </div>
       )}
       <div className="sources-scroll">
+        {showControls && (
+          <SectionDisclosure label={
+            <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <Activity className="size-4" aria-hidden="true" />
+              {checks ? `Search checks ${checks.scheduled ? "on" : "off"} · ${reviewed} checked · ${flagged} flagged`
+                : health.isError ? "Search checks unavailable" : "Loading search checks…"}
+            </span>
+          }>
+            <div className="space-y-2 pb-3 text-xs text-muted-foreground break-words">
+              <p>Switches apply to all workspaces. Enabled sources are eligible, not guaranteed to run.</p>
+              {checks && <>
+                <p>Scheduled checks send sample queries to search services, including for disabled registry sources. Hits are search results, not verified leads.</p>
+                <p>Automatic skipping: {checks.enforce ? "on" : "off"}. {checks.scheduled ? "" :
+                  "To schedule checks, set SOURCE_HEALTH_ENABLED=1 on the server."}</p>
+              </>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" disabled={health.isFetching}
+                  onClick={() => void health.refetch()}>Reload status</Button>
+                {checks && <Button variant="outline" size="sm" disabled={health.isFetching || bulkBusy || toggling.size > 0}
+                  onClick={exportReport}>Download report</Button>}
+              </div>
+            </div>
+          </SectionDisclosure>
+        )}
         {query.isPending ? (
           <ViewState kind="loading" title="Loading data sources…" />
         ) : query.isError ? (
@@ -447,7 +609,7 @@ export default function SourcesPage() {
               {bulkBusy ? "Enabling sources…" : `Enable ${disabledSources.length} matching sources?`}
             </DialogTitle>
             <DialogDescription>
-              Future jobs can use these sources. Credentials and provider limits still apply.
+              Applies to all workspaces. Future jobs may send queries to external services. Enabling registry sources overrides automatic skipping.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">

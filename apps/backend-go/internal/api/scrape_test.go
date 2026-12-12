@@ -505,6 +505,16 @@ func scrapeGet(h http.HandlerFunc, target string) *httptest.ResponseRecorder {
 	return rec
 }
 
+func TestPrivateSearchDisablesExternalDocumentCatalogs(t *testing.T) {
+	h := newScrapeRoutes(Deps{Limiter: frozenLimiter(), Getenv: func(k string) string {
+		return map[string]string{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": "https://search.example"}[k]
+	}})
+	rec := scrapeGet(h.unified, "/api/v2/search/unified?q=confidential&sources=arxiv")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "search policy") || strings.Contains(rec.Body.String(), "confidential") {
+		t.Fatalf("document search not refused privately: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestUnifiedHandler(t *testing.T) {
 	snippet := "snip"
 	year := 2020

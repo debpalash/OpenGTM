@@ -2,6 +2,7 @@ import { createBrowserRouter, RouterProvider, Outlet, Routes, Route, Navigate, L
 import { Fragment, lazy, Suspense, useState, useEffect } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { setNavigator } from "@/lib/notify"
+import { clearSSORecipe, loginReturnPath, ssoRecipePath } from "@/lib/login-return"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { DialogProvider } from "@/components/dialog-provider"
 import { RouteError } from "@/components/route-error"
@@ -235,8 +236,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading, activeWorkspaceId, setupRequired } = useAuth()
   const location = useLocation()
   if (loading) return <FullScreenSpinner />
-  if (!user && setupRequired) return <Navigate to="/setup" replace />
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
+  if (!user) return <Navigate to={setupRequired ? "/setup" : "/login"} replace state={{ from: location.pathname + location.search + location.hash }} />
   if (!activeWorkspaceId) return <FullScreenSpinner label="Loading workspace…" />
   return <Fragment key={activeWorkspaceId}>{children}</Fragment>
 }
@@ -245,12 +245,15 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 function LoginRoute() {
   const { user, loading, setupRequired } = useAuth()
   const location = useLocation()
+  const [ssoRecipe] = useState(() => ssoRecipePath(location.hash))
+  useEffect(() => { if (ssoRecipe) clearSSORecipe() }, [ssoRecipe])
   if (loading) return <FullScreenSpinner />
+  const from = ssoRecipe ?? loginReturnPath(location.state)
   // A stored session confirmed after this page was shown (the server came back
   // into reach) needs no password: continue to where the visitor was going.
-  if (user) return <Navigate to={(location.state as { from?: string } | null)?.from || "/overview"} replace />
-  if (setupRequired) return <Navigate to="/setup" replace />
-  return <LoginPage />
+  if (user) return <Navigate to={from} replace />
+  if (setupRequired) return <Navigate to="/setup" replace state={{ from }} />
+  return <LoginPage from={from} />
 }
 
 // A data router lets editors block Back/Forward and application navigation

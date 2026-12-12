@@ -1,0 +1,96 @@
+---
+import Workbench from '../../layouts/Workbench.astro';
+import CopyText from '../../components/CopyText.astro';
+import { recipes } from '../../../../backend-go/internal/wbregistry/registry.json';
+
+export function getStaticPaths() {
+  return recipes.items.map(recipe => ({ params: { slug: recipe.slug }, props: { recipe } }));
+}
+interface Props { recipe: typeof recipes.items[number] }
+const { recipe } = Astro.props;
+interface Step {
+  name: string;
+  type: string;
+  waterfall?: string[];
+  condition?: string;
+  provider?: string;
+  destination?: string;
+  channels?: { explicit_sources: string[] };
+  formula?: string;
+  prompt?: string;
+}
+const columns: Step[] = recipe.workbook.columns;
+const outputs = columns.flatMap(column => column.destination ? [column.destination] : []);
+---
+<Workbench title={recipe.name} description={recipe.description}>
+  <a href="/playbooks/">← Playbooks</a>
+  <h1>{recipe.name}</h1>
+  <details><summary>Overview</summary>{recipe.description}</details>
+  <div class="split">
+    <section aria-label="Workbook steps">
+      <h2>Columns · {columns.length}</h2>
+      <ol>
+        {columns.map(column => (
+          <li>
+            <div class="actions"><h3>{column.name}</h3><span class="eyebrow">{column.type === 'lead_field' ? 'input' : column.type.replaceAll('_', ' ')}</span></div>
+            {column.waterfall && <p>{column.waterfall.join(' → ')}</p>}
+            {column.condition && <p>If <code>{column.condition}</code></p>}
+            {column.provider && <p>{column.provider}</p>}
+            {column.destination && <p>→ {column.destination}</p>}
+            {column.channels && <p>{column.channels.explicit_sources.join(', ')}</p>}
+            {column.formula && <code>{column.formula}</code>}
+            {column.prompt && <details><summary>Prompt</summary><p>{column.prompt}</p></details>}
+          </li>
+        ))}
+      </ol>
+    </section>
+    <div class="stack">
+      <section class="panel stack">
+        <h2>Open in OpenGTM</h2>
+        {outputs.length > 0 && <p><strong>Check before running: {outputs.join(', ')}.</strong></p>}
+        <form class="stack" id="open" data-slug={recipe.slug}>
+          <label>Server<input type="url" required id="server" autocomplete="off" placeholder="https://gtm.example.com" /></label>
+          <p role="alert" id="error"></p>
+          <div class="actions">
+            <button class="primary" type="submit">Review →</button>
+            <a href="/getting-started/quickstart/">Install</a>
+          </div>
+        </form>
+        <p class="hint">Preview only. Runs may cost money.</p>
+        <details><summary>Server help</summary>Use HTTPS or local HTTP (http://localhost:3000). Your server uses its installed recipe. On older versions, search Templates by name.</details>
+      </section>
+      <section class="stack panel">
+        <input id="public-url" type="hidden" />
+        <div class="actions">
+          <CopyText target="public-url" label="Copy link" />
+          <a href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(recipe, null, 2))}`} download={`${recipe.slug}.json`}>Download JSON</a>
+        </div>
+        <p class="hint">Recipe only. No rows or keys.</p>
+      </section>
+    </div>
+  </div>
+</Workbench>
+<style>
+  h1 { margin: 1rem 0 .5rem; }
+  .split { margin-top: 1.5rem; }
+  ol { padding-left: 1.6rem; }
+  li { padding: .7rem .3rem; border-top: 1px solid var(--og-line); overflow-wrap: anywhere; }
+  h3 { margin: .25rem 0; }
+  li::marker, code { font: .88rem var(--sl-font-mono); }
+  details p { white-space: pre-wrap; }
+</style>
+<script>
+  import { recipeDestination } from '../../lib/workspace';
+  const form = document.querySelector<HTMLFormElement>('#open')!;
+  document.querySelector<HTMLInputElement>('#public-url')!.value = new URL(`/playbooks/${form.dataset.slug}/`, location.origin).href;
+  const server = document.querySelector<HTMLInputElement>('#server')!;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const destination = recipeDestination(server.value, form.dataset.slug!);
+    if (destination) location.assign(destination);
+    else {
+      document.getElementById('error')!.textContent = 'Enter just the HTTPS server address or a local HTTP address.';
+      server.focus();
+    }
+  };
+</script>

@@ -38,10 +38,13 @@ export function RecordImportDialog({
   const task = useImportTask(kind, onImported, onClose)
   const id = useId()
   const title = useRef<HTMLHeadingElement>(null),
+    body = useRef<HTMLDivElement>(null),
     previousStep = useRef(task.step)
   useLayoutEffect(() => {
-    if (previousStep.current !== task.step)
+    if (previousStep.current !== task.step) {
+      body.current?.scrollTo(0, 0)
       title.current?.focus({ preventScroll: true })
+    }
     previousStep.current = task.step
   }, [task.step])
   const steps = ["Choose file", "Map columns", "Review", "Results"]
@@ -86,7 +89,7 @@ export function RecordImportDialog({
             </li>
           ))}
         </ol>
-        <div className="record-import-body" aria-busy={task.busy}>
+        <div ref={body} className="record-import-body" aria-busy={task.busy}>
           {task.recovery && !task.complete && (
             <div className="record-import-recovery">
               <strong>Check your last batch</strong>
@@ -137,6 +140,26 @@ export function RecordImportDialog({
                   }}
                 />
               </label>
+              {task.profile && (
+                <div role="status" className="record-import-hint">
+                  <strong>
+                    File check · {task.profile.rows.toLocaleString()} {task.profile.rows === 1 ? "row" : "rows"} ·{" "}
+                    {task.profile.columns.size} {task.profile.columns.size === 1 ? "column" : "columns"}
+                    {task.profile.emptyColumns > 0 && ` · ${task.profile.emptyColumns} empty`}
+                  </strong>
+                  <p>Your server inspects the file when you first choose Map columns. Nothing is imported yet.</p>
+                  {task.profile.possibleDelimiterMismatch && (
+                    <p className="record-import-warning">
+                      Expected more than one column? Save a comma-separated CSV instead of using tabs or semicolons.
+                    </p>
+                  )}
+                  {task.profile.markers > 0 && (
+                    <p className="record-import-warning">
+                      {task.profile.markers.toLocaleString()} possible export {task.profile.markers === 1 ? "error" : "errors"} (such as [object Object] or #REF!). Expand nested fields in Clay and export again, or review the columns next.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="record-import-field">
                 <label htmlFor={`${id}-source`}>Source table name</label>
                 <Input
@@ -154,18 +177,21 @@ export function RecordImportDialog({
               </div>
             </>
           )}
-          {task.step === 1 && task.inspection && (
+          {task.step === 1 && task.profile && task.plan && (
             <ColumnMapping
-              inspection={task.inspection}
+              profile={task.profile}
+              plan={task.plan}
               mapping={task.mapping}
               kind={kind}
               disabled={task.busy || task.locked}
               onChange={task.setTarget}
             />
           )}
-          {(task.step === 2 || task.complete) && task.result && (
+          {(task.step === 2 || task.complete) && task.result && task.matches && (
             <ImportReview
               result={task.result}
+              plan={task.plan}
+              matches={task.matches}
               complete={task.complete}
               filename={task.filename}
               source={task.request.source}
@@ -173,6 +199,17 @@ export function RecordImportDialog({
               onOpenRecord={onOpenRecord}
               onSelectImported={onSelectImported}
             />
+          )}
+          {task.step === 2 && task.needsReview && !!task.result?.imported && (
+            <label className="import-acknowledgement">
+              <input
+                type="checkbox"
+                checked={task.acknowledged}
+                disabled={task.busy}
+                onChange={(event) => task.setAcknowledged(event.target.checked)}
+              />
+              I reviewed the warnings and want to import the accepted rows.
+            </label>
           )}
           {task.storageError && (
             <p role="status" className="record-import-warning">
@@ -204,6 +241,8 @@ export function RecordImportDialog({
               </>
             ) : task.complete ? (
               "Import confirmed"
+            ) : task.step === 2 && task.needsReview && task.result?.imported && !task.acknowledged ? (
+              "Review warnings and check the box"
             ) : (
               task.filename || "No file selected"
             )}
@@ -235,7 +274,7 @@ export function RecordImportDialog({
             )}
             {task.step === 1 && (
               <Button
-                disabled={task.busy || task.issueCount > 0}
+                disabled={task.busy || !task.plan || task.plan.blocked}
                 onClick={() => void task.preview()}
               >
                 Validate rows
@@ -244,7 +283,7 @@ export function RecordImportDialog({
             )}
             {task.step === 2 && (
               <Button
-                disabled={task.busy || !task.result?.imported}
+                disabled={task.busy || !task.canCommit}
                 onClick={() => void task.commit()}
               >
                 Import {task.result?.imported.toLocaleString()}{" "}

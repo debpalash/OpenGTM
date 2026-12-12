@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('openGTMDesktop', {
   protectSession: (server, token) => ipcRenderer.sendSync('opengtm:session', 'protect', server, token),
   restoreSession: (server, ciphertext) => ipcRenderer.sendSync('opengtm:session', 'restore', server, ciphertext),
   openWorkspaceMenu: () => ipcRenderer.invoke('opengtm:workspace-menu'),
+  openListCleaner: () => ipcRenderer.invoke('opengtm:clean-csv'),
   onQuickChat: callback => {
     const listener = () => callback()
     ipcRenderer.on('opengtm:quick-chat', listener)

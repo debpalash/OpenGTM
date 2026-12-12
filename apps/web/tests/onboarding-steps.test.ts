@@ -1,13 +1,16 @@
 import { beforeEach, expect, test } from "bun:test"
 import type { OnboardingState, StepId } from "../src/features/onboarding/onboarding-client"
+import type { RecordOverview } from "../src/lib/record-overview"
 import {
   DISMISS_KEY,
   buildSteps,
   describeChange,
+  nextTask,
   progressLabel,
   readDismissed,
   sampleLoadedMessage,
   showChecklist,
+  withRecordProgress,
   writeDismissed
 } from "../src/features/onboarding/onboarding-steps"
 
@@ -27,21 +30,56 @@ test("progress is text, not colour", () => {
   expect(progressLabel(make([]))).toBe("0 of 4 done")
 })
 
-test("records precede provider setup without changing the server state", () => {
+const overview: RecordOverview = {
+  companies: 0, people: 0, people_with_email: 0, verified_emails: 0, companies_needing_domain: 0,
+  running_workbooks: 0, failed_workbooks: 0, workbooks: [], imports: [], sampled_at: "2026-10-20T09:00:00Z"
+}
+const batch = { source: "import:targets", imported: 3, rejected: 0, created_at: overview.sampled_at }
+
+test("records from a CSV count once, even without a workbook or legacy lead", () => {
   const state = make([])
-  const steps = buildSteps(state)
-  expect(steps.map((s) => s.id)).toEqual(["data", "llm_provider", "data_source", "enrichment"])
-  expect(state.steps[0].id).toBe("llm_provider")
-  for (const step of steps) {
-    expect(step.title.length).toBeGreaterThan(0)
-  }
+  const summary = { ...overview, people: 3, imports: [batch] }
+  const progress = withRecordProgress(state, summary)
+  expect(progressLabel(progress)).toBe("1 of 4 done")
+  expect(describeChange(state, progress)).toBe("Add records: done. 1 of 4 done.")
+  expect(withRecordProgress(progress, summary).done_count).toBe(1)
+  expect(nextTask(progress, summary, false)?.actions).toEqual([
+    { kind: "link", label: "Review people", to: "/people?sort=updated" }
+  ])
+  expect(withRecordProgress(state, { ...overview, imports: [batch] }).done_count).toBe(0)
 })
 
-test("each open step has one place to go; done steps have none", () => {
+test("a failed import offers a retry without claiming a saved list", () => {
+  const summary = { ...overview, imports: [{ ...batch, imported: 0, rejected: 3 }] }
+  const state = withRecordProgress(make([]), summary)
+  expect(state.done_count).toBe(0)
+  expect(nextTask(state, summary, false)?.actions[0]).toMatchObject({ to: "/companies?import=1" })
+})
+
+test("an import remains reachable alongside the sample and both record types", () => {
+  const state = make(["data"], "sample")
+  const summary = { ...overview, companies: 2, people: 3, imports: [batch] }
+  expect(nextTask(state, summary, false)?.actions).toEqual([
+    { kind: "link", label: "Review companies", to: "/companies?sort=updated" },
+    { kind: "link", label: "Review people", to: "/people?sort=updated" }
+  ])
+})
+
+test("sample results never hand off to credentials, even after enrichment", () => {
+  const state = make(["data", "enrichment"], "my/sample")
+  const book = { id: "my/sample", name: "Sample", status: "completed_with_errors", total_rows: 25, completed_rows: 20, updated_at: null }
+  const task = nextTask(state, { ...overview, workbooks: [book] }, false)
+  expect(task?.title).toContain("Run history")
+  expect(task?.actions).toEqual([{ kind: "link", label: "Continue sample workbook", to: "/workbooks/my%2Fsample" }])
+  expect(nextTask(state, { ...overview, workbooks: [{ ...book, status: "complete" }] }, false)?.title).toContain("Export selected")
+})
+
+test("the checklist keeps optional setup available without leading with settings", () => {
   const steps = buildSteps(make(["llm_provider"]))
-  expect(steps[1].actions).toEqual([])
-  expect(steps[2].actions).toEqual([{ kind: "link", label: "Open data sources", to: "/sources" }])
-  expect(buildSteps(make([]))[1].actions).toEqual([
+  expect(steps[0].id).toBe("data")
+  expect(steps.find(step => step.id === "llm_provider")?.actions).toEqual([])
+  expect(steps.find(step => step.id === "data_source")?.actions).toEqual([{ kind: "link", label: "Open data sources", to: "/sources" }])
+  expect(buildSteps(make([])).find(step => step.id === "llm_provider")?.actions).toEqual([
     { kind: "link", label: "Open AI provider settings", to: "/settings?tab=providers" }
   ])
 })
@@ -52,12 +90,11 @@ test("the data step offers an import and the sample, then the sample workbook on
     { kind: "sample", label: "Load sample workbook" },
     { kind: "link", label: "Import a CSV", to: "/companies?import=1" }
   ])
-  const after = buildSteps(make([], "sample-abc"))
-  expect(after[0].actions[0]).toEqual({ kind: "link", label: "Open sample workbook", to: "/workbooks/sample-abc" })
-  const resume = buildSteps(make(["data", "data_source"], "sample-abc")).find(step => !step.done)
+  const after = withRecordProgress(make([], "sample-abc"), overview)
+  const resume = buildSteps(after).find(step => !step.done)
   expect(resume?.id).toBe("enrichment")
   expect(resume?.actions).toEqual([{ kind: "link", label: "Continue sample workbook", to: "/workbooks/sample-abc" }])
-  expect(buildSteps(make([]))[3].actions).toEqual([{ kind: "link", label: "Open workbooks", to: "/workbooks" }])
+  expect(buildSteps(make([])).find(step => step.id === "enrichment")?.actions).toEqual([{ kind: "link", label: "Open workbooks", to: "/workbooks" }])
 })
 
 test("changes are described for the live region, and unchanged state is silent", () => {

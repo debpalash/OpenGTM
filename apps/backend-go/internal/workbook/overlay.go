@@ -71,6 +71,9 @@ func (w cellWrite) overlayCell() map[string]any {
 	if v, ok := w.Meta["verify"].(map[string]any); ok && manifest.PyTruthy(v["status"]) {
 		cell["verify_status"] = v["status"]
 	}
+	if confidence, ok := w.Meta["email_confidence"].(string); ok {
+		cell["email_confidence"] = confidence
+	}
 	if w.Provenance != nil {
 		cell["provenance"] = *w.Provenance
 	}

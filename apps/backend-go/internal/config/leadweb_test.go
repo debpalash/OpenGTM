@@ -11,7 +11,7 @@ func TestLeadwebDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.SearchBackends != "duckduckgo, google, bing, brave, mojeek, yahoo" || !slices.Equal(s.SearchAttemptOrder, []string{"direct", "proxy"}) ||
+	if s.SearchBackends == "" || !slices.Equal(s.SearchAttemptOrder, []string{"direct", "proxy"}) ||
 		!slices.Equal(s.FallbackOrder, []string{"serpapi", "bing", "google_cse", "brave", "serpingapi", "serply", "firecrawl", "keenable"}) ||
 		s.DDGSTimeout != 10*time.Second || s.EngineTimeout != 10*time.Second || !s.CacheEnabled || s.CacheTTL != 600*time.Second ||
 		s.CacheEmptyTTL != 60*time.Second || s.CacheMaxEntries != 2000 || !s.BackoffEnabled || s.BackoffBase != 15*time.Second ||
@@ -38,9 +38,26 @@ func TestLeadwebOverrides(t *testing.T) {
 		s.ProxyList.Reveal() != "1.1.1.1:80" || !s.SearxDisabled || s.SearxPoolURL != "http://p:1" || s.GMapsScraperURL != "http://gmaps:8080" {
 		t.Fatalf("overrides: %+v", s)
 	}
-	for _, bad := range []map[string]string{{"DDGS_TIMEOUT": "x"}, {"SEARCH_CACHE_MAX_ENTRIES": "1.5"}, {"SEARCH_CACHE_ENABLED": "maybe"}, {"SEARCH_ENGINE_TIMEOUT": "-1"}} {
+	for _, bad := range []map[string]string{{"DDGS_TIMEOUT": "x"}, {"SEARCH_CACHE_MAX_ENTRIES": "1.5"}, {"SEARCH_CACHE_ENABLED": "maybe"}, {"SEARCH_ENGINE_TIMEOUT": "-1"}, {"SEARCH_BACKENDS": " , "}} {
 		if _, err := LeadwebFrom(func(k string) string { return bad[k] }); err == nil {
 			t.Errorf("%v accepted", bad)
+		}
+	}
+}
+
+func TestRestrictedSearchRejectsAmbiguousRouting(t *testing.T) {
+	for _, bad := range []map[string]string{
+		{"SEARCH_SEARX_ONLY": "true"},
+		{"SEARCH_SEARX_ONLY": "maybe"},
+		{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": "https://search.example", "SEARXNG_DISABLE": "1"},
+		{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": "file:///local"},
+		{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": "https://user:private@search.example"},
+		{"SEARCH_SEARX_ONLY": "true", "SEARXNG_URL": "https://search.example/?key=private"},
+		{"SEARCH_ATTEMPT_ORDER": "proxxy"},
+		{"SEARCH_ATTEMPT_ORDER": " , "},
+	} {
+		if _, err := LeadwebFrom(func(k string) string { return bad[k] }); err == nil {
+			t.Errorf("accepted ambiguous routing: %v", bad)
 		}
 	}
 }

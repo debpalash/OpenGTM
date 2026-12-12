@@ -169,7 +169,7 @@ for (const device of [{ name: "desktop", use: {} }, { name: "390×844 phone", us
       await page.reload()
       await expect(page.getByText("Unsaved edits", { exact: true })).toBeVisible()
       await openSequence(page)
-      await expect(page.getByText(/You have unsaved edits to this draft on this device/)).toBeVisible()
+      await expect(page.getByRole("status").filter({ hasText: /unsaved edits on this device only/i })).toBeVisible()
       await page.getByRole("button", { name: "Resume editing", exact: true }).click()
       await expect(body(page)).toHaveValue("My offline edit")
       await expect(editor(page)).toContainText("Restored your unsaved edits from this device")

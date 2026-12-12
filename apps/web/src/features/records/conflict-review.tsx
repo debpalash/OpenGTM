@@ -55,8 +55,8 @@ export function RecordConflictReview({
     >
       <h2 id="record-conflict-title">Review changes before saving</h2>
       <p role="status">
-        The record changed from version {baseline.version} to {latest.version}.
-        Your draft is kept. Choose a value wherever both versions changed.
+        Version {baseline.version} → {latest.version}. Your draft is intact.
+        Choose which changes to keep.
       </p>
       {rows.map((row) => (
         <article key={row.key} className="record-conflict-field">
@@ -103,15 +103,14 @@ export function RecordConflictReview({
           ) : (
             <p className="record-conflict-outcome">
               {row.mineChanged
-                ? "Your change is retained."
-                : "The current shared value is retained."}
+                ? "Keeping your change."
+                : "Keeping the shared value."}
             </p>
           )}
         </article>
       ))}
       <p className="record-tab-description">
-        Continuing prepares a draft against version {latest.version}. Nothing is
-        saved until you choose Save shared record.
+        Changes stay in your draft until you choose Save shared record.
       </p>
       <div className="record-conflict-actions">
         <Button variant="outline" onClick={onCancel}>

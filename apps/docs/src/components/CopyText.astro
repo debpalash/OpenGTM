@@ -1,0 +1,47 @@
+---
+interface Props { label: string; target: string }
+const { label, target } = Astro.props;
+---
+<copy-text>
+  <button type="button" data-target={target}>{label}</button>
+  <small role="status"></small>
+  <input hidden readonly aria-label={`${label} manually`} />
+</copy-text>
+<script>
+  class CopyText extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button')!;
+      const feedback = this.querySelector('small')!;
+      const fallback = this.querySelector('input')!;
+      button.onclick = async () => {
+        const field = document.getElementById(button.dataset.target!) as HTMLInputElement | HTMLTextAreaElement;
+        const text = field.value;
+        if (!text.trim()) {
+          feedback.textContent = 'Nothing to copy.';
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          feedback.textContent = 'Copied';
+        } catch {
+          if (field.type === 'hidden') {
+            fallback.hidden = false;
+            fallback.value = text;
+          }
+          const selection = field.type === 'hidden' ? fallback : field;
+          selection.focus();
+          selection.select();
+          feedback.textContent = 'Select Copy on your device.';
+        }
+      };
+      this.addEventListener('focusout', event => {
+        if (!this.contains(event.relatedTarget as Node | null)) {
+          feedback.textContent = '';
+          fallback.hidden = true;
+          fallback.value = '';
+        }
+      });
+    }
+  }
+  customElements.define('copy-text', CopyText);
+</script>

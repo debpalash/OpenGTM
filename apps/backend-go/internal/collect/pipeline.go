@@ -81,14 +81,19 @@ type Job struct {
 }
 
 type job struct {
-	r      *Runner
-	id     string
-	ws     string
-	query  string
-	llm    LLM
-	ledger Ledger
-	store  Store
-	em     Emitter
+	r              *Runner
+	id             string
+	ws             string
+	query          string
+	llm            LLM
+	ledger         Ledger
+	store          Store
+	em             Emitter
+	healthDisabled map[string]bool
+}
+
+func (j *job) sourceEnabled(ctx context.Context, id string) bool {
+	return !j.healthDisabled[id] && j.r.Sources.Enabled(ctx, id)
 }
 
 func (j *job) emit(typ string, fields ...any) {
@@ -204,8 +209,8 @@ func (j *job) run(ctx context.Context) error {
 	}
 	j.emit("job_started", "job_id", j.id, "query", j.query, "message", "🚀 Starting collection: '"+j.query+"'")
 	j.llm = j.r.NewLLM()
-	src := j.r.Sources
-	on := func(id string) bool { return src.Enabled(ctx, id) }
+	j.healthDisabled = j.r.Sources.HealthDisabled(ctx)
+	on := func(id string) bool { return j.sourceEnabled(ctx, id) }
 	noop := func(context.Context) []*Lead { return nil }
 	pick := func(ok bool, f func(context.Context) []*Lead) func(context.Context) []*Lead {
 		if ok {
@@ -213,16 +218,20 @@ func (j *job) run(ctx context.Context) error {
 		}
 		return noop
 	}
+	directories := on("directories")
+	boards, reviews := on("job_boards"), on("ambitionbox")
 	tasks := []strategy{
 		{"maps", pick(IsLocationQuery(j.query) && on("google_maps"), j.searchMaps)},
 		{"web", pick(on("duckduckgo"), j.searchAndScrape)},
-		{"directories", pick(on("directories"), j.searchDirectories)},
-		{"linkedin", pick(on("linkedin"), j.searchLinkedin)},
-		{"job_boards", pick(on("job_boards"), j.searchJobBoards)},
-		{"review_sites", pick(on("ambitionbox"), j.searchReviewSites)},
+		{"directories", pick(directories, j.searchDirectories)},
+		{"linkedin", pick(on("linkedin") && on("linkedin_companies"), j.searchLinkedin)},
+		{"job_boards", pick(boards, j.searchJobBoards)},
+		{"review_sites", pick(reviews, j.searchReviewSites)},
 	}
-	if on("directories") {
-		tasks = append(tasks, strategy{"registry_sources", j.searchRegistrySources})
+	if directories {
+		tasks = append(tasks, strategy{"registry_sources", func(ctx context.Context) []*Lead {
+			return j.searchRegistrySources(ctx, boards, reviews)
+		}})
 	}
 	j.progress("parallel", fmt.Sprintf("⚡ Running %d strategies in parallel...", len(tasks)))
 	stageIDs := make([]int64, len(tasks))

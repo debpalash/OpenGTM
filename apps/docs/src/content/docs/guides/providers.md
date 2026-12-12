@@ -83,7 +83,7 @@ workers while it polls, so put them last in a waterfall (see
 | `crosslinked`, `decision_maker` | decision makers, contact person and title |
 | `tech_stack` | technologies (needs `TECH_STACK_WEBSITE_FETCH_ENABLED=1`) |
 | `ats_hiring`, `jobspy` | hiring signals, open roles, technologies |
-| `wikidata`, `gleif` | firmographics, legal entity and hierarchy (CC0) |
+| `wikidata`, `gleif` | firmographics, legal entity and hierarchy (CC0). Use the full legal name for GLEIF. A short name that matches multiple registry entries can return no match instead of a guessed identifier. |
 | `sec_edgar` | US filings, funding and executives (set `SEC_EDGAR_USER_AGENT`) |
 | `lead_scorer` | score and tier |
 | `company_size_heuristic` | company size inference (`COMPANY_SIZE_HEURISTIC_ENABLED=1`) |

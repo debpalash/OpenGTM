@@ -187,7 +187,7 @@ export default function AnalyticsPage() {
       <div className="px-4 py-5 space-y-4 max-w-6xl mx-auto">
 
         <PageHeader title="Analytics" />
-        {staleCount > 0 && <div className="overview-notice" role="alert">The latest refresh failed for {staleCount === 1 ? "one section" : `${staleCount} sections`}. Showing the last successful data, which may be out of date. <button type="button" onClick={retryFailed}>Retry</button></div>}
+        {staleCount > 0 && <div className="overview-notice" role="alert">Refresh failed. Showing older data for {staleCount} {staleCount === 1 ? "section" : "sections"}. <button type="button" onClick={retryFailed}>Retry</button></div>}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {hasCurrent && hasLegacy ? (
             <div role="group" aria-label="Analytics scope" className="flex items-center gap-1 pointer-coarse:*:min-h-11">
@@ -222,8 +222,8 @@ export default function AnalyticsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
 
           {/* Enrichment Coverage Gauges */}
-          <Panel title="Enrichment Coverage" icon={CheckCircle2} className="lg:col-span-3" badge={overview ? `${enrichRate}% avg` : undefined}>
-            <Region query={overviewQuery} label="Enrichment coverage" isEmpty={o => o.total_leads === 0} emptyHint="No leads yet. Coverage appears once leads are collected." loadingHeight="h-40">{(overview) => (
+          <Panel title="Coverage" icon={CheckCircle2} className="lg:col-span-3" badge={overview ? `${enrichRate}% avg` : undefined}>
+            <Region query={overviewQuery} label="Enrichment coverage" isEmpty={o => o.total_leads === 0} emptyHint="No leads" loadingHeight="h-40">{(overview) => (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-1">
                   <GaugeRing value={overview.enrichment.with_email} max={overview.enrichment.total} label="Email" color="var(--gtm-success)" />
@@ -251,8 +251,8 @@ export default function AnalyticsPage() {
           </Panel>
 
           {/* Pipeline Funnel */}
-          <Panel title="Pipeline Funnel" icon={Activity} className="lg:col-span-5" badge={pipeline ? `${funnelData.length} stages` : undefined}>
-            <Region query={pipelineQuery} label="Pipeline funnel" isEmpty={p => !Object.values(p.statuses).some(v => v > 0)} emptyHint="No leads in the pipeline yet. Stages fill in as leads are collected." loadingHeight="h-40">{() => (
+          <Panel title="Pipeline" icon={Activity} className="lg:col-span-5" badge={pipeline ? `${funnelData.length} stages` : undefined}>
+            <Region query={pipelineQuery} label="Pipeline funnel" isEmpty={p => !Object.values(p.statuses).some(v => v > 0)} emptyHint="No leads" loadingHeight="h-40">{() => (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={funnelData} layout="vertical" margin={{ left: 10, right: 10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -268,8 +268,8 @@ export default function AnalyticsPage() {
           </Panel>
 
           {/* Tier Distribution */}
-          <Panel title="Score Tiers" icon={Sparkles} className="lg:col-span-4">
-            <Region query={overviewQuery} label="Score tiers" isEmpty={o => !Object.values(o.tiers).some(v => v > 0)} emptyHint="No scored leads yet. Tiers fill in once leads are scored." loadingHeight="h-40">{() => (
+          <Panel title="Tiers" icon={Sparkles} className="lg:col-span-4">
+            <Region query={overviewQuery} label="Score tiers" isEmpty={o => !Object.values(o.tiers).some(v => v > 0)} emptyHint="No scored leads" loadingHeight="h-40">{() => (
               <div className="flex items-center gap-3">
                 <ResponsiveContainer width="50%" height={160}>
                   <PieChart>
@@ -305,8 +305,8 @@ export default function AnalyticsPage() {
 
         {/* ── Row 3: Trends (leads + scores) ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-          <Panel title="Lead Collection (30d)" icon={TrendingUp} badge={collection?.leads_by_day ? `${collection.leads_by_day.reduce((s, d) => s + d.count, 0)} total` : undefined}>
-            <Region query={collectionQuery} label="Lead collection" isEmpty={c => c.leads_by_day.length === 0} emptyHint="No leads collected in the last 30 days. Run a collection job to fill this." loadingHeight="h-40">{(collection) => (
+          <Panel title="Leads collected · 30d" icon={TrendingUp} badge={collection?.leads_by_day ? `${collection.leads_by_day.reduce((s, d) => s + d.count, 0)} total` : undefined}>
+            <Region query={collectionQuery} label="Lead collection" isEmpty={c => c.leads_by_day.length === 0} emptyHint="No leads" loadingHeight="h-40">{(collection) => (
               <ResponsiveContainer width="100%" height={160}>
                 <AreaChart data={collection.leads_by_day}>
                   <defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--gtm-chart-purple)" stopOpacity={0.3} /><stop offset="95%" stopColor="var(--gtm-chart-purple)" stopOpacity={0} /></linearGradient></defs>
@@ -320,8 +320,8 @@ export default function AnalyticsPage() {
             )}</Region>
           </Panel>
 
-          <Panel title="Score Distribution" icon={Target}>
-            <Region query={enrichmentQuery} label="Score distribution" isEmpty={e => e.score_distribution.length === 0} emptyHint="No scores yet. This fills in once leads are enriched and scored." loadingHeight="h-40">{() => (
+          <Panel title="Scores" icon={Target}>
+            <Region query={enrichmentQuery} label="Score distribution" isEmpty={e => e.score_distribution.length === 0} emptyHint="No scores" loadingHeight="h-40">{() => (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={scoreDist}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -337,8 +337,8 @@ export default function AnalyticsPage() {
 
         {/* ── Row 4: Cities + Source Quality ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-          <Panel title="Top Cities" icon={Globe} badge={enrichment?.by_city ? `${enrichment.by_city.length} cities` : undefined}>
-            <Region query={enrichmentQuery} label="Top cities" isEmpty={e => e.by_city.length === 0} emptyHint="No city data yet. Cities appear once collected leads include a location.">{(enrichment) => (
+          <Panel title="Top cities" icon={Globe} badge={enrichment?.by_city ? `${enrichment.by_city.length}` : undefined}>
+            <Region query={enrichmentQuery} label="Top cities" isEmpty={e => e.by_city.length === 0} emptyHint="No cities">{(enrichment) => (
               <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
                 {enrichment.by_city.slice(0, 12).map((c, i) => (
                   <div key={c.city} className="flex items-center gap-2 text-xs">
@@ -358,8 +358,8 @@ export default function AnalyticsPage() {
             )}</Region>
           </Panel>
 
-          <Panel title="Source Quality" icon={Layers} badge={sourceData.length ? `${sourceData.length} sources` : undefined}>
-            <Region query={enrichmentQuery} label="Source quality" isEmpty={e => e.source_quality.length === 0} emptyHint="No source data yet. This fills in as jobs collect leads.">{() => (
+          <Panel title="Source quality" icon={Layers} badge={sourceData.length ? `${sourceData.length}` : undefined}>
+            <Region query={enrichmentQuery} label="Source quality" isEmpty={e => e.source_quality.length === 0} emptyHint="No sources">{() => (
               <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
                 {sourceData.map((s, i) => (
                   <div key={s.source} className="flex items-center gap-2 text-xs">
@@ -382,9 +382,9 @@ export default function AnalyticsPage() {
 
         {/* ── Row 5: LLM Intelligence ── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-          <Panel title="LLM Token Usage (30d)" icon={Brain} className="lg:col-span-8"
+          <Panel title="LLM tokens · 30d" icon={Brain} className="lg:col-span-8"
             badge={llm?.total_tokens ? `${fmt(llm.total_tokens)} tokens · ${llm.total_calls} calls` : undefined}>
-            <Region query={llmQuery} label="LLM token usage" isEmpty={l => l.by_day.length === 0} emptyHint="No LLM calls in the last 30 days. Usage appears when AI columns or enrichment run." loadingHeight="h-40">{(llm) => (
+            <Region query={llmQuery} label="LLM token usage" isEmpty={l => l.by_day.length === 0} emptyHint="No calls" loadingHeight="h-40">{(llm) => (
               <ResponsiveContainer width="100%" height={140}>
                 <AreaChart data={llm.by_day}>
                   <defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--gtm-chart-teal)" stopOpacity={0.3} /><stop offset="95%" stopColor="var(--gtm-chart-teal)" stopOpacity={0} /></linearGradient></defs>
@@ -398,8 +398,8 @@ export default function AnalyticsPage() {
             )}</Region>
           </Panel>
 
-          <Panel title="LLM Providers" icon={Zap} className="lg:col-span-4">
-            <Region query={llmQuery} label="LLM providers" isEmpty={l => l.by_provider.length === 0} emptyHint="No provider usage yet.">{(llm) => (
+          <Panel title="LLM providers" icon={Zap} className="lg:col-span-4">
+            <Region query={llmQuery} label="LLM providers" isEmpty={l => l.by_provider.length === 0} emptyHint="No usage">{(llm) => (
               <div className="space-y-2">
                 {llm.by_provider.map(p => (
                   <div key={p.provider} className="flex items-center gap-2 text-xs">
@@ -414,8 +414,8 @@ export default function AnalyticsPage() {
         </div>
 
         {/* ── Row 6: Collection Jobs Trend ── */}
-          <Panel title="Jobs vs Leads (30d)" icon={Activity} badge={collection?.jobs_by_day?.length ? `avg ${avgLeadsPerJob.toFixed(1)} leads/job` : undefined}>
-            <Region query={collectionQuery} label="Jobs and leads" isEmpty={c => c.jobs_by_day.length === 0} emptyHint="No collection jobs in the last 30 days. Run a job to fill this.">{(collection) => (
+          <Panel title="Jobs vs. leads · 30d" icon={Activity} badge={collection?.jobs_by_day?.length ? `avg ${avgLeadsPerJob.toFixed(1)} leads/job` : undefined}>
+            <Region query={collectionQuery} label="Jobs and leads" isEmpty={c => c.jobs_by_day.length === 0} emptyHint="No jobs">{(collection) => (
               <ResponsiveContainer width="100%" height={140}>
               <BarChart data={collection.jobs_by_day}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -465,7 +465,7 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
         </div>
       ) : <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
         <Panel title={`Daily fills · ${act?.window_days ?? 30}d`} icon={TrendingUp} className="lg:col-span-8" >
-          {!act ? <Empty hint="Workbook activity is unavailable." /> : ran === 0 ? <Empty hint="No cells written." /> : (
+          {!act ? <Empty hint="Activity unavailable" /> : ran === 0 ? <Empty hint="No cells written" /> : (
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={days}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -479,7 +479,7 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
           )}
         </Panel>
         <Panel title="Providers" icon={Zap} className="lg:col-span-4" badge={providers.length ? `${providers.length}` : undefined}>
-          {!overview.providers ? <Empty hint="Provider activity is unavailable." /> : providers.length === 0 ? <Empty hint="No provider activity." /> : (
+          {!overview.providers ? <Empty hint="Activity unavailable" /> : providers.length === 0 ? <Empty hint="No activity" /> : (
             <div className="space-y-1.5">
               {providers.map(p => (
                 <div key={p.provider} className="flex items-center gap-2 text-xs">
@@ -493,9 +493,9 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
           )}
         </Panel>
       </div>}
-      <details className="analytics-data-tables"><summary>Breakdown and tables</summary><div>
+      <details className="analytics-data-tables"><summary>Breakdown</summary><div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Metric label="Companies" value={fmt(rec.companies)} icon={Database} sub={`${fmt(rec.companies_needing_domain)} need a domain`} />
+          <Metric label="Companies missing domains" value={fmt(rec.companies_needing_domain)} icon={Database} />
           <Metric label="Email coverage" value={`${rec.email_pct}%`} icon={Mail} sub={`${fmt(rec.people_with_email)} with email · ${rec.verified_pct}% verified`} />
           {act && <Metric label="Fill rate" value={`${act.fill_rate_pct}%`} icon={CheckCircle2} sub={`${act.workbooks_run} of ${act.workbooks} workbooks run`} />}
           {spend && <Metric label="All-time spend" value={usd(spend.total_usd)} icon={Zap} />}
@@ -507,7 +507,7 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
   )
 }
 
-function Empty({ hint = "No data available" }: { hint?: string }) {
+function Empty({ hint }: { hint: string }) {
   return (
     <div className="h-20 flex flex-col items-center justify-center gap-1 text-center">
       <Database className="size-4 text-muted-foreground/20" aria-hidden="true" />
@@ -539,4 +539,4 @@ function Region<T>({ query, label, isEmpty, emptyHint, loadingHeight = "h-20", c
   return <>{children(query.data as T)}</>
 }
 
-function AnalyticsTable({title,columns,rows,query}:{title:string;columns:string[];rows:(string|number)[][];query:{data:unknown;isError:boolean}}) { return <section><h2>{title}</h2>{rows.length?<table><caption className="sr-only">{title}</caption><thead><tr>{columns.map(column=><th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{row.map((value,column)=><td key={column}>{value}</td>)}</tr>)}</tbody></table>:<p>{query.data===undefined?(query.isError?"Unavailable: this data could not be loaded.":"Loading…"):"No series returned."}</p>}</section> }
+function AnalyticsTable({title,columns,rows,query}:{title:string;columns:string[];rows:(string|number)[][];query:{data:unknown;isError:boolean}}) { return <section><h2>{title}</h2>{rows.length?<table><caption className="sr-only">{title}</caption><thead><tr>{columns.map(column=><th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{row.map((value,column)=><td key={column}>{value}</td>)}</tr>)}</tbody></table>:<p>{query.data===undefined?(query.isError?"Could not load data.":"Loading…"):"No data"}</p>}</section> }

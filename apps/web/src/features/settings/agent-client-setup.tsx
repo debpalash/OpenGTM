@@ -7,11 +7,11 @@ import { toast } from "@/lib/notify"
 import { agentConfig, mcpEndpoint, toolsCommand } from "./agent-config.mjs"
 
 const clients = {
-  claude: { name: "Claude Code", location: "Merge this entry into your project’s .mcp.json." },
-  codex: { name: "Codex", location: "Add this table to your Codex config.toml." },
-  cursor: { name: "Cursor", location: "Merge this entry into your project’s .cursor/mcp.json." },
-  vscode: { name: "VS Code", location: "Merge this entry into .vscode/mcp.json." },
-  terminal: { name: "Terminal", location: "Run this command to list the tools available to your credential." }
+  claude: { name: "Claude Code", location: "Merge into the project’s .mcp.json." },
+  codex: { name: "Codex", location: "Add to Codex config.toml." },
+  cursor: { name: "Cursor", location: "Merge into .cursor/mcp.json." },
+  vscode: { name: "VS Code", location: "Merge into .vscode/mcp.json." },
+  terminal: { name: "Terminal", location: "List authorized tools:" }
 }
 type Client = keyof typeof clients
 
@@ -34,11 +34,11 @@ export function AgentClientSetup() {
   return <details className="rounded-md border p-3 text-sm">
     <summary className="cursor-pointer font-medium">Connect a client</summary>
     <div className="mt-3 grid gap-3">
-      {managedLocal ? <p>Uses the running OpenGTM engine on this Windows computer.</p> : <>
+      {managedLocal ? <p>Local Windows engine</p> : <>
         <label className="grid gap-1">MCP endpoint
           <Input type="url" value={endpoint} onChange={e => { setEndpoint(e.target.value); setCopyFailed(false) }} spellCheck={false} />
         </label>
-        <p className="text-muted-foreground">Connected to {origin}. Confirm the MCP URL with your server administrator. Self-hosted servers must enable the MCP gateway.</p>
+        <p className="text-muted-foreground">Server: {origin}. Verify the URL with your admin. Self-hosting requires the MCP gateway.</p>
         {error && <p role="alert">{error}</p>}
       </>}
       <div className="grid gap-1"><label htmlFor={clientId}>Client</label>
@@ -47,8 +47,8 @@ export function AgentClientSetup() {
           {Object.entries(clients).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
         </select>
       </div>
-      <p>Set <code>OPENGTM_MCP_TOKEN</code> in the environment that starts {client === "terminal" ? "your terminal command" : clients[client].name}.
-        {!window.openGTMDesktop?.agentCliPath && <> Put the OpenGTM CLI on that machine’s PATH.</>}</p>
+      <p>Set <code>OPENGTM_MCP_TOKEN</code> in the {clients[client].name} environment.
+        {!window.openGTMDesktop?.agentCliPath && <> Add the OpenGTM CLI to PATH.</>}</p>
       {snippet && <>
         <p>{clients[client].location}</p>
         <pre tabIndex={0} aria-label="Client setup" className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">{snippet}</pre>

@@ -1,5 +1,6 @@
 // The checklist step model: pure functions from the server state to what the card renders, plus the
 // dismissal flag. No React here so it is unit-testable.
+import type { RecordOverview } from "../../lib/record-overview"
 import type { OnboardingState, StepId } from "./onboarding-client"
 
 export type StepAction =
@@ -20,7 +21,65 @@ const titles: Record<StepId, string> = {
   enrichment: "Run enrichment"
 }
 
-/** Adding records needs no provider credentials. Offer that first even on a brand new server. */
+// The server checks workbooks and leads. A CSV can instead create only shared companies or people.
+// Count live records, not historical imports (which can be rejected or later deleted).
+export function withRecordProgress(state: OnboardingState, overview: RecordOverview): OnboardingState {
+  if ((!overview.companies && !overview.people && !overview.workbooks.length && !state.sample_workbook_id) ||
+      !state.steps.some(step => step.id === "data" && !step.done)) return state
+  const doneCount = state.done_count + 1
+  return {
+    ...state,
+    steps: state.steps.map(step => step.id === "data" ? { ...step, done: true } : step),
+    done_count: doneCount,
+    complete: doneCount === state.total
+  }
+}
+
+const importCSV = { kind: "link", label: "Import a CSV", to: "/companies?import=1" } as const
+const loadSample = { kind: "sample", label: "Load sample workbook" } as const
+
+/** The collapsed guide suggests work with saved data, not the first missing credential. */
+export function nextTask(state: OnboardingState, overview: RecordOverview, insideDemo: boolean): Pick<ChecklistStep, "title" | "actions"> | undefined {
+  const sample = state.sample_workbook_id
+  const latest = overview.imports[0]
+  if (insideDemo && overview.companies) {
+    return {
+      title: "Open a company’s Outreach brief to check its sources.",
+      actions: [{ kind: "link", label: "Review demo companies", to: "/companies" }]
+    }
+  }
+  if ((overview.companies || overview.people) && (latest || !sample)) {
+    const actions: StepAction[] = []
+    if (overview.companies) actions.push({ kind: "link", label: "Review companies", to: "/companies?sort=updated" })
+    if (overview.people) actions.push({ kind: "link", label: "Review people", to: "/people?sort=updated" })
+    return { title: "Select rows, then choose More → Create audience. No keys or sends.", actions }
+  }
+  const workbook = sample ? overview.workbooks.find(book => book.id === sample) : overview.workbooks[0]
+  const id = sample || workbook?.id
+  if (id) {
+    const status = workbook?.status
+    const title = status === "failed" || status === "completed_with_errors"
+      ? "Check Run history for errors before retrying."
+      : status === "running"
+        ? "A run is in progress. Check the rows as they fill."
+        : workbook?.total_rows === 0
+          ? "Use Import to add rows to the workbook."
+          : "Pick rows and choose Export selected for a CSV. No run needed."
+    return {
+      title,
+      actions: [{ kind: "link", label: sample ? "Continue sample workbook" : "Open workbook", to: `/workbooks/${encodeURIComponent(id)}` }]
+    }
+  }
+  // The other source of a completed data step is the leads table.
+  if (state.steps.some(step => step.id === "data" && step.done)) {
+    return { title: "Filter your saved leads to make a shortlist.", actions: [{ kind: "link", label: "Review leads", to: "/leads" }] }
+  }
+  if (latest && !latest.imported && latest.rejected) {
+    return { title: "No rows accepted. Fix the CSV and try again.", actions: [importCSV, loadSample] }
+  }
+}
+
+/** Expanded checklist. Credentials are never a prerequisite for reviewing saved data. */
 export function buildSteps(state: OnboardingState): ChecklistStep[] {
   const sample = state.sample_workbook_id
   const actions = (id: StepId): StepAction[] => {
@@ -30,12 +89,7 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
       case "data_source":
         return [{ kind: "link", label: "Open data sources", to: "/sources" }]
       case "data":
-        return [
-          sample
-            ? { kind: "link", label: "Open sample workbook", to: `/workbooks/${encodeURIComponent(sample)}` }
-            : { kind: "sample", label: "Load sample workbook" },
-          { kind: "link", label: "Import a CSV", to: "/companies?import=1" }
-        ]
+        return [loadSample, importCSV]
       case "enrichment":
         return [
           sample
@@ -44,10 +98,7 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
         ]
     }
   }
-  // The sample has keyless columns. A model is optional for exploring it.
-  const order: StepId[] = sample
-    ? ["data", "data_source", "enrichment", "llm_provider"]
-    : ["data", "llm_provider", "data_source", "enrichment"]
+  const order: StepId[] = ["data", "enrichment", "data_source", "llm_provider"]
   const ordered = [...state.steps].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   return ordered.map((step) => ({
     id: step.id,

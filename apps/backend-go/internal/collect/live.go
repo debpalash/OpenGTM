@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +31,13 @@ type LiveWeb struct {
 }
 
 func (l LiveWeb) Search(ctx context.Context, q string, n int) []leadweb.Hit {
-	return l.W.Search.Text(ctx, q, leadweb.SearchOptions{MaxResults: n, Workspace: l.WS})
+	hits := l.W.Search.Text(ctx, q, leadweb.SearchOptions{MaxResults: n, Workspace: l.WS})
+	// Some engines ignore site: altogether. Don't let an unrelated result
+	// become a directory lead, contact, or evidence for a company lookup.
+	if strings.Contains(q, "site:") {
+		return qualifyingHits(q, hits)
+	}
+	return hits
 }
 
 func (l LiveWeb) Fetch(ctx context.Context, url string, tier int, timeout time.Duration) (string, bool) {

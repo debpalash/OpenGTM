@@ -32,30 +32,32 @@ func NewSearx(cfg config.LeadwebSettings, hc *http.Client) *Searx {
 		timeout: cfg.SearxTimeout, hc: hc}
 }
 
-// Search returns the first non-empty hit list from the pool, then the direct
-// instance; nil when neither has results (or SEARXNG_DISABLE is set).
-func (s *Searx) Search(ctx context.Context, query string, maxResults int) []Hit {
+// Only an explicit results array is evidence of a completed search. A failed
+// engine set must not make source health record a zero or poison the empty cache.
+func (s *Searx) search(ctx context.Context, query, method string, n int) ([]Hit, error) {
 	if s == nil || s.disabled {
-		return nil
+		return nil, ErrSearchFailed
 	}
-	for _, a := range []struct {
-		base string
-		ps   []param
-	}{
-		{s.pool, []param{{"q", query}, {"n", "4"}}},
-		{s.direct, []param{{"q", query}, {"format", "json"}, {"engines", s.engines}}},
-	} {
-		if a.base == "" {
-			continue
-		}
-		if hits := s.get(ctx, a.base+"/search?"+encodeParams(a.ps), maxResults); len(hits) > 0 {
-			return hits
+	if s.pool != "" && method == "text" {
+		u := s.pool + "/search?" + encodeParams([]param{{"q", query}, {"n", "4"}})
+		if hits, err := s.get(ctx, u, n); len(hits) > 0 || s.direct == "" {
+			return hits, err
 		}
 	}
-	return nil
+	if s.direct == "" {
+		return nil, ErrSearchFailed
+	}
+	ps := []param{{"q", query}, {"format", "json"}}
+	if s.engines != "" {
+		ps = append(ps, param{"engines", s.engines})
+	}
+	if method == "news" {
+		ps = append(ps, param{"categories", "news"})
+	}
+	return s.get(ctx, s.direct+"/search?"+encodeParams(ps), n)
 }
 
-func (s *Searx) get(ctx context.Context, u string, n int) []Hit {
+func (s *Searx) get(ctx context.Context, u string, n int) ([]Hit, error) {
 	timeout := s.timeout
 	if timeout <= 0 {
 		timeout = 12 * time.Second
@@ -64,22 +66,26 @@ func (s *Searx) get(ctx context.Context, u string, n int) []Hit {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil
+		return nil, ErrSearchFailed
 	}
 	resp, err := s.hc.Do(req)
 	if err != nil {
-		return nil
+		return nil, ErrSearchFailed
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil
+		return nil, ErrSearchFailed
 	}
 	var data map[string]any
 	if json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&data) != nil {
-		return nil
+		return nil, ErrSearchFailed
+	}
+	results := jlist(data, "results")
+	if results == nil {
+		return nil, ErrSearchFailed
 	}
 	var out []Hit
-	for _, it := range jlist(data, "results") {
+	for _, it := range results {
 		m, ok := it.(map[string]any)
 		if !ok {
 			continue
@@ -100,5 +106,8 @@ func (s *Searx) get(ctx context.Context, u string, n int) []Hit {
 			break
 		}
 	}
-	return out
+	if len(out) == 0 && (len(results) > 0 || len(jlist(data, "unresponsive_engines")) > 0 || data["error"] != nil) {
+		return nil, ErrSearchFailed
+	}
+	return out, nil
 }

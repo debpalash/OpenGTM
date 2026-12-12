@@ -1,14 +1,24 @@
 import { afterEach, expect, test } from "bun:test"
 import {
   inspectRecordImport,
+  profileImport,
   readImportFile,
   recordImportAPI,
   fetchImportReceipt,
   validateImportResult,
   validateImportInspection,
   ImportRequestError,
-  type ImportColumn
+  type ImportColumn,
+  type ImportInspection
 } from "../src/lib/record-import"
+import {
+  checkImportPlan,
+  checkInspection,
+  customTarget,
+  migrationReview,
+  planImport,
+  summarizeMatches
+} from "../src/features/records/import/preflight"
 import {
   mappingGroup,
   mappingIssues,
@@ -49,6 +59,83 @@ test("file decoding preserves UTF-8 CSV data and rejects damaged or empty inputs
   expect(await readImportFile(new File(["\ufeff", csv], "rows.csv"))).toBe(csv)
   await expect(readImportFile(new File([new Uint8Array([0xff])], "broken.csv"))).rejects.toThrow("UTF-8")
   await expect(readImportFile(new File([" \n"], "empty.csv"))).rejects.toThrow("containing records")
+})
+
+test("the local scan handles quoted CSV records and finds loss beyond the sample window", () => {
+  const profile = profileImport(
+    'Company,Notes,Employees\r\n"Río,\r\nCo","""quoted""",8\r\n\r\nB,,2\r\nC,actual,3\r\nD,[object Object],10–20\r\nE,#REF!,500+\r\n',
+    false
+  )
+  expect(profile.rows).toBe(5)
+  expect(profile.columns.get("Notes")).toMatchObject({ filled: 4, firstMarker: 4, markers: 2 })
+  expect(profile.columns.get("Employees")?.ranges).toBe(2)
+  expect(profileImport('Name\n""\n\nOne', false).rows).toBe(2)
+  expect(profileImport("Name;Domain\nAtlas;atlas.test", false).possibleDelimiterMismatch).toBe(true)
+  expect(profileImport("Name,Domain\nAtlas,", false).emptyColumns).toBe(1)
+  expect(() => profileImport("Name,Name\nA,B", false)).toThrow("Column 2 repeats")
+  expect(() => profileImport("Name,Domain\nA", false)).toThrow("Data row 1")
+  expect(() => profileImport('Name\n"unclosed', false)).toThrow("quotes")
+})
+
+test("sparse JSON counts false and zero, not missing or null; empty IDs cannot mask a warning", () => {
+  const profile = profileImport(
+    '[{"__proto__":false,"ID":null},{"__proto__":0},{"Late":{"nested":true},"ID":""}]',
+    true
+  )
+  const inspection: ImportInspection = {
+    record_type: "company", rows: 3,
+    columns: [column("__proto__", "company.flag"), column("ID", "external_id"), column("Late", "company.details")]
+  }
+  const mapping = { ["__proto__"]: "", ID: "external_id", Late: "company.details" }
+  const plan = planImport(profile, inspection, mapping)
+  expect(plan.skippedValues).toBe(2)
+  expect(plan.custom).toBe(1)
+  expect(plan.warnings[0]).toContain("No stable ID")
+  expect(planImport(profile, inspection, { ...mapping, Late: "" }).blocked).toBe(true)
+  expect(() => checkInspection(profile, { ...inspection, rows: 4 })).toThrow("differ")
+  expect(() => checkInspection(profile, {
+    ...inspection, columns: [inspection.columns[0], inspection.columns[1], column("Other", "company.details")]
+  })).toThrow("differ")
+})
+
+test("custom destinations avoid occupied names; stale row counts and field choices fail closed", () => {
+  expect(customTarget("Work Email", "person", {
+    "Work Email": "person.email", Other: "person.source_Work_Email", Another: "person.source_Work_Email_2"
+  })).toBe("person.source_Work_Email_3")
+  const preview = { ...receipt, preview: true }
+  expect(() => checkImportPlan(preview, 1, receipt.mapping)).toThrow("preview")
+  expect(() => checkImportPlan(preview, 2, { Name: "" })).toThrow("preview")
+  expect(() => checkImportPlan(receipt, 2, { ...receipt.mapping, Other: "" })).toThrow("receipt")
+})
+
+test("migration reviews identify only shared accepted records and exclude samples, IDs and server text", () => {
+  const profile = profileImport("Domain,Notes\none.test,x\none.test,\ntwo.test,#REF!\none.test,x", false)
+  const inspection: ImportInspection = {
+    record_type: "company", rows: 4,
+    columns: [
+      { ...column("Domain", "company.domain"), samples: [{ row: 1, value: "one.test", truncated: false }] },
+      column("Notes", "company.Notes")
+    ]
+  }
+  const mapping = { Domain: "company.domain", Notes: "" }
+  const plan = planImport(profile, inspection, mapping)
+  const preview = {
+    preview: true, replayed: false, total: 4, imported: 3, rejected: 1,
+    mapping, warnings: ["confidential warning"],
+    rows: [
+      { row: 1, status: "accepted", id: "private-record" },
+      { row: 2, status: "accepted", id: "private-record" },
+      { row: 3, status: "rejected", error: "confidential row error" },
+      { row: 4, status: "accepted", id: "private-record" }
+    ]
+  }
+  const review = migrationReview("company", plan, preview, summarizeMatches(preview))
+  expect(review).toMatchObject({
+    stage: "preview", distinct_records: 1, rows_sharing_a_record: [[1, 2, 4]],
+    rejected_rows: [3], skipped_values: 3
+  })
+  expect(review.columns[1]).toMatchObject({ group: "Ignored", populated: 3, possible_export_markers: 1 })
+  expect(JSON.stringify(review)).not.toMatch(/one\.test|private-record|confidential|#REF!/)
 })
 
 test("ambiguous suggestions identify both columns without silently ignoring source values", () => {

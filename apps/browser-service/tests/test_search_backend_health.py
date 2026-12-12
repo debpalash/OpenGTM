@@ -143,6 +143,37 @@ def test_install_records_a_timeout_and_reraises():
         BaseSearchEngine.request = original
 
 
+async def test_unsupported_engines_never_fall_back_to_unselected_services(make_client, monkeypatch):
+    from ddgs.engines import ENGINES
+
+    from browser_service.engines import Deadline
+    from browser_service.errors import ServiceError
+    from browser_service.scrapers.search import SearchRatelimitError, ddgs_search
+
+    monkeypatch.setitem(ENGINES, "text", {"brave": object(), "yahoo": object()})
+    h = BackendHealth(Clock())
+    monkeypatch.setattr(backend_health, "health", h)
+    h.record_status("brave", 429)
+    # An unsupported name left over after the only valid engine cools down
+    # used to trigger Yahoo, even though the operator never selected it.
+    with pytest.raises(SearchRatelimitError):
+        await ddgs_search(None, "text", "q", 5, Deadline(10), backend="brave, unsupported")
+    with pytest.raises(ServiceError, match="engine_unavailable"):
+        await ddgs_search(None, "text", "q", 5, Deadline(10), backend="unsupported")
+
+
+async def test_search_urls_do_not_appear_in_service_logs(make_client, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO)
+    await make_client()
+    logging.getLogger("primp").info("response: https://example.org/?q=private-search")
+    logging.getLogger("ddgs.ddgs").info("Error in engine: private-search")
+    logging.getLogger("browser_service.scrapers.backend_health").info("cooling down")
+    assert "private-search" not in caplog.text
+    assert "cooling down" in caplog.text
+
+
 async def test_every_backend_cooling_is_reported_as_rate_limited_without_a_request(make_client):
     from types import SimpleNamespace
 

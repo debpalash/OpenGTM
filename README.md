@@ -1,8 +1,9 @@
 <p align="center"><img src="apps/web/public/opengtm-mark-v8.svg" alt="OpenGTM mark" width="64" /></p>
 <h1 align="center">OpenGTM</h1>
-<p align="center"><strong>Turn a company list into researched, personal introductions.</strong><br />Self-hosted lead enrichment and outreach for teams and AI agents.</p>
+<p align="center"><strong>Research accounts. Keep the evidence.</strong><br />Open-source, self-hosted lead enrichment and outreach with your own provider keys.</p>
 <p align="center">
-  <a href="#get-started"><strong>Get started</strong></a> ·
+  <a href="#try-the-browser-tools"><strong>Try the browser tools</strong></a> ·
+  <a href="#get-started">Get started</a> ·
   <a href="#try-one-account-from-research-to-outreach">Try a draft</a> ·
   <a href="#hosting">Hosting</a> ·
   <a href="https://opengtm.palash.dev">Docs</a> ·
@@ -26,9 +27,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24"><strong>Download for Windows, macOS and Linux</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Desktop&amp;expanded=true"><strong>Download for Windows, macOS and Linux</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24"><strong>Android and iOS Simulator previews</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Mobile&amp;expanded=true"><strong>Android and iOS Simulator previews</strong></a>
 </p>
 
 <table align="center">
@@ -55,9 +56,23 @@
   </tr>
 </table>
 
+## Try the browser tools
+
+No database or provider keys required. From a checkout with [Bun](https://bun.sh):
+
+```bash
+cd apps/docs
+bun install --frozen-lockfile
+bun run dev
+```
+
+- [Research demo](http://localhost:4321/try/) — inspect a company source, edit an example introduction and copy it. Sharing the example link excludes edits.
+- [CSV cleaner](http://localhost:4321/tools/clean-company-list/) — normalize website domains, flag duplicates and download a report. Processing stays in your browser.
+- [Playbooks](http://localhost:4321/playbooks/) — inspect provider order, download a recipe or open it in your own OpenGTM workspace.
+
 ## Get started
 
-**First visit** — choose **Load sample workbook** on Overview. Explore 25 companies without an API key, open a row to see its details and choose **Review run** to inspect the estimate. Loading the sample starts no enrichment jobs.
+**First visit** — open the separate **Global 100 demo** from Overview for populated research. To explore the grid, choose **Load sample workbook**. This loads 25 company names and websites without starting enrichment. Choose **Review run** to inspect the estimate.
 
 | Goal | Start here |
 | --- | --- |
@@ -80,7 +95,7 @@ The same workbench as the web app, in its own window. On Windows it can also run
 </p>
 <p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
 
-| Your computer | Download from [desktop 0.1.24](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24) | Where the backend runs |
+| Your computer | Download from the newest [desktop-v preview](https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Desktop&expanded=true) | Where the backend runs |
 | --- | --- | --- |
 | Windows x64 | Setup executable | **This computer** (needs WSL 2), or a server |
 | Mac, Apple silicon or Intel | `macOS-arm64` or `macOS-x64` ZIP | A server |
@@ -116,7 +131,7 @@ Check accounts and edit outreach drafts from your phone. The app connects to you
 </p>
 <p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport. These are not captures of a physical device.</em></p>
 
-| Platform | Download from [mobile 0.1.24](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24) | How to install |
+| Platform | Download from the newest [mobile-v preview](https://github.com/debpalash/OpenGTM/releases?q=OpenGTM+Mobile&expanded=true) | How to install |
 | --- | --- | --- |
 | Android 7.0+ | Preview APK | Open it on the phone. It is signed with a development certificate. |
 | iOS Simulator | Simulator ZIP | Run it with Xcode on a Mac. |
@@ -190,12 +205,12 @@ service-token secrets, then starts the stack. It does not change an existing `.e
 
 #### On a server
 
-This example pins [OpenGTM 4.2.0](CHANGELOG.md#420---2026-12-13). Record the
+This example pins [OpenGTM 4.1.0](https://github.com/debpalash/OpenGTM/releases/tag/v4.1.0). Record the
 resolved commit. Point a domain at the host and provide a TLS reverse proxy such as Caddy.
 On Linux with Git and Docker Compose:
 
 ```bash
-OPENGTM_REF=v4.2.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
+OPENGTM_REF=v4.1.0               # a published tag; see https://github.com/debpalash/OpenGTM/releases
 git clone https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 git checkout "$OPENGTM_REF"

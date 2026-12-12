@@ -86,6 +86,13 @@ run `./opengtm-desktop` from the extracted directory, in a graphical session wit
 GTK 3 installed. The Linux downloads connect to a server. They do not include the
 local engine.
 
+## Clean a list without a server
+
+In a source build, choose **Clean CSV** or press **Ctrl+Shift+O** (**⌘⇧O** on Mac).
+Drop a CSV or TSV or paste rows with headers. Choose the website column and
+save the first row per host or the full report. Matching uses the bundled
+Global 100 snapshot. No sign-in, uploads or WSL required.
+
 ## Choose a backend
 
 | Choice | What it does |
@@ -95,7 +102,8 @@ local engine.
 | **Install on a server via SSH** | Installs the Compose stack on a Linux host that already runs Docker with Compose v2, then opens it. |
 
 Each window keeps one backend and its own login. **Workspace → New connection
-window** opens another.
+window** opens another. In source builds the title identifies the server.
+If reconnecting fails, **Stop reopening on launch** keeps your saved shortcut.
 
 If the server restricts CORS, add `opengtm-app://workspace` to its
 comma-separated `CORS_ORIGINS`. The reverse proxy must pass API requests,

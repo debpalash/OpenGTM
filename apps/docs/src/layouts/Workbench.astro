@@ -1,0 +1,43 @@
+---
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/custom.css';
+import '../styles/workbench.css';
+
+interface Props { title: string; description: string }
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title} | OpenGTM</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" />
+    <meta property="og:title" content={`${title} | OpenGTM`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/opengtm-social-preview.png', Astro.site)} />
+    <script is:inline>
+      if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header><nav aria-label="Main">
+      <a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="" />OpenGTM</a>
+      <a href="/try/">Demo</a>
+      <a href="/tools/clean-company-list/">Clean CSV</a>
+      <a href="/playbooks/">Playbooks</a>
+      <a href="/getting-started/quickstart/">Self-host</a>
+    </nav></header>
+    <main id="main"><slot /></main>
+    <footer><a href="https://github.com/debpalash/OpenGTM">GitHub</a> · AGPL-3.0 · <a href="/compare/clay-alternative/">vs. Clay</a></footer>
+  </body>
+</html>

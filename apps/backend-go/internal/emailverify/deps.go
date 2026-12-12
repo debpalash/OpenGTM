@@ -130,7 +130,7 @@ func (d Deps) memo() *memo {
 // (_mx_cache, _catchall_cache), bounded and expiring.
 type memo struct {
 	mu       sync.Mutex
-	mx       map[string]memoEntry[string]
+	mx       map[string]memoEntry[mxAnswer]
 	catchAll map[string]memoEntry[bool]
 	sems     map[string]chan struct{}
 	conn     connTrack
@@ -142,7 +142,7 @@ type memoEntry[T any] struct {
 }
 
 func newMemo() *memo {
-	return &memo{mx: map[string]memoEntry[string]{}, catchAll: map[string]memoEntry[bool]{}, sems: map[string]chan struct{}{}}
+	return &memo{mx: map[string]memoEntry[mxAnswer]{}, catchAll: map[string]memoEntry[bool]{}, sems: map[string]chan struct{}{}}
 }
 
 func memoGet[T any](m map[string]memoEntry[T], k string, now time.Time) (T, bool) {

@@ -119,9 +119,14 @@ func newScrapeRoutes(d Deps) *scrapeRoutes {
 		// private address). The target URLs the service opens are guarded by Go first and by the service itself.
 		bc = browserclient.New(cfg.BrowserURL, cfg.BrowserToken.Reveal(), nil)
 	}
-	hc := egress.NewClientForEnv(appEnv, d.EgressAllowHosts)
 	h := &scrapeRoutes{d: d, log: d.logger(), render: bc, store: pgScrapeStore{pool: d.Pool},
 		guard: urlGuard{appEnv: appEnv, allow: d.EgressAllowHosts}}
+	// Unified document search fans out to external catalogs, not the web searcher.
+	lw, err := config.LeadwebFrom(d.getenv())
+	if err != nil || lw.SearxOnly {
+		return h
+	}
+	hc := egress.NewClientForEnv(appEnv, d.EgressAllowHosts)
 	h.search = unisearch.NewRegistry(unisearch.Config{GoogleAPIKey: cfg.GoogleAPIKey.Reveal(), GoogleCSEID: cfg.GoogleCSEID.Reveal(),
 		GoogleBooksKey: cfg.GoogleBooksKey.Reveal()}, hc, unisearch.URLs{})
 	return h

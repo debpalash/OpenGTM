@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 // leadweb is a library; it has no enabling flag (its consumers are gated).
 type LeadwebSettings struct {
 	// keyless search through the browser service (ddgs)
-	SearchBackends     string        // SEARCH_BACKENDS (default "duckduckgo, google, bing, brave, mojeek, yahoo"; "auto" = ddgs default)
+	SearchBackends     string        // SEARCH_BACKENDS ("auto" = all available ddgs engines)
 	SearchAttemptOrder []string      // SEARCH_ATTEMPT_ORDER (default direct,proxy)
 	DDGSTimeout        time.Duration // DDGS_TIMEOUT seconds (default 10): the service-side search deadline
 
@@ -53,6 +54,7 @@ type LeadwebSettings struct {
 	SearxngURL    string        // SEARXNG_URL (default http://localhost:8888)
 	SearxEngines  string        // SEARXPOOL_DEFAULT_ENGINES (default bing,qwant,yahoo)
 	SearxDisabled bool          // SEARXNG_DISABLE (1/true/yes)
+	SearxOnly     bool          // SEARCH_SEARX_ONLY: send searches only to explicit SEARXNG_URL
 	SearxTimeout  time.Duration // SEARXNG_HTTP_TIMEOUT seconds (default 12)
 
 	// gosom/google-maps-scraper REST sidecar
@@ -60,7 +62,7 @@ type LeadwebSettings struct {
 }
 
 const (
-	defaultSearchBackends = "duckduckgo, google, bing, brave, mojeek, yahoo"
+	defaultSearchBackends = "duckduckgo, brave, mojeek, yahoo"
 	defaultFallbackOrder  = "serpapi,bing,google_cse,brave,serpingapi,serply,firecrawl,keenable"
 )
 
@@ -91,9 +93,20 @@ func LeadwebFrom(get func(string) string) (LeadwebSettings, error) {
 		return v, v != ""
 	}
 	if v, ok := raw("SEARCH_BACKENDS"); ok {
+		if strings.Trim(v, ", \t\r\n") == "" {
+			return s, fmt.Errorf("SEARCH_BACKENDS must name an engine or auto")
+		}
 		s.SearchBackends = v
 	}
 	s.SearchAttemptOrder = splitList(get("SEARCH_ATTEMPT_ORDER"), "direct,proxy")
+	if len(s.SearchAttemptOrder) == 0 {
+		return s, fmt.Errorf("config: SEARCH_ATTEMPT_ORDER must include direct or proxy")
+	}
+	for _, mode := range s.SearchAttemptOrder {
+		if mode != "direct" && mode != "proxy" {
+			return s, fmt.Errorf("config: SEARCH_ATTEMPT_ORDER accepts only direct and proxy")
+		}
+	}
 	// Python told an empty value from an unset one ("" = ddgs default / no
 	// keyed engines); get() cannot, so those are spelled "auto" and "none".
 	if strings.EqualFold(strings.TrimSpace(s.SearchBackends), "auto") {
@@ -164,9 +177,22 @@ func LeadwebFrom(get func(string) string) (LeadwebSettings, error) {
 	if v, ok := raw("SEARXPOOL_DEFAULT_ENGINES"); ok {
 		s.SearxEngines = v
 	}
-	switch strings.ToLower(get("SEARXNG_DISABLE")) {
-	case "1", "true", "yes":
-		s.SearxDisabled = true
+	if s.SearxDisabled, err = boolVar(get, "SEARXNG_DISABLE", false); err != nil {
+		return s, err
+	}
+	if s.SearxOnly, err = boolVar(get, "SEARCH_SEARX_ONLY", false); err != nil {
+		return s, err
+	}
+	if s.SearxOnly {
+		// Never infer an endpoint, pool, or public upstream engines for a restricted deployment.
+		u, parseErr := url.Parse(s.SearxngURL)
+		if s.SearxDisabled || get("SEARXNG_URL") == "" || parseErr != nil || u.Hostname() == "" ||
+			(u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+			return s, fmt.Errorf("config: SEARCH_SEARX_ONLY requires an enabled explicit HTTP(S) SEARXNG_URL without credentials, query or fragment")
+		}
+		s.SearxPoolURL = ""
+		s.SearxEngines = strings.TrimSpace(get("SEARXPOOL_DEFAULT_ENGINES"))
+		s.FallbackOrder = nil
 	}
 	s.GMapsScraperURL = strings.TrimRight(strings.TrimSpace(get("GMAPS_SCRAPER_URL")), "/")
 	return s, nil

@@ -200,18 +200,21 @@ export interface DestinationType {
   id: AudienceDestination["destination_type"]
   category: "activation" | "crm" | "warehouse" | "ads" | "sequencer"
   capabilities: string[]
+  required_checks: string[]
   maturity: "beta" | "supported"
   certification: {
+    mode: "controlled_live"
     validated_at: string
     expires_at: string
     build_sha: string
     validation_run_id: string
     evidence_url: string
+    evidence_sha256: string
   } | null
 }
 
-export async function fetchDestinationTypes(): Promise<DestinationType[]> {
-  const res = await fetch(`${API_BASE}/api/audience-destinations/types`)
+export async function fetchDestinationTypes(signal?: AbortSignal): Promise<DestinationType[]> {
+  const res = await fetch(`${API_BASE}/api/audience-destinations/types`, { signal, cache: "no-store" })
   if (!res.ok) throw new Error(`Could not load destination types (${res.status})`)
   return validateDestinationCatalog(await res.json())
 }

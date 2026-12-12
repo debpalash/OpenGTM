@@ -103,6 +103,30 @@
   font-size: var(--t-font-size-xs);
   margin-top: var(--gtm-space-1);
 }
+.import-field-actions,
+.import-acknowledgement {
+  display: flex;
+  gap: var(--gtm-space-2);
+  align-items: center;
+  margin-top: var(--gtm-space-2);
+  font-size: var(--t-font-size-sm);
+}
+.import-field-actions {
+  flex-wrap: wrap;
+}
+.import-acknowledgement {
+  margin-top: var(--gtm-space-4);
+  cursor: pointer;
+}
+.import-value-warning {
+  color: var(--gtm-warning);
+  font-size: var(--t-font-size-xs);
+  margin-top: var(--gtm-space-1);
+}
+.record-import-dialog .record-import-warning,
+.record-import-dialog .record-import-result-title {
+  overflow-wrap: anywhere;
+}
 .import-connected-records {
   display: grid;
   gap: var(--gtm-space-3);

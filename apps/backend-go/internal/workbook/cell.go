@@ -35,9 +35,10 @@ type cellOutcome struct {
 	// The rest is what enrich_cell's return dict adds for the in-request cell run:
 	// the provider that produced (or, for computed columns, attempted) the cell, the
 	// error text of a failed cell (empty = None) and the research metadata.
-	Provider string
-	Err      string
-	Research any
+	Provider                      string
+	Err                           string
+	Research                      any
+	EmailConfidence, VerifyStatus string
 	// Skipped is an unmet column condition (status `skipped`): neither completed nor an error.
 	Skipped bool
 }
@@ -504,7 +505,7 @@ func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col colu
 		rowIdentity = fmt.Sprintf("lead:%d", leadID) // legacy lead-store row: Python's `lead:<id>`
 	}
 
-	var resultValue, resultProvider, resultError string
+	var resultValue, resultProvider, resultError, emailConfidence string
 	var resultConfidence float64
 
 	// ── cost-aware ordering + budget ceiling ──
@@ -675,6 +676,10 @@ loop:
 					} else {
 						resultValue, resultProvider = val, name
 						resultConfidence = rs.confidenceOf(name, call.resp)
+						// The discovery method belongs to this address, not the lead or a prior attempt.
+						if target == "email" && val != "" {
+							emailConfidence, _ = fields["email_confidence"].(string)
+						}
 					}
 				}
 			}
@@ -749,6 +754,12 @@ loop:
 	}
 	if v := rs.verifyEmailCell(ctx, col, resultValue); v != nil {
 		r.Meta = map[string]any{"verify": v}
+	}
+	if emailConfidence != "" {
+		if r.Meta == nil {
+			r.Meta = map[string]any{}
+		}
+		r.Meta["email_confidence"] = emailConfidence
 	}
 	if resultValue == "" && hasNonMiss(notes) {
 		// Only when something other than a plain miss happened: a cell where every provider simply found nothing
@@ -930,10 +941,16 @@ func (rs *runState) commitCell(ctx context.Context, col column, rowID, leadID in
 	if m, ok := r.Meta["research"].(map[string]any); ok {
 		research = m
 	}
-	rs.publish(ctx, map[string]any{"type": "cell_update", "leadId": leadID, "rowId": rowID, "colId": col.ID,
+	msg := map[string]any{"type": "cell_update", "leadId": leadID, "rowId": rowID, "colId": col.ID,
 		"value": bValue, "status": status, "provider": bProvider, "error": bErr,
-		"research": research, "provenance": bProv, "verify_status": bVerify})
+		"research": research, "provenance": bProv, "verify_status": bVerify}
 	out := cellOutcome{Success: r.Has, Value: r.Value, Provider: r.Provider, Err: r.Err, Research: research}
+	out.VerifyStatus, _ = bVerify.(string)
+	if confidence, ok := r.Meta["email_confidence"].(string); ok {
+		msg["email_confidence"] = confidence
+		out.EmailConfidence = confidence
+	}
+	rs.publish(ctx, msg)
 	if r.HasRaw {
 		out.Raw, out.HasRaw = r.Raw, true
 	}

@@ -36,12 +36,6 @@ function leadLink(value?: string | null) {
 const TIER_COLOR: Record<string, string> = {
   hot: "#ef4444", warm: "#f97316", cold: "#3b82f6", unqualified: "#71717a",
 }
-const TIER_BG: Record<string, string> = {
-  hot: "bg-red-500/10 text-red-500 border-red-500/20",
-  warm: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-  cold: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-  unqualified: "bg-muted text-muted-foreground",
-}
 const STATUS_OPTIONS = ["new", "contacted", "qualified", "negotiating", "converted", "dead"]
 
 const KEY_FIELDS = ["email", "phone", "website", "contact_person", "linkedin_url", "description", "company_size"] as const
@@ -125,7 +119,7 @@ function DecisionMakerCard({ dm }: { dm: { name?: string; title?: string; linked
 
 // ── Enrich Button ───────────────────────────────────────────────
 function EnrichButton({ icon, label, desc, loading, disabled, onClick }: {
-  icon: React.ReactNode; label: string; desc: string; loading: boolean; disabled: boolean; onClick: () => void
+  icon: React.ReactNode; label: string; desc?: string; loading: boolean; disabled: boolean; onClick: () => void
 }) {
   return (
     <button className="w-full flex items-center gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:bg-muted/50 disabled:opacity-40 disabled:pointer-events-none"
@@ -135,7 +129,7 @@ function EnrichButton({ icon, label, desc, loading, disabled, onClick }: {
       </div>
       <div className="min-w-0">
         <div className="text-sm font-medium">{label}</div>
-        <div className="text-xs text-muted-foreground">{desc}</div>
+        {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
       </div>
     </button>
   )
@@ -342,7 +336,6 @@ export default function LeadDetailPage() {
 
           {/* Quick actions row */}
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className={TIER_BG[tier]}>{lead.score} · {tier}</Badge>
             <Select value={lead.status || "new"} disabled={updateStatus.isPending} onValueChange={status => {
               if (!status || status === lead.status) return
               updateStatus.mutate({ id: leadId, status }, {
@@ -356,7 +349,7 @@ export default function LeadDetailPage() {
             {lead.source && <span className="text-xs text-muted-foreground">via {lead.source}</span>}
             <div className="ml-auto">
               <Button aria-expanded={showEnrich} variant={showEnrich ? "secondary" : "outline"} size="sm" onClick={() => setShowEnrich(!showEnrich)} className="h-7 text-xs gap-1.5">
-                <Sparkles className="size-3" /> {showEnrich ? "Hide" : "Enrich"}
+                <Sparkles className="size-3" /> Enrich
                 {showEnrich ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
               </Button>
             </div>
@@ -368,15 +361,12 @@ export default function LeadDetailPage() {
         {/* ═══ ENRICHMENT PANEL (collapsible) ═══ */}
         {showEnrich && (
           <div className="rounded-lg border border-dashed p-3 space-y-2 bg-card/50 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-2">
-              <Sparkles className="size-3 text-amber-500" /> Enrich with AI
-            </div>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-              <EnrichButton icon={<Search className="size-4" />} label="Research" desc="AI analysis" loading={enriching === "web_research"} disabled={!!enriching} onClick={() => handleEnrich("web_research")} />
-              <EnrichButton icon={<Mail className="size-4" />} label="Find Email" desc="Email patterns" loading={enriching === "find_emails"} disabled={!!enriching} onClick={() => handleEnrich("find_emails")} />
-              <EnrichButton icon={<Globe className="size-4" />} label="Scrape Web" desc="Website data" loading={enriching === "scrape_website"} disabled={!!enriching || !lead.website} onClick={() => handleEnrich("scrape_website")} />
-              <EnrichButton icon={<Phone className="size-4" />} label="Find Phone" desc="Contact number" loading={enriching === "find_phone"} disabled={!!enriching} onClick={() => handleEnrich("find_phone")} />
-              <EnrichButton icon={<MapPin className="size-4" />} label="Find Address" desc="OSM + web" loading={enriching === "find_address"} disabled={!!enriching} onClick={() => handleEnrich("find_address")} />
+              <EnrichButton icon={<Search className="size-4" />} label="AI research" loading={enriching === "web_research"} disabled={!!enriching} onClick={() => handleEnrich("web_research")} />
+              <EnrichButton icon={<Mail className="size-4" />} label="Find email" desc="Patterns" loading={enriching === "find_emails"} disabled={!!enriching} onClick={() => handleEnrich("find_emails")} />
+              <EnrichButton icon={<Globe className="size-4" />} label="Scrape website" loading={enriching === "scrape_website"} disabled={!!enriching || !lead.website} onClick={() => handleEnrich("scrape_website")} />
+              <EnrichButton icon={<Phone className="size-4" />} label="Find phone" loading={enriching === "find_phone"} disabled={!!enriching} onClick={() => handleEnrich("find_phone")} />
+              <EnrichButton icon={<MapPin className="size-4" />} label="Find address" desc="OSM + web" loading={enriching === "find_address"} disabled={!!enriching} onClick={() => handleEnrich("find_address")} />
             </div>
             {enrichLog.length > 0 && (
               <div className="space-y-1 pt-2 border-t mt-2">
@@ -406,13 +396,13 @@ export default function LeadDetailPage() {
               <div className="lg:col-span-3 space-y-1">
                 <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-1 pt-2 pb-1">Contact</div>
                 <PropertyRow icon={<User className="size-3.5" />} label="Person">
-                  <EditableCell value={lead.contact_person || ""} onSave={v => saveField("contact_person", v)} placeholder="Add contact name" />
+                  <EditableCell value={lead.contact_person || ""} onSave={v => saveField("contact_person", v)} />
                 </PropertyRow>
                 <PropertyRow icon={<FileText className="size-3.5" />} label="Title">
-                  <EditableCell value={lead.contact_title || ""} onSave={v => saveField("contact_title", v)} placeholder="Add title" />
+                  <EditableCell value={lead.contact_title || ""} onSave={v => saveField("contact_title", v)} />
                 </PropertyRow>
                 <PropertyRow icon={<Mail className="size-3.5" />} label="Email" provenance={lead.email_provider || undefined}>
-                  <EditableCell value={lead.email || ""} onSave={v => saveField("email", v)} placeholder="Add email" />
+                  <EditableCell value={lead.email || ""} onSave={v => saveField("email", v)} />
                   {lead.email && <a href={`mailto:${lead.email}`} aria-label={`Email ${lead.email}`} className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                   {lead.email_confidence && (
                     <Badge variant="secondary" className={
@@ -422,20 +412,20 @@ export default function LeadDetailPage() {
                   )}
                 </PropertyRow>
                 <PropertyRow icon={<Phone className="size-3.5" />} label="Phone" provenance={lead.phone_provider || undefined}>
-                  <EditableCell value={lead.phone || ""} onSave={v => saveField("phone", v)} placeholder="Add phone" />
+                  <EditableCell value={lead.phone || ""} onSave={v => saveField("phone", v)} />
                 </PropertyRow>
                 <PropertyRow icon={<Link2 className="size-3.5" />} label="LinkedIn">
-                  <EditableCell value={lead.linkedin_url || ""} onSave={v => saveField("linkedin_url", v)} placeholder="Add LinkedIn URL" />
+                  <EditableCell value={lead.linkedin_url || ""} onSave={v => saveField("linkedin_url", v)} placeholder="URL" />
                   {linkedin && <a href={linkedin} aria-label="Open LinkedIn profile" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                 </PropertyRow>
                 <PropertyRow icon={<AtSign className="size-3.5" />} label="Twitter">
-                  <EditableCell value={lead.twitter_url || ""} onSave={v => saveField("twitter_url", v)} placeholder="Add Twitter" />
+                  <EditableCell value={lead.twitter_url || ""} onSave={v => saveField("twitter_url", v)} placeholder="URL" />
                 </PropertyRow>
 
                 <Separator className="my-2" />
                 <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-1 pt-1 pb-1">Company</div>
                 <PropertyRow icon={<Globe className="size-3.5" />} label="Website">
-                  <EditableCell value={lead.website || ""} onSave={v => saveField("website", v)} placeholder="Add website" />
+                  <EditableCell value={lead.website || ""} onSave={v => saveField("website", v)} placeholder="URL" />
                   {website && <a href={website} aria-label="Open company website" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                 </PropertyRow>
                 <PropertyRow icon={<MapPin className="size-3.5" />} label="Location">
@@ -445,13 +435,13 @@ export default function LeadDetailPage() {
                   <EditableCell value={lead.company_size || ""} onSave={v => saveField("company_size", v)} placeholder="e.g. 50-200" />
                 </PropertyRow>
                 <PropertyRow icon={<Zap className="size-3.5" />} label="Industry">
-                  <EditableCell value={lead.specialization || ""} onSave={v => saveField("specialization", v)} placeholder="Add specialization" />
+                  <EditableCell value={lead.specialization || ""} onSave={v => saveField("specialization", v)} />
                 </PropertyRow>
                 <PropertyRow icon={<Calendar className="size-3.5" />} label="Founded">
-                  <EditableCell value={lead.founded_year || ""} onSave={v => saveField("founded_year", v)} placeholder="Add year" />
+                  <EditableCell value={lead.founded_year || ""} onSave={v => saveField("founded_year", v)} placeholder="Year" />
                 </PropertyRow>
                 <PropertyRow icon={<TrendingUp className="size-3.5" />} label="Revenue">
-                  <EditableCell value={lead.revenue_range || ""} onSave={v => saveField("revenue_range", v)} placeholder="Add revenue" />
+                  <EditableCell value={lead.revenue_range || ""} onSave={v => saveField("revenue_range", v)} />
                 </PropertyRow>
                 {lead.address && (
                   <PropertyRow icon={<MapPin className="size-3.5" />} label="Address">
@@ -459,10 +449,8 @@ export default function LeadDetailPage() {
                   </PropertyRow>
                 )}
 
-                <Separator className="my-2" />
-                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-1 pt-1 pb-1">Social</div>
                 <PropertyRow icon={<Globe className="size-3.5" />} label="Facebook">
-                  <EditableCell value={lead.facebook_url || ""} onSave={v => saveField("facebook_url", v)} placeholder="Add Facebook" />
+                  <EditableCell value={lead.facebook_url || ""} onSave={v => saveField("facebook_url", v)} placeholder="URL" />
                 </PropertyRow>
               </div>
 
@@ -503,7 +491,7 @@ export default function LeadDetailPage() {
                   <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                     <Pencil className="size-3" /> Notes
                   </div>
-                  <EditableCell value={lead.notes || ""} onSave={v => saveField("notes", v)} placeholder="Add notes about this lead..." className="text-sm min-h-[60px]" />
+                  <EditableCell value={lead.notes || ""} onSave={v => saveField("notes", v)} placeholder="Add note" className="text-sm min-h-[60px]" />
                 </div>
               </div>
             </div>
@@ -512,17 +500,19 @@ export default function LeadDetailPage() {
           {/* ── RESEARCH TAB ── */}
           <TabsContent value="research" className="space-y-3">
             <div className="rounded-lg border p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-medium flex items-center gap-2"><Sparkles className="size-4 text-amber-500" /> AI Research</h3>
-                {lead.last_enriched_at && <span className="text-xs text-muted-foreground">Last: {new Date(lead.last_enriched_at).toLocaleDateString()}</span>}
-              </div>
+              {(researchContent || lead.description || lead.last_enriched_at) && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  {(researchContent || lead.description) && <h3 className="text-sm font-medium">AI research</h3>}
+                  {lead.last_enriched_at && <span className="text-xs text-muted-foreground">Enriched {new Date(lead.last_enriched_at).toLocaleDateString()}</span>}
+                </div>
+              )}
               {(researchContent || lead.description) ? (
                 <div className="text-sm leading-relaxed">
                   <MarkdownContent content={researchContent || lead.description} />
                   {enriching === "web_research" && <span className="inline-block w-2 h-4 bg-foreground/60 animate-pulse ml-0.5" />}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground italic">No research yet. Use the Enrich button to generate an AI analysis.</p>
+                <p className="text-sm text-muted-foreground">{enriching === "web_research" ? "Researching…" : "Enrich → AI research"}</p>
               )}
             </div>
             {lead.yupcha_value_prop && (
@@ -542,7 +532,6 @@ export default function LeadDetailPage() {
           {/* ── ACTIVITY TAB ── */}
           <TabsContent value="activity">
             <div className="rounded-lg border p-5 space-y-3">
-              <h3 className="text-sm font-medium">Unified timeline</h3>
               <div className="space-y-3">
                 {timeline.isLoading && <Skeleton className="h-28 w-full" />}
                 {timeline.data?.items.map(item => (
@@ -553,7 +542,7 @@ export default function LeadDetailPage() {
                     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium">{item.title}</span><Badge variant="outline" className="text-xs">{item.status}</Badge></div>{item.description && <p className="truncate text-xs text-muted-foreground">{item.description}</p>}<p className="text-xs text-muted-foreground">{new Date(item.occurred_at * 1000).toLocaleString()}</p></div>
                   </div>
                 ))}
-                {!timeline.isLoading && !timeline.data?.items.length && <p className="py-4 text-center text-xs text-muted-foreground">No activity recorded yet.</p>}
+                {!timeline.isLoading && !timeline.data?.items.length && <p className="py-4 text-center text-xs text-muted-foreground">No activity yet</p>}
               </div>
             </div>
           </TabsContent>

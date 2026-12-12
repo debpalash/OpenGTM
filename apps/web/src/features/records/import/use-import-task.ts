@@ -1,9 +1,11 @@
 import { randomId, sha256Hex } from "@/lib/insecure-context"
 import { profileKey } from "@/lib/native-connection"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { getActiveWorkspace, getToken } from "@/lib/auth"
 import {
   inspectRecordImport,
+  profileImport,
+  type ImportProfile,
   readImportFile,
   recordImportAPI,
   fetchImportReceipt,
@@ -15,7 +17,7 @@ import {
   useLeaveConfirmation,
   useLeaveGuard
 } from "@/features/navigation/leave-guard-provider"
-import { mappingIssues } from "./mapping"
+import { checkImportPlan, checkInspection, planImport, summarizeMatches } from "./preflight"
 import {
   readImportDraft,
   encodeImportDraft,
@@ -47,10 +49,21 @@ export function useImportTask(
   const [rawRows, setRawRows] = useState("")
   const [filename, setFilename] = useState("")
   const [hash, setHash] = useState("")
+  const [profile, setProfile] = useState<ImportProfile | null>(null)
+  const [acknowledged, setAcknowledged] = useState(false)
   const [inspection, setInspection] = useState<ImportInspection | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [step, setStep] = useState(0)
+  const plan = useMemo(
+    () => profile && inspection ? planImport(profile, inspection, mapping) : null,
+    [profile, inspection, mapping]
+  )
+  const matches = useMemo(() => result ? summarizeMatches(result) : null, [result])
+  const needsReview = !!(result?.preview &&
+    (result.rejected || matches?.shared.length || plan?.skippedValues || plan?.markers))
+  const canCommit = step === 2 && !!result?.preview && !!result.imported &&
+    (!needsReview || acknowledged)
   const [phase, setPhase] = useState<
     | "ready"
     | "reading"
@@ -75,8 +88,8 @@ export function useImportTask(
         ? "Import in progress"
         : "File validation in progress",
     message: recovery
-      ? "This batch may already have imported. Discarding its reminder does not undo it, and a new batch may duplicate records. Keep editing to check batch status with the same import key."
-      : "Your file and column mapping will be discarded. Keep editing to finish the import."
+      ? "This batch may have imported. Discarding the reminder won’t undo it. A new batch risks duplicates. Keep editing to check status with the same import key."
+      : "Leaving discards your file and mapping. Keep editing to finish importing."
   })
   useEffect(() => {
     alive.current = true
@@ -143,6 +156,7 @@ export function useImportTask(
       // A rejected replacement must never leave the old file ready to import.
       setFilename("")
       setRawRows("")
+      setProfile(null)
       setInspection(null)
       setResult(null)
       setRequest({
@@ -152,18 +166,7 @@ export function useImportTask(
       })
       const text = await readImportFile(file)
       const json = file.name.toLowerCase().endsWith(".json")
-      let rows: Record<string, unknown>[] | undefined
-      if (json) {
-        const value: unknown = JSON.parse(text)
-        if (
-          !Array.isArray(value) ||
-          value.some(
-            (row) => !row || typeof row !== "object" || Array.isArray(row)
-          )
-        )
-          throw new Error("JSON must be an array of row objects.")
-        rows = value
-      }
+      const scanned = profileImport(text, json)
       const fingerprint = await sha256Hex(text)
       if (recovery && recovery.hash !== fingerprint)
         throw new Error(
@@ -172,6 +175,7 @@ export function useImportTask(
       if (!alive.current) return
       assertScope()
       setHash(fingerprint)
+      setProfile(scanned)
       setRawRows(json ? text : "")
       setFilename(file.name)
       setMapping(recovery?.mapping || {})
@@ -180,15 +184,21 @@ export function useImportTask(
         record_type: kind,
         source: recovery?.source || request.source,
         idempotency_key: recovery?.key || randomId(),
-        ...(json ? { rows } : { csv: text })
+        ...(json ? {} : { csv: text })
       })
     })
   }
   async function inspect() {
+    if (!profile) return
     await perform("inspecting", async () => {
+      if (inspection) {
+        setStep(1)
+        return
+      }
       const output = await inspectRecordImport({ ...request, mapping }, rawRows)
       if (!alive.current) return
       assertScope()
+      checkInspection(profile, output)
       setInspection(output)
       setMapping(
         Object.fromEntries(
@@ -199,8 +209,7 @@ export function useImportTask(
     })
   }
   async function preview() {
-    if (!inspection || mappingIssues(inspection.columns, mapping, kind).size)
-      return
+    if (!inspection || !plan || plan.blocked) return
     await perform("validating", async () => {
       const output = await recordImportAPI(
         { ...request, mapping },
@@ -209,12 +218,14 @@ export function useImportTask(
       )
       if (!alive.current) return
       assertScope()
+      checkImportPlan(output, inspection.rows, mapping)
+      setAcknowledged(false)
       setResult(output)
       setStep(2)
     })
   }
   async function commit() {
-    if (!result?.preview || !result.imported || step !== 2) return
+    if (!canCommit || !inspection) return
     await perform("importing", async () => {
       const draft: ImportDraft = {
         key: request.idempotency_key,
@@ -235,6 +246,7 @@ export function useImportTask(
       let output: ImportResult
       try {
         output = await recordImportAPI({ ...request, mapping }, false, rawRows)
+        checkImportPlan(output, inspection.rows, mapping)
       } catch (cause) {
         // Refusing a retry doesn't resolve a previous attempt with a lost response.
         if (!recovery && cause instanceof ImportRequestError && cause.outcome === "refused") {
@@ -260,6 +272,7 @@ export function useImportTask(
       const output = await fetchImportReceipt(recovery.key)
       if (!alive.current) return
       assertScope()
+      if (inspection) checkImportPlan(output, inspection.rows, recovery.mapping)
       setFilename(recovery.filename)
       setRequest((previous) => ({
         ...previous,
@@ -284,6 +297,7 @@ export function useImportTask(
     setRawRows("")
     setFilename("")
     setHash("")
+    setProfile(null)
     setInspection(null)
     setResult(null)
     setMapping({})
@@ -293,8 +307,14 @@ export function useImportTask(
   return {
     request,
     filename,
-    inspection,
+    profile,
+    plan,
     result,
+    matches,
+    needsReview,
+    acknowledged,
+    setAcknowledged,
+    canCommit,
     mapping,
     recovery,
     step,
@@ -305,9 +325,6 @@ export function useImportTask(
     storageError,
     complete,
     locked: !!recovery,
-    issueCount: inspection
-      ? mappingIssues(inspection.columns, mapping, kind).size
-      : 0,
     load,
     inspect,
     preview,

@@ -41,7 +41,7 @@ func TestRegistryBatchPanicIsolated(t *testing.T) {
 	pw := &panicWeb{fakeWeb: h.web, trigger: "justdial"}
 	h.runner.Web = pw
 	j := &job{r: h.runner, id: "job1", ws: "ws1", query: "plumbers in mumbai", em: h.em}
-	_ = j.searchRegistrySources(context.Background()) // must not crash the process
+	_ = j.searchRegistrySources(context.Background(), false, false) // must not crash the process
 	if pw.hits.Load() == 0 {
 		t.Skip("trigger source not searched by this query")
 	}
@@ -68,12 +68,12 @@ func TestDecisionMakerPanicIsolated(t *testing.T) {
 func TestProbePanicIsolated(t *testing.T) {
 	w := loadWorld(t)
 	pw := &panicWeb{fakeWeb: &fakeWeb{w: w}, trigger: "justdial"}
-	got, err := NativeProber{Web: pw}.SourceProbe(context.Background(), []string{"indiamart", "justdial"}, 5*time.Second)
+	got, err := recordedProber(pw).SourceProbe(context.Background(), []string{"indiamart", "justdial"}, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["indiamart"] == nil || *got["indiamart"] != 8 {
-		t.Fatalf("the healthy probe must still answer, got %v", got)
+	if got["indiamart"] == nil || *got["indiamart"] != 0 {
+		t.Fatalf("the completed probe must answer zero for off-site results, got %v", got)
 	}
 	if got["justdial"] != nil {
 		t.Fatalf("a crashed probe answers nil (outage), got %v", *got["justdial"])
