@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 import { ALL_NAVIGATION } from "../../src/components/app-shell/navigation"
 import { watches, workbookId } from "../a11y/fixtures/data"
 import { installMocks } from "../a11y/helpers"
+import { regressions } from "./policy"
 
 const routes = [
   ...ALL_NAVIGATION.map(item => item.to),
@@ -35,8 +36,20 @@ for (const route of routes) {
     await page.goto(route.split(" ")[0])
     const main = page.locator("#main-content")
     await expect(main).toBeVisible()
+    // A failed feature query retries after the first network idle. Capture the
+    // recovery action, never a skeleton or an empty list during that retry.
+    if (route.endsWith("(flags unavailable)")) {
+      await expect(main.getByRole("alert").getByRole("button", { name: "Try again", exact: true })).toBeVisible()
+      await expect(main.getByText("No watches yet")).toHaveCount(0)
+    } else if (route.endsWith("(empty)")) {
+      await expect(main.getByText("No watches yet")).toBeVisible()
+    }
     await page.waitForLoadState("networkidle")
     await page.evaluate(() => document.fonts.ready)
+    await expect(page.getByText("Unexpected Application Error")).toHaveCount(0)
+    if (!route.endsWith("(flags unavailable)")) {
+      await expect(main.getByText("This view is temporarily unavailable")).toHaveCount(0)
+    }
     const path = info.outputPath("viewport.png")
     await page.screenshot({ path, animations: "disabled" })
     await info.attach("viewport", { path })
@@ -78,7 +91,7 @@ for (const route of routes) {
         else if (el.matches(":placeholder-shown")) count(el, el.getAttribute("placeholder"))
       }
       const controls = Array.from(root.querySelectorAll<HTMLElement>(
-        'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="checkbox"], [role="switch"]'
+        'button, a[href], input, select, textarea, summary, [role="button"], [role="tab"], [role="checkbox"], [role="switch"]'
       )).filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       // IntersectionObserver accounts for clipped ancestors, including scrolled grids.
       const visible = await new Promise<HTMLElement[]>(resolve => {
@@ -90,10 +103,11 @@ for (const route of routes) {
         })
         controls.forEach(el => observer.observe(el))
       })
-      const names = visible.map(el => el.ariaLabel || el.innerText.trim() || el.title).filter(Boolean)
+      const label = (el: HTMLElement) => (el.ariaLabel || el.innerText.trim() || el.title).trim().replace(/\s+/g, " ")
+      const names = visible.map(label).filter(Boolean)
       const duplicates = [...new Set(names.filter((name, i) => names.indexOf(name) !== i))]
       const destinations = visible.filter(el => el instanceof HTMLAnchorElement)
-        .map(el => el.getAttribute("href")).filter(href => href?.startsWith("/"))
+        .map(el => el.getAttribute("href")).filter((href): href is string => !!href?.startsWith("/"))
       const repeatedLinks = [...new Set(destinations.filter((href, i) => destinations.indexOf(href) !== i))]
       const grid = root.querySelector('[role="grid"]')
       return {
@@ -103,34 +117,40 @@ for (const route of routes) {
           const r = el.getBoundingClientRect()
           return Math.min(r.width, r.height) < 32
         }).length,
+        // A checkbox can be reached through its larger clickable label.
+        smallTargets: visible.flatMap(el => {
+          const target = el.matches('input[type="checkbox"], [role="checkbox"]') ? el.closest("label") ?? el : el
+          const r = target.getBoundingClientRect()
+          return Math.min(r.width, r.height) < 32
+            ? [`${label(el) || el.localName} (${Math.floor(r.width)}×${Math.floor(r.height)})`]
+            : []
+        }),
         overflow: Math.max(0, root.scrollWidth - root.clientWidth, document.documentElement.scrollWidth - innerWidth),
         duplicates, repeatedLinks,
         gridTop: grid ? Math.round(grid.getBoundingClientRect().top) : null
       }
     })
-    // Review prompts, not accessibility violations or pass/fail thresholds.
-    const review = metrics.duplicates.map(name => `Repeated control “${name}”`)
-    for (const link of metrics.repeatedLinks) review.push(`Multiple links to ${link}`)
-    if (metrics.overflow) review.push(`Horizontal overflow of ${metrics.overflow}px`)
+    const review = regressions(route, info.project.name, metrics)
     if (route === "/watches" || healthy) {
       const target = main.getByText(watch.target, { exact: true })
-      await expect(target).toBeAttached()
-      const name = await target.evaluate(el => ({ width: el.clientWidth, full: el.scrollWidth }))
-      if (!name.width) review.push("Watch name has no visible width")
-      else if (name.width < name.full) review.push(`Watch name truncated to ${name.width}px`)
+      await expect(target).toBeInViewport()
+      const name = await target.evaluate(el => ({
+        visible: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        clipped: el.clientWidth < el.scrollWidth || el.clientHeight < el.scrollHeight
+      }))
+      if (!name.visible) review.push("Watch name hidden")
+      else if (name.clipped) review.push("Watch name truncated")
       if (info.project.use.hasTouch) {
         const actions = main.getByRole("button", { name: `Actions for ${watch.target}`, exact: true })
         await expect(actions).toHaveCount(1)
-        await expect(actions).toBeInViewport()
+        await expect(actions).toBeInViewport({ ratio: 1 })
         if (!await actions.evaluate(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) {
           review.push("Watch menu hidden on touch")
         }
       }
     }
-    if (route.endsWith("(flags unavailable)") && await main.getByText("No watches yet").isVisible()) {
-      review.push("Feature check failure shown as empty list")
-    }
     for (const description of review) info.annotations.push({ type: "review", description })
     console.log(info.project.name, route, JSON.stringify({ ...metrics, review }))
+    expect(review, `Clutter regression on ${route} (${info.project.name}). Inspect the attached viewport.`).toEqual([])
   })
 }
