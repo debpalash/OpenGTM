@@ -91,6 +91,20 @@ func TestExportFiltersRaw(t *testing.T) {
 	}
 }
 
+func TestExportLeadListScope(t *testing.T) {
+	e := newLeadsEnv(t)
+	e.exec(t, "ws-alpha", `INSERT INTO leads (workspace_id,company,source,score,status,email)
+		VALUES ('ws-alpha','Harbor East','scope-test',5,'new','a@example.test'),
+		       ('ws-alpha','Harbor West','scope-test',6,'new','b@example.test'),
+		       ('ws-alpha','Harbor South','scope-test',4,'dead','c@example.test'),
+		       ('ws-alpha','Harbor North','scope-test',3,'new',NULL),
+		       ('ws-alpha','Other','scope-test',2,'new','d@example.test')`)
+	rec := e.get("alice", "ws-alpha", "/api/export/csv?scope=list&source=scope-test&search=Harbor&score_max=5&has_email=true")
+	if body := rec.Body.String(); rec.Code != 200 || strings.Count(body, "\r\n") != 2 || !strings.Contains(body, "Harbor East") {
+		t.Fatalf("expected just Harbor East, got %d %q", rec.Code, body)
+	}
+}
+
 func TestExportCapped10000(t *testing.T) {
 	e := newLeadsEnv(t)
 	e.exec(t, "ws-alpha", `INSERT INTO leads (workspace_id, company, city, score, status, source)

@@ -219,8 +219,9 @@ func pyJSON(b []byte) []byte {
 	return out
 }
 
-func (h leadReadRoutes) list(w http.ResponseWriter, r *http.Request) {
-	v := &queryValidator{q: r.URL.Query()}
+// leadListFilters is shared by the lead table and its CSV export. Pagination
+// and ordering belong to the endpoint, not to the filter scope.
+func leadListFilters(v *queryValidator) leadsread.ListParams {
 	p := leadsread.ListParams{}
 	status := cleanFilter(v.str("status"))
 	p.Status = status
@@ -234,13 +235,19 @@ func (h leadReadRoutes) list(w http.ResponseWriter, r *http.Request) {
 	p.HasEmail = v.optBool("has_email")
 	p.HasPhone = v.optBool("has_phone")
 	p.CompanySize = cleanFilter(v.str("company_size"))
+	p.ExcludeDead = status != "dead"
+	return p
+}
+
+func (h leadReadRoutes) list(w http.ResponseWriter, r *http.Request) {
+	v := &queryValidator{q: r.URL.Query()}
+	p := leadListFilters(v)
 	p.Limit = listLimit(v)
 	p.Offset = int(v.nonNegativeOffset())
 	p.OrderBy = "score DESC"
 	if o, ok := v.last("order_by"); ok {
 		p.OrderBy = o
 	}
-	p.ExcludeDead = status != "dead"
 	if v.fail(w) {
 		return
 	}

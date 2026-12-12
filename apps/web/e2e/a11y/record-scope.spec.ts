@@ -4,6 +4,21 @@ import { companyRecords } from "./fixtures/data"
 
 test.beforeEach(async ({ page }) => installMocks(page, "light"))
 
+test("lead search reaches beyond the loaded page and clears previous selections", async ({ page }) => {
+  await page.route(url => url.pathname === "/api/leads" && url.searchParams.get("search") === "harbor",
+    route => route.fulfill({ json: [{ id: 501, company: "Harbor East", score: 5 }] }))
+  await page.goto("/leads")
+  await page.getByRole("checkbox", { name: "Select row 1" }).click()
+  await expect(page.getByText("1 selected", { exact: true }).first()).toBeVisible()
+  const search = page.getByLabel("Search leads", { exact: true })
+  await search.fill("harbor")
+  await expect(page.getByText("Harbor East", { exact: true })).toBeVisible()
+  await expect(page.getByText("1 selected", { exact: true })).toHaveCount(0)
+  await search.clear()
+  await expect(page.getByText("Northwind Logistics", { exact: true })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: "Select row 1" })).not.toBeChecked()
+})
+
 test("monitoring drops confirmed watches from the selection after a partial failure", async ({ page }) => {
   let count = 0
   await page.route("**/api/watches", route => {

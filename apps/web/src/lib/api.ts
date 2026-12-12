@@ -369,6 +369,7 @@ export interface SystemStats {
 export async function fetchLeads(params: Record<string, string>): Promise<Lead[]> {
   const qs = new URLSearchParams(params).toString()
   const res = await fetch(`${API_BASE}/api/leads?${qs}`)
+  if (!res.ok) throw new Error(`Could not load leads (HTTP ${res.status})`)
   return res.json()
 }
 

@@ -59,6 +59,7 @@ interface DataTableProps<TData extends RowData> {
   columns: DataTableColumnDef<TData>[]
   data: TData[]
   searchKey?: string
+  serverSearch?: { value: string; onChange: (value: string) => void }
   searchPlaceholder?: string
   toolbarActions?: React.ReactNode
   emptyState?: React.ReactNode
@@ -77,6 +78,7 @@ export function DataTable<TData extends RowData>({
   columns,
   data,
   searchKey,
+  serverSearch,
   searchPlaceholder = "Search...",
   toolbarActions,
   emptyState,
@@ -210,16 +212,25 @@ export function DataTable<TData extends RowData>({
     <div className="flex flex-col h-full">
       {/* Toolbar */}
       <div className="workbench-toolbar !py-3">
-        {searchKey && (
+        {(serverSearch || searchKey) && (
           <div className="workbench-search max-sm:flex-[1_0_100%]">
             <Search aria-hidden="true" />
             <Input
               aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
-              value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ""}
-              onChange={(event) =>
-                table.getColumn(searchKey)?.setFilterValue(event.target.value)
-              }
+              value={serverSearch?.value ?? (searchKey ? table.getColumn(searchKey)?.getFilterValue() as string : undefined) ?? ""}
+              onChange={event => {
+                if (serverSearch) {
+                  if (Object.keys(rowSelection).length) {
+                    setRowSelection({})
+                    onSelectionChange?.([])
+                  }
+                  if (tableContainerRef.current) tableContainerRef.current.scrollTop = 0
+                  serverSearch.onChange(event.target.value)
+                } else if (searchKey) {
+                  table.getColumn(searchKey)?.setFilterValue(event.target.value)
+                }
+              }}
               className="pl-8"
             />
           </div>
