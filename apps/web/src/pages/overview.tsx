@@ -42,6 +42,13 @@ function executionTone(status: string) {
 }
 export default function OverviewPage() {
   const { activeWorkspaceId } = useAuth()
+  // The import and sample routes both require tables.write in this workspace.
+  const access = useQuery({
+    queryKey: ["record-access", activeWorkspaceId],
+    queryFn: ({ signal }) => recordAPI<{ can_write: boolean }>("records/access", undefined, "GET", signal),
+    staleTime: 30000
+  })
+  const canWrite = access.data?.can_write === true
   const query = useQuery({
     queryKey: ["record-overview", activeWorkspaceId],
     queryFn: async ({ signal }) =>
@@ -52,6 +59,8 @@ export default function OverviewPage() {
     refetchInterval: 30000
   })
   const data = query.data
+  const empty = !!data && !query.isError && !data.companies && !data.people &&
+    !data.workbooks.length && !data.imports.length && !data.running_workbooks && !data.failed_workbooks
   const gaps = data ? data.people - data.people_with_email : 0
   const coverage =
     data && data.people > 0
@@ -63,14 +72,14 @@ export default function OverviewPage() {
         title="Overview"
         actions={
           <>
-            <Link
+            {canWrite && <Link
               to="/companies?import=1"
               className={buttonVariants({ variant: "outline" })}
               aria-label="Import records"
             >
               <Upload aria-hidden="true" />
               Import
-            </Link>
+            </Link>}
             <Popover>
               <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Overview options" />}>
                 <MoreHorizontal />
@@ -88,7 +97,13 @@ export default function OverviewPage() {
           </>
         }
       />
-      <GetStartedCard key={activeWorkspaceId} />
+      {canWrite && <GetStartedCard key={activeWorkspaceId} empty={empty} />}
+      {access.isError && (
+        <div className="overview-notice" role="alert">
+          Could not check editing access.{" "}
+          <button onClick={() => void access.refetch()}>Try again</button>
+        </div>
+      )}
       {!data && query.isError ? (
         <ErrorState
           title="Your overview is temporarily unavailable"

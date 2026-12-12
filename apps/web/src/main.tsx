@@ -1,3 +1,7 @@
+// The blocking head scripts normally run first. Both stores guard against
+// double initialization, so a failed pre-paint request cannot blank the app.
+import "../public/theme.js"
+import "../public/scale.js"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClientProvider } from "@tanstack/react-query"

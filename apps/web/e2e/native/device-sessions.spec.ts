@@ -169,6 +169,9 @@ test("revoked elsewhere while asleep: waking past the token lifetime returns to 
   await connectAndSignIn(page)
   await expect.poll(async () => (await stored(page)).session?.refresh).toBeTruthy()
   await setHidden(page, true)
+  // Let requests from sign-in finish before simulating revocation during sleep.
+  // Otherwise an in-flight 401 can sign the phone out before it tries to renew.
+  await page.waitForLoadState("networkidle")
   backend.revokeSession(phoneSession().id)
   backend.advance(AWAY_MS)
   const mark = backend.seen.length

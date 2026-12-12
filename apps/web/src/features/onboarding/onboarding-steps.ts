@@ -20,7 +20,7 @@ const titles: Record<StepId, string> = {
   enrichment: "Run enrichment"
 }
 
-/** Steps in checklist order with their copy and the one place to do each. Done steps carry no actions. */
+/** Adding records needs no provider credentials. Offer that first even on a brand new server. */
 export function buildSteps(state: OnboardingState): ChecklistStep[] {
   const sample = state.sample_workbook_id
   const actions = (id: StepId): StepAction[] => {
@@ -31,10 +31,10 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
         return [{ kind: "link", label: "Open data sources", to: "/sources" }]
       case "data":
         return [
-          { kind: "link", label: "Import a CSV", to: "/companies?import=1" },
           sample
             ? { kind: "link", label: "Open sample workbook", to: `/workbooks/${encodeURIComponent(sample)}` }
-            : { kind: "sample", label: "Load sample workbook" }
+            : { kind: "sample", label: "Load sample workbook" },
+          { kind: "link", label: "Import a CSV", to: "/companies?import=1" }
         ]
       case "enrichment":
         return [
@@ -44,7 +44,8 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
         ]
     }
   }
-  return state.steps.map((step) => ({
+  const ordered = [...state.steps].sort((a, b) => Number(b.id === "data") - Number(a.id === "data"))
+  return ordered.map((step) => ({
     id: step.id,
     title: titles[step.id],
     done: step.done,
@@ -71,16 +72,11 @@ export function showChecklist(state: OnboardingState | undefined, dismissed: boo
   return !!state && !state.complete && !dismissed
 }
 
-// Dismissal lives in localStorage (per browser). Every access is guarded: storage can throw or be absent
-// (private windows, blocked site data), and the checklist must then simply stay visible.
-/**
- * Announcement after "Load sample workbook". Loading the sample completes step 3, and a done step carries no
- * actions, so the way into the workbook is step 4's "Run the sample workbook" link.
- */
 export function sampleLoadedMessage(created: boolean): string {
-  return `Sample workbook ${created ? "loaded" : "already loaded"}. Open it from Run enrichment.`
+  return `Sample workbook ${created ? "loaded" : "already loaded"}. Opening workbook.`
 }
 
+// Dismissal lives in localStorage (per browser). Storage can throw or be absent in private windows.
 export const DISMISS_KEY ="opengtm.onboarding.dismissed"
 export const DISMISS_EVENT = "opengtm:onboarding-dismissal"
 

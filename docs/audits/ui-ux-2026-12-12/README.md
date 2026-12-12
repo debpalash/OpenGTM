@@ -2,6 +2,25 @@
 
 12 December 2026 · Web app · Chromium · Baseline `97e781a3`
 
+## Follow-up after PR #242
+
+The [first-visit screen](screens/first-visit.png) offers the sample workbook and CSV import together. A fresh Chromium session using the Go API and PostgreSQL 19 reached the first visible sample company in 2.53 seconds, including scripted admin setup. This measures automated navigation. It does not estimate how quickly someone can find a qualified prospect.
+
+The [local scale check](../../../apps/web/e2e/real/README.md#local-scale-check) seeded 100,001 legacy leads and a 50,000-row workbook. Search previously filtered only the top 500 loaded leads. The new search found the lowest-ranked lead, and its downloaded CSV contained only that lead. The workbook test found the last row.
+
+| Action | Elapsed time in one local run |
+| --- | ---: |
+| Open leads and show the first company | 960 ms |
+| Search for the lowest-ranked lead | 350 ms |
+| Open the workbook and show the first row | 937 ms |
+| Find row 50,000 | 586 ms |
+
+The complete browser journey recorded 1,033 successful API and authentication responses. Timings include rendering and search debounce. The fixture loads snapshots directly, so these results cover reads, not bulk import throughput or concurrent use. A separate live GLEIF lookup returned legal entity fields for a public company. SMTP delivery used a local TLS inbox.
+
+Mobile testing covered 21 screens in both themes at 320 and 390 px. All 844 visible controls measured at least 32 CSS pixels on each axis. A [touch test](../../../apps/web/e2e/a11y/touch-targets.spec.ts) checks that tapping the edge of the first workbook checkbox selects just that row. These checks used emulated touch in Chromium. Physical phones remain untested.
+
+The [clutter gate](../../../apps/web/e2e/clutter/README.md) now fails the frontend CI job for overflow, repeated controls, undersized mobile targets, excess copy or broken watch states. This supersedes the advisory checks in the original audit below.
+
 ## Simplification pass
 
 The earlier checks caught layout problems but missed screens with too many competing controls. This pass compared the same 20 pages before and after simplifying their first view.
@@ -141,7 +160,7 @@ Offer **Load more** when the server returns a cursor. Verify that watch 101 and 
 
 ## Evidence and reruns
 
-The production build succeeded. The existing accessibility spec passed 56 tests with an empty serious/critical baseline. The separate clutter watcher captured 26 views at three sizes, covering all 20 navigation destinations, the workbook editor and five additional watch states. Each of the 78 captures completed. Review annotations are advisory. A successful capture can contain a serious usability problem.
+The original production build succeeded. The accessibility spec passed 56 tests with an empty serious/critical baseline. The separate clutter watcher captured 26 views at three sizes, covering all 20 navigation destinations, the workbook editor and five additional watch states. Each of the 78 captures completed. At that point the annotations were advisory.
 
 From `apps/web`, with dependencies and Playwright Chromium installed, run the following commands in order.
 
@@ -153,6 +172,6 @@ bun run audit:clutter
 bunx playwright show-report playwright-report/clutter
 ```
 
-The [watcher](../../../apps/web/e2e/clutter/clutter.spec.ts) runs on demand against the built app with mocked requests. It records screenshots, repeated labels and links, visible controls, controls under 32 CSS pixels on either axis, page overflow and grid position. It also checks watch name width, touch menu visibility and the feature error state. Use the report's annotations and standard output together. Repeated row controls can be intentional. Small control boxes can have larger hit areas. Root overflow was zero even on screens where nested content disappeared.
+The [watcher](../../../apps/web/e2e/clutter/clutter.spec.ts) runs locally and in CI against the built app with mocked requests. It records screenshots, repeated labels and links, visible controls, controls under 32 CSS pixels on either axis, page overflow and grid position. It also checks watch name width, touch menu visibility and the feature error state. Review the screenshots alongside the measurements. Repeated row controls can be intentional. Small control boxes can have larger hit areas. Root overflow was zero even on screens where nested content disappeared.
 
 The captures use light mode, an admin fixture, small synthetic datasets and emulated touch. The separate accessibility spec covers both themes on selected routes. No live accounts, native shells, physical devices or timed user sessions were tested. Fixture ages and counts do not represent production data. The initial pagination finding came from code inspection. The follow-up above covers the fixes and browser tests.

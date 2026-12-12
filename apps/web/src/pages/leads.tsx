@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import { useConfirm, usePrompt } from "@/components/dialog-provider"
 import { useNavigate } from "react-router-dom"
 import { toast } from "@/lib/notify"
@@ -93,6 +93,13 @@ export default function LeadsPage() {
   const [audiencesOpen, setAudiencesOpen] = useState(false)
   const navigate = useNavigate()
   const [f, setF] = useState<LeadFilters>(EMPTY_FILTERS)
+  const [search, setSearch] = useState("")
+  const [query, setQuery] = useState("")
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [search])
+  const searching = search.trim() !== query
   const setFilter = (k: keyof LeadFilters, v: string) => setF(prev => ({ ...prev, [k]: v }))
   const [collectQuery, setCollectQuery] = useState("")
   const [selectedRows, setSelectedRows] = useState<Lead[]>([])
@@ -116,6 +123,7 @@ export default function LeadsPage() {
   const filters: Record<string, string> = {
     limit: "500",
     order_by: "score DESC",
+    ...(query && { search: query }),
     ...(f.city && { city: f.city }),
     ...(f.tier && { tier: f.tier }),
     ...(f.status && { status: f.status }),
@@ -127,7 +135,7 @@ export default function LeadsPage() {
   }
   const activeFilterCount = Object.values(f).filter(Boolean).length
 
-  const { data: leads, isLoading, isError, refetch } = useLeads(filters)
+  const { data: leads, isLoading, isError, refetch } = useLeads(filters, { enabled: !searching })
   const { data: stats } = useStats()
   const { data: filterOptions } = useFilters()
   const { data: audiences = [] } = useAudiences()
@@ -378,7 +386,10 @@ export default function LeadsPage() {
   }
   const applySegment = (id: string) => {
     const audience = audiences.find(a => a.id === id)
-    if (audience) setF(fromAudienceFilters(audience.filters))
+    if (audience) {
+      setSearch("")
+      setF(fromAudienceFilters(audience.filters))
+    }
   }
   const deleteSegment = async (id: string, name: string) => {
     if (!await confirm({ title: `Delete audience “${name}”?`, confirmLabel: "Delete audience", destructive: true })) return
@@ -389,6 +400,7 @@ export default function LeadsPage() {
   const runDedupNow = async () => {
     setDedupRunning(true); setDedupData(null)
     const params: Record<string, string> = { limit: "2000" }
+    if (query) params.search = query
     if (f.city) params.city = f.city
     if (f.source) params.source = f.source
     if (f.tier) params.tier = f.tier
@@ -565,9 +577,9 @@ export default function LeadsPage() {
           <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem onClick={openDedup}><GitMerge /> Find duplicates</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void refetch()}><RefreshCw /> Refresh leads</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void downloadLeadsCSV(filters).catch(() => toast.error("Couldn’t export leads"))}>
+          <DropdownMenuItem disabled={searching} onClick={openDedup}><GitMerge /> Find duplicates</DropdownMenuItem>
+          <DropdownMenuItem disabled={searching} onClick={() => void refetch()}><RefreshCw /> Refresh leads</DropdownMenuItem>
+          <DropdownMenuItem disabled={searching} onClick={() => void downloadLeadsCSV({ ...filters, scope: "list" }).catch(() => toast.error("Couldn’t export leads"))}>
             <Download /> Export leads as CSV
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -581,11 +593,11 @@ export default function LeadsPage() {
       {isError && <p role="alert" className="px-3 py-2 text-sm">Could not refresh leads. <Button variant="outline" onClick={() => void refetch()}>Retry</Button></p>}
       <DataTable
         columns={columns}
-        data={leads ?? []}
-        searchKey="company"
-        searchPlaceholder="Search companies"
+        data={searching ? [] : leads ?? []}
+        serverSearch={{ value: search, onChange: setSearch }}
+        searchPlaceholder="Search leads"
         toolbarActions={toolbar}
-        emptyState={isLoading ? "Loading leads…" : isError ? "Leads unavailable" : undefined}
+        emptyState={searching || isLoading ? "Loading leads…" : isError ? "Leads unavailable" : undefined}
         onRowClick={lead => navigate(`/leads/${lead.id}`)}
         enableSelection
         onSelectionChange={setSelectedRows}
@@ -665,7 +677,7 @@ export default function LeadsPage() {
             <DialogTitle className="text-sm">Find &amp; merge duplicates</DialogTitle>
           </DialogHeader>
           <p className="text-xs text-muted-foreground -mt-1">
-            Scans a bounded subset (current city/source/tier filters, up to 2,000 rows). Filter first to target a region.
+            Scans up to 2,000 leads matching the search, city, source and tier.
           </p>
           {dedupRunning ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground justify-center">

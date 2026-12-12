@@ -27,9 +27,11 @@ test("progress is text, not colour", () => {
   expect(progressLabel(make([]))).toBe("0 of 4 done")
 })
 
-test("steps keep checklist order and each has a title", () => {
-  const steps = buildSteps(make([]))
-  expect(steps.map((s) => s.id)).toEqual(["llm_provider", "data_source", "data", "enrichment"])
+test("records precede provider setup without changing the server state", () => {
+  const state = make([])
+  const steps = buildSteps(state)
+  expect(steps.map((s) => s.id)).toEqual(["data", "llm_provider", "data_source", "enrichment"])
+  expect(state.steps[0].id).toBe("llm_provider")
   for (const step of steps) {
     expect(step.title.length).toBeGreaterThan(0)
   }
@@ -37,21 +39,21 @@ test("steps keep checklist order and each has a title", () => {
 
 test("each open step has one place to go; done steps have none", () => {
   const steps = buildSteps(make(["llm_provider"]))
-  expect(steps[0].actions).toEqual([])
-  expect(steps[1].actions).toEqual([{ kind: "link", label: "Open data sources", to: "/sources" }])
-  expect(buildSteps(make([]))[0].actions).toEqual([
+  expect(steps[1].actions).toEqual([])
+  expect(steps[2].actions).toEqual([{ kind: "link", label: "Open data sources", to: "/sources" }])
+  expect(buildSteps(make([]))[1].actions).toEqual([
     { kind: "link", label: "Open AI provider settings", to: "/settings?tab=providers" }
   ])
 })
 
 test("the data step offers an import and the sample, then the sample workbook once it exists", () => {
-  const before = buildSteps(make([]))[2].actions
+  const before = buildSteps(make([]))[0].actions
   expect(before).toEqual([
-    { kind: "link", label: "Import a CSV", to: "/companies?import=1" },
-    { kind: "sample", label: "Load sample workbook" }
+    { kind: "sample", label: "Load sample workbook" },
+    { kind: "link", label: "Import a CSV", to: "/companies?import=1" }
   ])
   const after = buildSteps(make([], "sample-abc"))
-  expect(after[2].actions[1]).toEqual({ kind: "link", label: "Open sample workbook", to: "/workbooks/sample-abc" })
+  expect(after[0].actions[0]).toEqual({ kind: "link", label: "Open sample workbook", to: "/workbooks/sample-abc" })
   expect(after[3].actions).toEqual([{ kind: "link", label: "Run the sample workbook", to: "/workbooks/sample-abc" }])
   expect(buildSteps(make([]))[3].actions).toEqual([{ kind: "link", label: "Open workbooks", to: "/workbooks" }])
 })
@@ -119,10 +121,7 @@ test("a storage that throws never breaks the page and the dismissal still holds 
   expect(readDismissed(broken)).toBe(false)
 })
 
-test("the sample-loaded announcement names the step that links to the workbook", () => {
-  const after = make(["data"], "sample-1")
-  const stepNumber = buildSteps(after).findIndex((s) => s.actions.some((a) => a.kind === "link" && a.to === "/workbooks/sample-1")) + 1
-  expect(stepNumber).toBe(4)
-  expect(sampleLoadedMessage(true)).toBe("Sample workbook loaded. Open it from Run enrichment.")
-  expect(sampleLoadedMessage(false)).toBe("Sample workbook already loaded. Open it from Run enrichment.")
+test("the sample-loaded announcement describes automatic opening", () => {
+  expect(sampleLoadedMessage(true)).toBe("Sample workbook loaded. Opening workbook.")
+  expect(sampleLoadedMessage(false)).toBe("Sample workbook already loaded. Opening workbook.")
 })

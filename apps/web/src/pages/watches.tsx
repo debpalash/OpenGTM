@@ -308,12 +308,12 @@ function WatchRow({
     <div
       className="group relative flex items-center gap-3 rounded-lg border px-3 py-2.5 text-xs transition-colors hover:bg-muted/50"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <button type="button" onClick={() => onOpen(watch.id)}
-          className="cursor-pointer text-left text-sm font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0">
+      <button type="button" onClick={() => onOpen(watch.id)}
+        className="flex min-w-0 flex-1 cursor-pointer flex-col justify-center gap-1.5 rounded text-left after:absolute after:inset-0 pointer-coarse:min-h-11">
+        <span className="text-sm font-semibold [overflow-wrap:anywhere]">
           {watch.target}
-        </button>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <StatusDot status={watch.enabled ? "enabled" : "disabled"} />
           <span className="shrink-0 text-xs text-muted-foreground">
             {watch.interval}
@@ -333,13 +333,13 @@ function WatchRow({
               {watch.consecutive_failures === 1 ? "" : "s"}
             </span>
           )}
-        </div>
-      </div>
+        </span>
+      </button>
 
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Actions for ${watch.target}`}
-          className="relative inline-flex size-10 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted"
+          className="relative inline-flex size-10 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted pointer-coarse:size-11"
         >
           <MoreHorizontal className="size-4" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -502,7 +502,7 @@ function WatchBuilder({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="watch-kind">Kind</Label>
             <Select value={kind} onValueChange={(v) => v && onKindChange(v as CreatableWatchKind)}>
-              <SelectTrigger id="watch-kind" className="h-9 text-xs">
+              <SelectTrigger id="watch-kind" className="h-9 text-xs pointer-coarse:min-h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -522,7 +522,7 @@ function WatchBuilder({
               value={interval}
               onValueChange={(v) => v && setInterval(v as WatchInterval)}
             >
-              <SelectTrigger id="watch-interval" className="h-9 text-xs">
+              <SelectTrigger id="watch-interval" className="h-9 text-xs pointer-coarse:min-h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -556,14 +556,14 @@ function WatchBuilder({
         {/* signal_types — fieldset/legend for AT grouping */}
         <fieldset className="flex flex-col gap-2 rounded-md border p-3">
           <legend className="px-1 text-xs font-medium">Signal types</legend>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 pointer-coarse:gap-y-0">
             {allowed.map((t) => {
               const id = `sigtype-${t}`
               return (
                 <label
                   key={t}
                   htmlFor={id}
-                  className="flex cursor-pointer items-center gap-1.5 text-xs"
+                  className="flex cursor-pointer items-center gap-1.5 text-xs pointer-coarse:min-h-11"
                 >
                   <Checkbox
                     id={id}

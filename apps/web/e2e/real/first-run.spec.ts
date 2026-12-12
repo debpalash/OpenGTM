@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
+import { checkLeadScale } from "./lead-scale"
 
 /**
  * First-run journey against a REAL stack (nginx -> api-go -> postgres), as a new user would drive it.
@@ -145,6 +146,7 @@ test("first-run journey on the real backend", async ({ page }) => {
 async function journey(page: Page) {
   // 1. First run: the app sends a new visitor to /setup.
   where = "first-run"
+  const started = Date.now()
   await page.goto("/")
   await expect(page).toHaveURL(/\/setup$/, { timeout: 20_000 })
   await shot(page, "setup", "default")
@@ -159,19 +161,17 @@ async function journey(page: Page) {
   await settle(page)
   await expect(page.locator("#main-content")).toBeVisible()
 
-  // 2. Get started checklist: load the sample workbook, open it, start a run.
+  // 2. Use the actual landing page. A manual redirect would hide setup regressions.
   where = "get-started"
-  await page.goto("/overview")
-  await settle(page)
+  await expect(page).toHaveURL(/\/overview$/)
   await shot(page, "overview-first-visit", "default")
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible()
-  await page.getByRole("button", { name: /Show all setup steps/ }).click()
   await page.getByRole("button", { name: "Load sample workbook" }).click()
-  // Loading the sample completes step 3, and done steps carry no actions, so the way in is step 4's link.
-  const open = page.getByRole("link", { name: "Run the sample workbook" })
-  await expect(open).toBeVisible({ timeout: 30_000 })
-  await open.click()
-  await expect(page).toHaveURL(/\/workbooks\/[^/]+$/)
+  await expect(page).toHaveURL(/\/workbooks\/[^/]+$/, { timeout: 30_000 })
+  await expect(page.getByText("Stripe", { exact: true }).first()).toBeVisible({ timeout: 20_000 })
+  const elapsed = Date.now() - started
+  note("info", `Automated setup to first visible sample company: ${elapsed} ms`)
+  expect(elapsed, "First sample company should be visible within one minute").toBeLessThan(60_000)
   const workbookUrl = page.url()
   await settle(page)
   await shot(page, "sample-workbook-before-run", "light")
@@ -332,6 +332,10 @@ async function journey(page: Page) {
     await page.getByRole("searchbox", { name: "Search companies" }).fill("E2E Import")
     await expect(page.getByRole("rowheader", { name: /^E2E Import [1-5]$/ })).toHaveCount(5)
   })
+  if (process.env.OPENGTM_E2E_SCALE === "1") {
+    where = "lead-scale"
+    note("info", JSON.stringify(await checkLeadScale(page)))
+  }
 }
 
 async function authHeaders(page: Page): Promise<Record<string, string>> {

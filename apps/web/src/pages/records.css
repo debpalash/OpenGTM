@@ -259,6 +259,7 @@
 }
 .records-selection > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -295,8 +296,9 @@
     display: none;
   }
   .records-selection {
-    padding: 10px 16px;
+    padding: 8px 12px;
     flex-wrap: wrap;
+    gap: 4px;
   }
   .records-selection > span {
     font-size: 0.75rem;
@@ -336,6 +338,8 @@
   gap: 0;
 }
 @media (pointer: coarse) {
+  .records-selection button { min-height: 44px; }
+  .records-table .gtm-checkbox-target:has(input:focus-visible) { outline-offset: -2px; }
   .records-table[data-density="compact"] .gtm-checkbox-target {
     height: 44px;
   }

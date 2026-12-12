@@ -132,16 +132,22 @@ func registerExport(r *httpx.Router, d Deps) {
 		identity.Authenticate(d.Signer, d.Identity), identity.Workspace(d.Identity))
 }
 
-// exportCSV filters on the raw status, city, tier and score_min values (no
-// "__all__" handling, no dead exclusion), reads at most exportLimit leads by
-// score and streams them through a buffered writer. At most exportLimit rows
-// are ever held, and the connection is released before the first byte is sent.
+// exportCSV preserves raw status, city, tier and score_min filters for legacy
+// callers. The lead table opts into its full filter set with scope=list.
+// Both modes read at most exportLimit leads by score and release the
+// connection before streaming the first byte through a buffered writer.
 func (h leadReadRoutes) exportCSV(w http.ResponseWriter, r *http.Request) {
 	v := &queryValidator{q: r.URL.Query()}
-	p := leadsread.ListParams{
-		Status: v.str("status"), City: v.str("city"), ScoreTier: v.str("tier"),
-		ScoreMin: v.optInt("score_min"), Limit: exportLimit, OrderBy: "score DESC",
+	var p leadsread.ListParams
+	if v.str("scope") == "list" {
+		p = leadListFilters(v)
+	} else {
+		p = leadsread.ListParams{
+			Status: v.str("status"), City: v.str("city"), ScoreTier: v.str("tier"),
+			ScoreMin: v.optInt("score_min"),
+		}
 	}
+	p.Limit, p.OrderBy = exportLimit, "score DESC"
 	if v.fail(w) {
 		return
 	}
