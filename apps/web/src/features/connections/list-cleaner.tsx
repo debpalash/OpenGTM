@@ -6,6 +6,7 @@ import { auditList, maxBytes, parseList, reportCsv, type AuditRow, type CompanyL
 import { downloadData } from "@/lib/records"
 import { GlassSurface } from "./glass-surface"
 import "./list-cleaner.css"
+import { copyText } from "@/lib/insecure-context";
 
 const sample = "Company,Website\nAmazon,https://www.amazon.com/about\nAmazon retail,AMAZON.COM\nApple,apple.com\nStore,shop.apple.com\nUnknown,not a domain\nMicrosoft,microsoft.com"
 const pageSize = 100
@@ -132,10 +133,8 @@ function Results({ name, list, snapshot, clear }: { name: string; list: CompanyL
     downloadData("\uFEFF" + csv, `${base}-${unique ? "unique" : "report"}.csv`, "text/csv;charset=utf-8")
   }
   async function copyDomains() {
-    try {
-      await navigator.clipboard.writeText(groups.Keep.map(row => row.host).join("\n"))
-      setCopyStatus("Copied")
-    } catch { setCopyStatus("Clipboard unavailable. Save the CSV instead.") }
+    const copied = await copyText(groups.Keep.map(row => row.host).join("\n"))
+    setCopyStatus(copied ? "Copied" : "Clipboard unavailable. Save the CSV instead.")
   }
   return <div className="grid min-w-0 gap-4">
     <div className="flex min-w-0 flex-wrap items-center gap-3">
