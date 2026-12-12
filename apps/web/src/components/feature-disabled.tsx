@@ -26,22 +26,19 @@ export function FeatureDisabled({
   docHref,
 }: FeatureDisabledProps) {
   const Icon = variant === "dependency" ? PlugZap : Lock
-  const title =
-    variant === "dependency"
-      ? `${feature} needs an additional dependency`
-      : `${feature} is turned off`
+  const title = variant === "dependency" ? `${feature} unavailable` : `${feature} disabled`
   const body =
     detail ??
     (variant === "dependency"
-      ? `${feature} requires the Postgres lead store (PG_LEAD_STORE). Ask an administrator to enable it.`
-      : `${feature} is disabled for this deployment. Ask an administrator to enable the feature flag.`)
+      ? "Ask your admin to enable the Postgres lead store."
+      : "Ask your admin to enable this feature.")
 
   return (
     <div className="flex h-full min-h-[40vh] flex-col items-center justify-center gap-3 p-8 text-center">
       <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <Icon className="size-5" />
       </div>
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h1 className="text-base font-semibold">{title}</h1>
       <p className="max-w-md text-xs text-muted-foreground">{body}</p>
       {docHref && (
         <a

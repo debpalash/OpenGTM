@@ -343,15 +343,25 @@ export async function exportWorkbookCsv(
   search?: string,
   rowIds?: number[],
 ): Promise<Blob> {
+  // Omitting row_ids tells the server to export every matching row.
+  if (rowIds !== undefined) {
+    if (!rowIds.length || rowIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error("Choose valid workbook rows before exporting.")
+    }
+    if (rowIds.length > 1000) throw new Error("Select up to 1,000 rows or export all matching rows.")
+  }
   const params = new URLSearchParams()
   if (viewId) params.set("view_id", viewId)
   if (search?.trim()) params.set("search", search.trim())
   rowIds?.forEach(rowId => params.append("row_ids", String(rowId)))
   const suffix = params.size ? `?${params}` : ""
-  const res = await fetch(`${API}/api/workbooks/${id}/export.csv${suffix}`)
+  const res = await fetch(`${API}/api/workbooks/${encodeURIComponent(id)}/export.csv${suffix}`)
   if (!res.ok) {
     const payload = await res.json().catch(() => null)
     throw new Error(payload?.detail || "Failed to export workbook")
+  }
+  if (res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "text/csv") {
+    throw new Error("The server did not return a CSV file. Refresh and try again.")
   }
   return res.blob()
 }
@@ -714,19 +724,26 @@ export async function fetchRunEstimate(workbookId: string, viewId?: string | nul
   const params = new URLSearchParams()
   if (viewId) params.set("view_id", viewId)
   if (search?.trim()) params.set("search", search.trim())
-  const res = await fetch(`${API}/api/workbooks/${workbookId}/run/estimate${params.size ? `?${params}` : ""}`, { signal })
+  const res = await fetch(`${API}/api/workbooks/${encodeURIComponent(workbookId)}/run/estimate${params.size ? `?${params}` : ""}`, { signal })
   if (!res.ok) throw new Error("Could not load the run estimate. Try again before starting.")
   const estimate = await res.json()
+  const providerNames = (value: unknown) => Array.isArray(value) &&
+    value.every(name => typeof name === "string" && name.trim().length > 0)
   const hasCoverage = estimate?.unknown_providers !== undefined || estimate?.catalog_complete !== undefined
-  if (hasCoverage && (!Array.isArray(estimate.unknown_providers) ||
-      !estimate.unknown_providers.every((name: unknown) => typeof name === "string" && name.trim().length > 0) ||
+  if (hasCoverage && (!providerNames(estimate.unknown_providers) ||
       estimate.catalog_complete !== (estimate.unknown_providers.length === 0))) {
     throw new Error("The server returned invalid estimate coverage. Refresh before starting.")
   }
   if (!Number.isSafeInteger(estimate?.rows) || estimate.rows < 0 ||
       !Number.isFinite(estimate?.best_usd) || estimate.best_usd < 0 ||
       !Number.isFinite(estimate?.worst_usd) || estimate.worst_usd < estimate.best_usd ||
-      !Array.isArray(estimate?.breakdown) || typeof estimate?.note !== "string") {
+      !Array.isArray(estimate?.breakdown) || !estimate.breakdown.every((entry: RunCostEstimate["breakdown"][number]) =>
+        typeof entry?.column === "string" && entry.column.trim().length > 0 &&
+        providerNames(entry.paid_providers) &&
+        (entry.unknown_providers === undefined || providerNames(entry.unknown_providers)) &&
+        Number.isFinite(entry.best_usd) && entry.best_usd >= 0 &&
+        Number.isFinite(entry.worst_usd) && entry.worst_usd >= entry.best_usd
+      ) || typeof estimate?.note !== "string") {
     throw new Error("The server returned an invalid run estimate. Refresh before starting.")
   }
   return estimate

@@ -12,7 +12,7 @@ What it does, in order:
    the product lands.
 2. Follows the "Get started" checklist: loads the sample workbook, opens it, reviews and starts the run (25 rows,
    one run; free providers make **real outbound requests**), and polls the workbook state until the run settles.
-3. Visits every sidebar and admin route (and the sample workbook) in light and dark. Per route it records the
+3. Visits every sidebar and admin route (and the sample workbook) in light and dark at 1440 px, then in light mode at 390 px. Per route it records the
    status of every `/api` and `/auth` response, console errors and warnings, uncaught page errors, visible error
    states and toasts, and horizontal overflow, and saves `<route>-<theme>.png`.
 4. Exercises one safe action per area: create a company, create an audience from a filtered list, open and cancel
@@ -20,7 +20,7 @@ What it does, in order:
    navigation, and import a generated 5-row CSV. A failing action is recorded and the journey continues.
 
 Output goes to `OPENGTM_E2E_OUT`: screenshots and `findings.json` (`findings` and every API call with its status).
-The test fails on any 5xx response or uncaught page error, or when a blocking step (setup, sample load, run) fails.
+The test fails on a failed workflow step, a failed page load, horizontal page overflow, a 5xx response or an uncaught page error.
 Everything else is in `findings.json` for you to triage.
 
 ## Run it against the rehearsal stack
@@ -63,6 +63,7 @@ cd ../.. && $DC down -v --remove-orphans             # tear down, volumes includ
 | `OPENGTM_E2E_SETUP_TOKEN` | required, the token `api-go` logs once while no admin exists |
 | `OPENGTM_E2E_OUT` | where screenshots and `findings.json` go (default `./e2e-real-out`, git-ignored) |
 | `OPENGTM_E2E_SKIP_RUN=1` | skip starting the enrichment run (no outbound provider traffic), for a quick route sweep |
+| `OPENGTM_E2E_WATCH=1` | create and pause a watch at 390 px, then reopen the list to check its status. Requires Watches enabled on the test API. |
 
 The sample run takes a few minutes; the whole journey about seven. To repeat it, reset the stack first
 (`$DC down -v`, then `up -d`), since the admin and sample workbook persist.

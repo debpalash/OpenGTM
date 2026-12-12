@@ -28,10 +28,6 @@
 .audiences-list-item {
   padding: 8px;
 }
-.audiences-list-item > p {
-  margin-top: 4px;
-  line-height: 1.4;
-}
 .audiences-receipt {
   display: flex;
   flex-wrap: wrap;
@@ -114,6 +110,17 @@
 }
 .audience-schedule-actions {
   max-width: 100%;
+}
+
+.audience-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.audiences-detail [data-slot="tabs-list"] {
+  flex-wrap: wrap;
+  height: auto;
+  overflow: visible;
+  padding-bottom: 4px;
 }
 
 .audience-schedule-actions > [data-slot="native-select"] {

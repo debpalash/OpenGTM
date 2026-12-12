@@ -49,7 +49,7 @@ export function CommandMenuContent({ open, setOpen }: { open: boolean; setOpen: 
   }, [leads])
 
   return (
-    <Command>
+    <Command label="Search commands">
       <CommandInput ref={inputRef} placeholder="Type a command or search..." />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>

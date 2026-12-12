@@ -18,12 +18,12 @@ export function ProviderSummary({ name, icon, configured, isDefault, dirty, expa
     <button type="button" className="provider-summary" aria-expanded={expanded}
       aria-controls={editor} onClick={onToggle}>
       <ProviderIcon icon={icon} />
-      <span className="min-w-0 flex-1 text-left font-medium">{name}</span>
+      <span className="min-w-0 flex-1 text-left font-medium [overflow-wrap:anywhere]">{name}</span>
       {dirty && <span className="text-xs text-muted-foreground">Draft</span>}
       {isDefault && <Badge variant="secondary"><Star className="size-3" /> Default</Badge>}
       {configured
         ? <Check className="size-4 text-[var(--t-color-green11)]" aria-label="Configured" role="img" />
-        : <span className="provider-unset" role="img" aria-label="Not configured" title="Not configured" />}
+        : <span className="sr-only">Not configured</span>}
       <ChevronDown aria-hidden="true" className={`size-4 text-muted-foreground ${expanded ? "rotate-180" : ""}`} />
     </button>
   )

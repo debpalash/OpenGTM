@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback } from "react"
-import { usePrompt } from "@/components/dialog-provider"
+import { useConfirm, usePrompt } from "@/components/dialog-provider"
 import { useNavigate } from "react-router-dom"
 import { toast } from "@/lib/notify"
 import {
-  ArrowUpDown, Mail, Phone, MoreHorizontal,
-  Plus, Download, RefreshCw, Globe, Flame, Sun, Snowflake,
+  ArrowUpDown, Mail, MoreHorizontal,
+  Plus, Download, RefreshCw, Globe, Flame,
   SlidersHorizontal, Bookmark, X, GitMerge, Loader2, Sparkles, Star,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -88,6 +88,9 @@ function fromAudienceFilters(filters: Record<string, unknown>): LeadFilters {
 
 export default function LeadsPage() {
   const prompt = usePrompt()
+  const confirm = useConfirm()
+  const [collectOpen, setCollectOpen] = useState(false)
+  const [audiencesOpen, setAudiencesOpen] = useState(false)
   const navigate = useNavigate()
   const [f, setF] = useState<LeadFilters>(EMPTY_FILTERS)
   const setFilter = (k: keyof LeadFilters, v: string) => setF(prev => ({ ...prev, [k]: v }))
@@ -124,7 +127,7 @@ export default function LeadsPage() {
   }
   const activeFilterCount = Object.values(f).filter(Boolean).length
 
-  const { data: leads, isLoading, refetch } = useLeads(filters)
+  const { data: leads, isLoading, isError, refetch } = useLeads(filters)
   const { data: stats } = useStats()
   const { data: filterOptions } = useFilters()
   const { data: audiences = [] } = useAudiences()
@@ -192,7 +195,6 @@ export default function LeadsPage() {
         <EditableCell
           value={row.original.email || ""}
           onSave={(v) => updateLeadMut.mutate({ id: row.original.id, fields: { email: v } })}
-          placeholder="Add email"
         />
       ),
     },
@@ -203,7 +205,6 @@ export default function LeadsPage() {
         <EditableCell
           value={row.original.phone || ""}
           onSave={(v) => updateLeadMut.mutate({ id: row.original.id, fields: { phone: v } })}
-          placeholder="Add phone"
         />
       ),
       size: 140,
@@ -213,6 +214,7 @@ export default function LeadsPage() {
       header: "Web",
       cell: ({ row }) => row.original.website ? (
         <a
+          aria-label={`Website for ${row.original.company}`}
           href={row.original.website}
           target="_blank"
           rel="noopener noreferrer"
@@ -314,24 +316,19 @@ export default function LeadsPage() {
       id: "actions",
       cell: ({ row }) => (
         <DropdownMenu>
-          <DropdownMenuTrigger>
-            <span
-              className="inline-flex items-center justify-center rounded-md p-1 hover:bg-muted transition-colors cursor-pointer"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <MoreHorizontal className="size-4" />
-            </span>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${row.original.company}`} />}
+            onClick={event => event.stopPropagation()}>
+            <MoreHorizontal aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="w-44" onClick={event => event.stopPropagation()}>
+            <DropdownMenuItem onClick={() => navigate(`/leads/${row.original.id}`)}>Open lead</DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
-              updateStatusMut.mutate({ id: row.original.id, status: "contacted" })
-              toast.success("Marked as contacted")
+              updateStatusMut.mutate({ id: row.original.id, status: "contacted" }, { onError: () => toast.error("Could not update lead") })
             }}>
               Mark contacted
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
-              updateStatusMut.mutate({ id: row.original.id, status: "qualified" })
-              toast.success("Marked as qualified")
+              updateStatusMut.mutate({ id: row.original.id, status: "qualified" }, { onError: () => toast.error("Could not update lead") })
             }}>
               Mark qualified
             </DropdownMenuItem>
@@ -341,9 +338,9 @@ export default function LeadsPage() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive"
-              onClick={() => {
-                deleteLeadMut.mutate(row.original.id)
-                toast.success("Lead deleted")
+              onClick={async () => {
+                if (!await confirm({ title: `Delete lead “${row.original.company}”?`, description: "This cannot be undone.", confirmLabel: "Delete lead", destructive: true })) return
+                deleteLeadMut.mutate(row.original.id, { onError: () => toast.error("Could not delete lead") })
               }}
             >
               Delete
@@ -353,16 +350,17 @@ export default function LeadsPage() {
       ),
       size: 50,
     },
-  ], [updateStatusMut, deleteLeadMut, updateLeadMut, openSimilar])
+  ], [updateStatusMut, deleteLeadMut, updateLeadMut, openSimilar, confirm, navigate])
 
   const handleCollect = () => {
-    if (!collectQuery.trim()) return
+    if (!collectQuery.trim() || collect.isPending) return
     const query = collectQuery.trim()
     collect.mutate({ query }, {
       onSuccess: (result) => {
         if (!result.ok) return
         toast.success(`Collection started: "${query}"`)
         setCollectQuery("")
+        setCollectOpen(false)
       },
       onError: (error) => toast.error(error.message || "Could not start collection"),
     })
@@ -382,7 +380,8 @@ export default function LeadsPage() {
     const audience = audiences.find(a => a.id === id)
     if (audience) setF(fromAudienceFilters(audience.filters))
   }
-  const deleteSegment = async (id: string) => {
+  const deleteSegment = async (id: string, name: string) => {
+    if (!await confirm({ title: `Delete audience “${name}”?`, confirmLabel: "Delete audience", destructive: true })) return
     try { await deleteAudience.mutateAsync(id); toast.success("Audience deleted") }
     catch { toast.error("Could not delete audience") }
   }
@@ -412,51 +411,32 @@ export default function LeadsPage() {
     finally { setMergingId(null) }
   }
 
-  return (
-    <div className="flex flex-col gap-1.5 p-2 h-full overflow-hidden">
-      {/* Row 1 — Stats + Collect + Filters (compact single row) */}
-      <div className="flex items-center gap-2">
-        {/* Stats */}
-        {stats ? (
-          <div className="flex items-center gap-2 text-sm shrink-0">
-            <span className="font-semibold">{stats.total}</span>
-            <span className="text-muted-foreground text-xs">leads</span>
-            <Separator orientation="vertical" className="h-3.5" />
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-0.5"><Flame className="size-3 text-red-500" />{stats.by_tier?.hot ?? 0}</span>
-              <span className="flex items-center gap-0.5"><Sun className="size-3 text-orange-400" />{stats.by_tier?.warm ?? 0}</span>
-              <span className="flex items-center gap-0.5"><Snowflake className="size-3 text-blue-400" />{stats.by_tier?.cold ?? 0}</span>
-            </div>
-            <Separator orientation="vertical" className="h-3.5" />
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-0.5"><Mail className="size-3 text-emerald-500" />{stats.enrichment?.with_email ?? 0}</span>
-              <span className="flex items-center gap-0.5"><Phone className="size-3 text-sky-500" />{stats.enrichment?.with_phone ?? 0}</span>
-            </div>
+  const toolbar = (
+    <>
+      {/* Advanced filters */}
+      <Popover>
+        <PopoverTrigger
+          render={<Button variant="outline" className="max-sm:px-2" />}
+        >
+          <SlidersHorizontal className="size-3" />
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="ml-0.5 rounded-full bg-primary/15 text-primary px-1.5 text-xs font-medium">{activeFilterCount}</span>
+          )}
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 max-h-[min(80dvh,var(--available-height))] overflow-y-auto space-y-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-medium">Filters</span>
+            {activeFilterCount > 0 && (
+              <Button type="button" variant="ghost" size="xs" onClick={() => setF(EMPTY_FILTERS)}>
+                <X aria-hidden="true" /> Clear
+              </Button>
+            )}
           </div>
-        ) : (
-          <Skeleton className="h-4 w-48" />
-        )}
 
-        {/* Collect */}
-        <div className="flex items-center gap-1 flex-1 max-w-sm ml-2">
-          <Input
-            placeholder="Collect leads… (e.g. IT staffing Pune)"
-            value={collectQuery}
-            onChange={(e) => setCollectQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCollect()}
-            className="h-7 text-xs"
-          />
-          <Button size="sm" onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()} className="h-7 text-xs px-2">
-            <Plus className="size-3" />
-            Collect
-          </Button>
-        </div>
-
-        {/* Filters + Actions */}
-        <div className="flex items-center gap-1 ml-auto shrink-0">
           {filterOptions?.cities && (
             <Select value={f.city || "all"} onValueChange={(v) => setFilter("city", v === "all" ? "" : v ?? "")}>
-              <SelectTrigger className="w-[110px] h-7 text-xs">
+              <SelectTrigger aria-label="City" className="w-full text-xs">
                 <SelectValue placeholder="All cities" />
               </SelectTrigger>
               <SelectContent>
@@ -469,7 +449,7 @@ export default function LeadsPage() {
           )}
           {filterOptions?.tiers && (
             <Select value={f.tier || "all"} onValueChange={(v) => setFilter("tier", v === "all" ? "" : v ?? "")}>
-              <SelectTrigger className="w-[100px] h-7 text-xs">
+              <SelectTrigger aria-label="Tier" className="w-full text-xs">
                 <SelectValue placeholder="All tiers" />
               </SelectTrigger>
               <SelectContent>
@@ -480,145 +460,141 @@ export default function LeadsPage() {
               </SelectContent>
             </Select>
           )}
+          <label className="block">Status
+            <Select value={f.status || "all"} onValueChange={(v) => setFilter("status", v === "all" ? "" : (v ?? ""))}>
+              <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any</SelectItem>
+                {(filterOptions?.statuses ?? ["new","contacted","qualified","negotiating","converted","dead"]).map(s => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
 
-          {/* Advanced filters */}
-          <Popover>
-            <PopoverTrigger
-              render={<Button variant="outline" size="sm" className="h-7 text-xs px-2 gap-1" />}
-            >
-              <SlidersHorizontal className="size-3" />
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="ml-0.5 rounded-full bg-primary/15 text-primary px-1.5 text-xs font-medium">{activeFilterCount}</span>
-              )}
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Filters</span>
-                {activeFilterCount > 0 && (
-                  <Button type="button" variant="ghost" size="xs" onClick={() => setF(EMPTY_FILTERS)}>
-                    <X aria-hidden="true" /> Clear
-                  </Button>
-                )}
-              </div>
+          {filterOptions?.sources && (
+            <label className="block">Source
+              <Select value={f.source || "all"} onValueChange={(v) => setFilter("source", v === "all" ? "" : (v ?? ""))}>
+                <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any</SelectItem>
+                  {filterOptions.sources.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
 
-              <label className="block">Status
-                <Select value={f.status || "all"} onValueChange={(v) => setFilter("status", v === "all" ? "" : (v ?? ""))}>
-                  <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Any</SelectItem>
-                    {(filterOptions?.statuses ?? ["new","contacted","qualified","negotiating","converted","dead"]).map(s => (
-                      <SelectItem key={s} value={s}>{s}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </label>
-
-              {filterOptions?.sources && (
-                <label className="block">Source
-                  <Select value={f.source || "all"} onValueChange={(v) => setFilter("source", v === "all" ? "" : (v ?? ""))}>
-                    <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Any</SelectItem>
-                      {filterOptions.sources.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </label>
-              )}
-
-              <div className="flex gap-2">
-                <label className="flex-1">Score ≥
-                  <Input type="number" min={0} max={100} value={f.scoreMin}
-                         onChange={e => setFilter("scoreMin", e.target.value)} className="h-7 mt-0.5" />
-                </label>
-                <label className="flex-1">Score ≤
-                  <Input type="number" min={0} max={100} value={f.scoreMax}
-                         onChange={e => setFilter("scoreMax", e.target.value)} className="h-7 mt-0.5" />
-                </label>
-              </div>
-
-              <label className="block">Email
-                <Select value={f.hasEmail || "any"} onValueChange={(v) => setFilter("hasEmail", v === "any" ? "" : (v ?? ""))}>
-                  <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="any">Any</SelectItem>
-                    <SelectItem value="true">Has email</SelectItem>
-                    <SelectItem value="false">Missing email</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-
-              <label className="block">Phone
-                <Select value={f.hasPhone || "any"} onValueChange={(v) => setFilter("hasPhone", v === "any" ? "" : (v ?? ""))}>
-                  <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="any">Any</SelectItem>
-                    <SelectItem value="true">Has phone</SelectItem>
-                    <SelectItem value="false">Missing phone</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-            </PopoverContent>
-          </Popover>
-
-          {/* Persistent audiences */}
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-7 text-xs px-2 gap-1" />}>
-              <Bookmark className="size-3" /> Audiences
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={saveCurrentSegment} disabled={activeFilterCount === 0}>
-                Save filters as audience…
-              </DropdownMenuItem>
-              {audiences.length > 0 && <DropdownMenuSeparator />}
-              {audiences.map(audience => (
-                <DropdownMenuItem key={audience.id} onClick={() => applySegment(audience.id)} className="justify-between gap-3">
-                  <span className="truncate">{audience.name} <span className="text-muted-foreground">({audience.member_count})</span></span>
-                  <X className="size-3 text-muted-foreground hover:text-destructive"
-                     onClick={(e) => { e.stopPropagation(); void deleteSegment(audience.id) }} />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button variant="outline" size="sm" onClick={openDedup} className="h-7 text-xs px-2 gap-1">
-            <GitMerge className="size-3" /> Dedup
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => refetch()} className="h-7 w-7 p-0">
-            <RefreshCw className="size-3" />
-          </Button>
-          <Button variant="outline" size="sm" className="h-7 w-7 p-0" aria-label="Export leads as CSV"
-            onClick={() => void downloadLeadsCSV(filters).catch(() => toast.error("Couldn’t export leads"))}>
-            <Download className="size-3" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Data Table */}
-      <div className="flex-1 min-h-0">
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
+          <div className="flex gap-2">
+            <label className="flex-1">Score ≥
+              <Input type="number" min={0} max={100} value={f.scoreMin}
+                     onChange={e => setFilter("scoreMin", e.target.value)} className="h-7 mt-0.5" />
+            </label>
+            <label className="flex-1">Score ≤
+              <Input type="number" min={0} max={100} value={f.scoreMax}
+                     onChange={e => setFilter("scoreMax", e.target.value)} className="h-7 mt-0.5" />
+            </label>
           </div>
-        ) : (
-          <DataTable
-            columns={columns}
-            data={leads ?? []}
-            searchKey="company"
-            searchPlaceholder="Filter companies..."
-            onRowClick={(lead) => navigate(`/leads/${lead.id}`)}
-            enableSelection
-            onSelectionChange={setSelectedRows}
-            columnVisibilityKey="yupcha:leadCols"
-            initialColumnVisibility={{
-              industry: false, size: false, founded: false, revenue: false,
-              glassdoor: false, contact: false, linkedin: false, signals: false,
-            }}
-          />
-        )}
-      </div>
+
+          <label className="block">Email
+            <Select value={f.hasEmail || "any"} onValueChange={(v) => setFilter("hasEmail", v === "any" ? "" : (v ?? ""))}>
+              <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any</SelectItem>
+                <SelectItem value="true">Has email</SelectItem>
+                <SelectItem value="false">Missing email</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+
+          <label className="block">Phone
+            <Select value={f.hasPhone || "any"} onValueChange={(v) => setFilter("hasPhone", v === "any" ? "" : (v ?? ""))}>
+              <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any</SelectItem>
+                <SelectItem value="true">Has phone</SelectItem>
+                <SelectItem value="false">Missing phone</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          {stats && <details className="text-muted-foreground">
+            <summary className="cursor-pointer">All {stats.total} leads</summary>
+            <dl className="mt-2 grid grid-cols-2 gap-y-1 tabular-nums">
+              <dt>Hot</dt><dd>{stats.by_tier?.hot ?? 0}</dd>
+              <dt>Warm</dt><dd>{stats.by_tier?.warm ?? 0}</dd>
+              <dt>Cold</dt><dd>{stats.by_tier?.cold ?? 0}</dd>
+              <dt>With email</dt><dd>{stats.enrichment?.with_email ?? 0}</dd>
+              <dt>With phone</dt><dd>{stats.enrichment?.with_phone ?? 0}</dd>
+            </dl>
+          </details>}
+        </PopoverContent>
+      </Popover>
+      <Popover open={audiencesOpen} onOpenChange={setAudiencesOpen}>
+        <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Audiences" title="Audiences" />}>
+          <Bookmark aria-hidden="true" />
+        </PopoverTrigger>
+        <PopoverContent aria-label="Audiences" align="start" className="max-h-[min(80dvh,var(--available-height))] overflow-y-auto">
+          <Button onClick={() => { setAudiencesOpen(false); void saveCurrentSegment() }} disabled={!activeFilterCount}>Save filters as audience</Button>
+          {audiences.map(audience => (
+            <div key={audience.id} className="flex items-center gap-1">
+              <Button variant="ghost" className="min-w-0 flex-1 justify-start" onClick={() => { applySegment(audience.id); setAudiencesOpen(false) }}>
+                <span className="truncate">{audience.name}</span> ({audience.member_count})
+              </Button>
+              <Button variant="ghost" size="icon" aria-label={`Delete ${audience.name}`} disabled={deleteAudience.isPending}
+                onClick={() => { setAudiencesOpen(false); void deleteSegment(audience.id, audience.name) }}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+        </PopoverContent>
+      </Popover>
+      <Popover open={collectOpen} onOpenChange={setCollectOpen}>
+        <PopoverTrigger render={<Button className="ml-auto max-sm:px-2" />}>
+          <Plus aria-hidden="true" /> Collect
+        </PopoverTrigger>
+        <PopoverContent align="end" aria-label="Collect leads">
+          <Input placeholder="Search for leads" aria-label="Collect leads" value={collectQuery}
+            disabled={collect.isPending} onChange={event => setCollectQuery(event.target.value)}
+            onKeyDown={event => event.key === "Enter" && !event.nativeEvent.isComposing && handleCollect()} />
+          <Button onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()}>
+            {collect.isPending ? "Starting…" : "Start collection"}
+          </Button>
+        </PopoverContent>
+      </Popover>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="More lead actions" title="More lead actions" />}>
+          <MoreHorizontal aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onClick={openDedup}><GitMerge /> Find duplicates</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void refetch()}><RefreshCw /> Refresh leads</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void downloadLeadsCSV(filters).catch(() => toast.error("Couldn’t export leads"))}>
+            <Download /> Export leads as CSV
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+
+  return (
+    <div className="workbench-page h-full overflow-hidden">
+      <h1 className="sr-only" tabIndex={-1} data-page-title>Legacy data</h1>
+      {isError && <p role="alert" className="px-3 py-2 text-sm">Could not refresh leads. <Button variant="outline" onClick={() => void refetch()}>Retry</Button></p>}
+      <DataTable
+        columns={columns}
+        data={leads ?? []}
+        searchKey="company"
+        searchPlaceholder="Search companies"
+        toolbarActions={toolbar}
+        emptyState={isLoading ? "Loading leads…" : isError ? "Leads unavailable" : undefined}
+        onRowClick={lead => navigate(`/leads/${lead.id}`)}
+        enableSelection
+        onSelectionChange={setSelectedRows}
+        columnVisibilityKey="yupcha:leadCols"
+        initialColumnVisibility={{
+          industry: false, size: false, founded: false, revenue: false,
+          glassdoor: false, contact: false, linkedin: false, signals: false,
+        }}
+      />
 
       {/* Bulk Actions Bar */}
       {selectedRows.length > 0 && (

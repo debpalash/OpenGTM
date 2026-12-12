@@ -207,7 +207,12 @@ export function WorkbookViewBar({
     updateMut.mutate(
       { viewId: activeView.id, config: currentConfig(filters) },
       {
-        onSuccess: () => { setFilterOpen(false); toast.success("View saved") },
+        onSuccess: (savedView) => {
+          // The same view ID can now mean a different set of rows.
+          if (filterOpen) onSelectView(savedView)
+          setFilterOpen(false)
+          toast.success("View saved")
+        },
         onError: () => { setFilterError("Could not save filters. Your draft is still here; try again."); toast.error("Failed to save view") },
         onSettled: () => { filterPending.current = false },
       },
@@ -217,10 +222,10 @@ export function WorkbookViewBar({
   const filterCount = activeView?.config?.filters?.length ?? 0
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex min-w-0 max-w-full items-center gap-1">
       {/* ── View switcher ── */}
       <DropdownMenu>
-        <DropdownMenuTrigger ref={viewTrigger} className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-md border bg-background text-sm font-medium hover:bg-accent transition-colors max-w-52">
+        <DropdownMenuTrigger ref={viewTrigger} className="inline-flex min-w-0 h-8 items-center gap-1.5 px-2.5 rounded-md border bg-background text-sm font-medium hover:bg-accent transition-colors max-w-52">
           <Layers3 className="size-3.5 text-muted-foreground shrink-0" />
           <span className="truncate">{activeView ? activeView.name : activeViewId ? "Selected view unavailable" : "All rows"}</span>
           <ChevronDown className="size-3 text-muted-foreground shrink-0" />

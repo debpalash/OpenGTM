@@ -107,14 +107,15 @@ export const featureFlags = { automations_enabled: true, intent_poller_enabled: 
 
 export const watches = {
   watches: [{
-    id: "w-1", workspace_id: "ws-1", kind: "sec_filings", target: "Northwind Logistics", resolved_cik: null, lead_id: 1,
-    signal_types: ["filing"], interval: "daily", enabled: true, next_poll_at: stamp, last_polled_at: stamp,
+    id: "w-1", workspace_id: "ws-1", kind: "company", target: "Northwind Logistics", resolved_cik: null, lead_id: 1,
+    signal_types: ["company_funded"], interval: "daily", enabled: true, next_poll_at: stamp, last_polled_at: stamp,
     last_error: null, consecutive_failures: 0, cursor: {}, created_at: stamp, state: "active"
   }],
   limit: 50, offset: 0, has_more: false, next_cursor: null
 }
 
 export const signals = {
+  counts: { unread: 1, total: 1 },
   signals: [{
     id: "s-1", workspace_id: "ws-1", lead_id: 1, company: "Northwind Logistics", signal_type: "funding",
     title: "Northwind raised a Series B", description: "Announced a new funding round.", source: "news",

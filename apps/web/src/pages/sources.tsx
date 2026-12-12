@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { SectionDisclosure } from "@/components/section-disclosure"
+import { NativeSelect } from "@/components/ui/native-select"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import "./sources.css"
 import { Button } from "@/components/ui/button"
@@ -18,9 +19,11 @@ import {
   DialogDescription
 } from "@/components/ui/dialog"
 import { getActiveWorkspace } from "@/lib/auth"
+import { useAuth } from "@/lib/auth-context"
 import { Switch } from "@/components/ui/switch"
 import { SourceLogo } from "@/components/source-logo"
 import {
+  ChevronDown,
   Loader2,
   Search,
   MapPin,
@@ -150,6 +153,8 @@ interface Source {
 }
 
 export default function SourcesPage() {
+  const { user } = useAuth()
+  const canManage = user?.is_admin || user?.role === "admin" || user?.role === "superadmin"
   const workspace = getActiveWorkspace()
   const client = useQueryClient()
   const query = useQuery({
@@ -178,16 +183,21 @@ export default function SourcesPage() {
     enabled: boolean,
     quiet = false
   ) {
+    if (!canManage || workspace !== getActiveWorkspace()) return false
     setToggling((previous) => new Set(previous).add(sourceId))
     try {
       const response = await fetch(
-        `${API_BASE}/api/settings/sources/${sourceId}?enabled=${enabled}`,
+        `${API_BASE}/api/settings/sources/${encodeURIComponent(sourceId)}?enabled=${enabled}`,
         { method: "PUT" }
       )
       if (!response.ok)
         throw new Error(
           `Could not ${enabled ? "enable" : "disable"} this source (${response.status}).`
         )
+      const saved = await response.json().catch(() => null)
+      if (saved?.id !== sourceId || saved.enabled !== enabled)
+        throw new Error("Could not confirm the source change. Refresh and try again.")
+      if (workspace !== getActiveWorkspace()) return false
       client.setQueryData<Source[]>(
         ["source-settings", workspace],
         (previous) =>
@@ -201,7 +211,7 @@ export default function SourcesPage() {
         )
       return true
     } catch (cause) {
-      if (!quiet)
+      if (!quiet && workspace === getActiveWorkspace())
         toast.error(
           cause instanceof Error ? cause.message : "Could not save source."
         )
@@ -224,21 +234,27 @@ export default function SourcesPage() {
   const visible = statusMatches.filter(
     (source) => category === "all" || (source.category || "other") === category
   )
+  const disabledSources = visible.filter((source) => !source.enabled)
+  const canEnableAll = canManage && query.isSuccess && !query.isFetching &&
+    !bulkBusy && toggling.size === 0 && disabledSources.length > 0
   async function enableAll() {
+    if (!canEnableAll) return
     setBulkBusy(true)
     let succeeded = 0
-    const disabled = visible.filter((source) => !source.enabled)
-    for (const source of disabled)
+    for (const source of disabledSources) {
+      if (workspace !== getActiveWorkspace()) break
       if (await handleToggle(source.id, true, true)) succeeded++
+    }
     setBulkBusy(false)
     setConfirmAll(false)
-    toast[succeeded === disabled.length ? "success" : "error"](
-      `${succeeded} of ${disabled.length} sources enabled${succeeded < disabled.length ? ". Review the remaining disabled sources and retry." : "."}`
+    if (workspace !== getActiveWorkspace()) return
+    toast[succeeded === disabledSources.length ? "success" : "error"](
+      `${succeeded} of ${disabledSources.length} sources enabled${succeeded < disabledSources.length ? ". Review the remaining disabled sources and retry." : "."}`
     )
   }
   const activeCount = sources.filter((s) => s.enabled).length
 
-  // Category chips count what the search and status filters leave, so a chip never promises hidden items.
+  // Only offer categories that match the current search and status.
   const categoryCounts: Record<string, number> = {}
   for (const source of statusMatches) {
     const key = source.category || "other"
@@ -262,115 +278,102 @@ export default function SourcesPage() {
   const orderedCategories = allCategories.filter((key) => grouped[key]?.length)
   const filtered = Boolean(needle) || status !== "all" || category !== "all"
 
-  const renderTile = (source: Source) => {
+  const renderSource = (source: Source) => {
     const IconComponent = ICON_MAP[source.icon] || Database
     const busy = toggling.has(source.id)
+    const name = (
+      <>
+        <SourceLogo id={source.id} fallback={IconComponent} />
+        <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{source.name}</span>
+      </>
+    )
     return (
-      <li key={source.id} className="sources-tile" data-enabled={source.enabled || undefined}>
-        <label htmlFor={`source-${source.id}`} className="sources-tile-hit">
-          <SourceLogo id={source.id} fallback={IconComponent} />
-          <span className="sources-tile-text">
-            <span className="sources-tile-name">{source.name}</span>
-            <span className="sources-tile-desc" title={source.description}>
-              {source.description}
-            </span>
-          </span>
-        </label>
+      <li key={source.id} className="source-row">
+        {source.description ? (
+          <details>
+            <summary className="source-name">
+              {name}<ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            </summary>
+            <p className="pb-3 text-xs text-muted-foreground break-words">{source.description}</p>
+          </details>
+        ) : <div className="source-name">{name}</div>}
         <Switch
           id={`source-${source.id}`}
           aria-label={`${source.name} data source`}
           aria-busy={busy || undefined}
-          disabled={busy || bulkBusy}
+          disabled={!canManage || busy || bulkBusy || query.isFetching}
           checked={source.enabled}
           onCheckedChange={(checked) => void handleToggle(source.id, checked)}
-          className="shrink-0"
         />
       </li>
     )
   }
+  const showControls = query.isSuccess && sources.length > 0
+  const compactGroups = !filtered && sources.length > 12 && orderedCategories.length > 1
 
   return (
     <div className="workbench-page sources-page">
       <PageHeader
         title="Data sources"
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              query.isPending ||
-              !visible.some((source) => !source.enabled) ||
-              bulkBusy
-            }
-            onClick={() => setConfirmAll(true)}
-          >
-            Enable {filtered ? "matching" : "all"}
-          </Button>
+          showControls && (!canManage ? (
+            <span className="text-xs text-muted-foreground">Read only · Global admins can edit</span>
+          ) : disabledSources.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!canEnableAll}
+              onClick={() => setConfirmAll(true)}
+            >
+              Enable {filtered ? "matching" : "all"}
+            </Button>
+          ))
         }
       />
-      <div className="sources-filters">
+      {showControls && (
         <div className="workbench-toolbar sources-toolbar">
           <div className="workbench-search">
             <Search aria-hidden="true" />
             <Input
               type="search"
               aria-label="Search data sources"
-              placeholder="Search data sources…"
+              placeholder="Search sources"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <ToggleGroup
+          <NativeSelect
             aria-label="Filter source status"
-            value={[status]}
-            onValueChange={(value) => {
-              const next = value[0]
-              if (next) setStatus(next)
-            }}
-            variant="outline"
-            size="sm"
+            value={status}
+            onChange={event => setStatus(event.target.value)}
           >
-            <ToggleGroupItem value="all">All</ToggleGroupItem>
-            <ToggleGroupItem value="enabled">Enabled</ToggleGroupItem>
-            <ToggleGroupItem value="disabled">Disabled</ToggleGroupItem>
-          </ToggleGroup>
-          <span role="status" className="sources-count">
-            {query.data
-              ? `${visible.length} shown · ${activeCount}/${sources.length} on`
-              : "Loading…"}
+            <option value="all">All</option>
+            <option value="enabled">Enabled</option>
+            <option value="disabled">Disabled</option>
+          </NativeSelect>
+          {allCategories.length > 1 && (
+            <NativeSelect
+              className="flex-1 max-w-60"
+              aria-label="Filter by category"
+              value={category}
+              onChange={event => setCategory(event.target.value)}
+            >
+              <option value="all">All categories</option>
+              {allCategories.map(key => {
+                const count = categoryCounts[key] || 0
+                return (
+                  <option key={key} value={key} disabled={!count && category !== key}>
+                    {categoryMeta(key).label} ({count})
+                  </option>
+                )
+              })}
+            </NativeSelect>
+          )}
+          <span role="status" className="sr-only">
+            {visible.length} shown · {activeCount} of {sources.length} enabled
           </span>
         </div>
-        {allCategories.length > 1 ? (
-          <div className="sources-chips" role="toolbar" aria-label="Filter by category">
-            <button
-              type="button"
-              className="sources-chip"
-              aria-pressed={category === "all"}
-              onClick={() => setCategory("all")}
-            >
-              All <span className="sources-chip-count">{statusMatches.length}</span>
-            </button>
-            {allCategories.map((key) => {
-              const meta = categoryMeta(key)
-              const count = categoryCounts[key] || 0
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className="sources-chip"
-                  aria-pressed={category === key}
-                  disabled={!count && category !== key}
-                  onClick={() => setCategory(category === key ? "all" : key)}
-                >
-                  <meta.icon aria-hidden="true" />
-                  {meta.label}
-                  <span className="sources-chip-count">{count}</span>
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
-      </div>
+      )}
       <div className="sources-scroll">
         {query.isPending ? (
           <ViewState kind="loading" title="Loading data sources…" />
@@ -379,18 +382,16 @@ export default function SourcesPage() {
         ) : !visible.length ? (
           sources.length === 0 ? (
             <ViewState
-              title="No data sources yet"
-              description="Connect a provider in Settings."
+              title="No sources yet"
               action={
                 <Button variant="outline" onClick={() => navigate("/settings")}>
-                  Open settings
+                  Provider settings
                 </Button>
               }
             />
           ) : (
             <ViewState
               title="No matching sources"
-              description="Try another name or clear the filters."
               action={
                 <Button
                   variant="outline"
@@ -400,28 +401,35 @@ export default function SourcesPage() {
                     setCategory("all")
                   }}
                 >
-                  Clear search and filters
+                  Clear filters
                 </Button>
               }
             />
           )
         ) : category !== "all" ? (
-          <ul className="sources-grid">{visible.map(renderTile)}</ul>
+          <ul>{visible.map(renderSource)}</ul>
         ) : (
-          orderedCategories.map((key) => {
+          orderedCategories.map((key, index) => {
             const meta = categoryMeta(key)
             const items = grouped[key]
-            const on = items.filter((s) => s.enabled).length
-            return (
-              <section key={key} className="sources-group" aria-label={meta.label}>
-                <h2 className="sources-group-head">
-                  <meta.icon aria-hidden="true" />
-                  <span>{meta.label}</span>
-                  <span className="sources-group-count" aria-label={`${on} of ${items.length} enabled`}>
-                    {on}/{items.length}
-                  </span>
-                </h2>
-                <ul className="sources-grid">{items.map(renderTile)}</ul>
+            const on = items.filter(s => s.enabled).length
+            const title = (
+              <>
+                <meta.icon className="size-4 shrink-0" aria-hidden="true" />
+                <span>{meta.label}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {on}<span aria-hidden="true">/</span><span className="sr-only"> of </span>{items.length}<span className="sr-only"> enabled</span>
+                </span>
+              </>
+            )
+            return compactGroups ? (
+              <SectionDisclosure key={key} label={title} open={index === 0}>
+                <ul>{items.map(renderSource)}</ul>
+              </SectionDisclosure>
+            ) : (
+              <section key={key} className="mb-5" aria-label={meta.label}>
+                <h2 className="flex items-center gap-2 py-3 text-sm font-medium text-muted-foreground">{title}</h2>
+                <ul>{items.map(renderSource)}</ul>
               </section>
             )
           })
@@ -436,12 +444,10 @@ export default function SourcesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Enable {visible.filter((source) => !source.enabled).length}{" "}
-              matching sources?
+              {bulkBusy ? "Enabling sources…" : `Enable ${disabledSources.length} matching sources?`}
             </DialogTitle>
             <DialogDescription>
-              These sources become available to future discovery and enrichment
-              jobs. Credentials and provider limits still apply.
+              Future jobs can use these sources. Credentials and provider limits still apply.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">
@@ -452,7 +458,7 @@ export default function SourcesPage() {
             >
               Cancel
             </Button>
-            <Button disabled={bulkBusy} onClick={() => void enableAll()}>
+            <Button disabled={!canEnableAll} onClick={() => void enableAll()}>
               {bulkBusy ? <Loader2 className="animate-spin" /> : null}Enable
               sources
             </Button>

@@ -133,21 +133,30 @@ export class DraftStore {
   /** False when the draft could not be stored (too large, storage full or blocked). */
   save(draft: LocalDraft): boolean {
     const raw = JSON.stringify(draft)
-    if (raw.length > DRAFT_LIMITS.maxDraftBytes) return false
+    if (new TextEncoder().encode(raw).byteLength > DRAFT_LIMITS.maxDraftBytes) return false
     const key = scopePrefix(draft.scope) + draft.sequenceId
     try {
       // Bound what the device holds: the least recently edited drafts go first.
       const others = this.keys(PREFIX).filter((other) => other !== key)
         .map((other) => ({ key: other, savedAt: parseDraft(this.storage.getItem(other))?.savedAt ?? 0 }))
         .sort((a, b) => b.savedAt - a.savedAt)
-      for (const stale of others.slice(DRAFT_LIMITS.maxDrafts - 1)) this.storage.removeItem(stale.key)
+      // Never evict another unsaved draft for a write that might fail.
       this.storage.setItem(key, raw)
+      for (const stale of others.slice(DRAFT_LIMITS.maxDrafts - 1)) this.storage.removeItem(stale.key)
       return true
     } catch { return false }
   }
 
   remove(scope: DraftScope, sequenceId: string): void {
     try { this.storage.removeItem(scopePrefix(scope) + sequenceId) } catch { /* nothing stored */ }
+  }
+
+  /** A pending save or discard in this tab must leave another tab's edits intact. */
+  removeIfUnchanged(snapshot: LocalDraft): void {
+    const key = scopePrefix(snapshot.scope) + snapshot.sequenceId
+    try {
+      if (this.storage.getItem(key) === JSON.stringify(snapshot)) this.storage.removeItem(key)
+    } catch { /* Storage is unavailable. Leave the draft alone. */ }
   }
 
   /** Remove this account's drafts on a server (sign-out), or every account's when no user is given. */
@@ -203,6 +212,7 @@ export function reconcileDraft(draft: LocalDraft, identity: DraftScope, server: 
 export interface SaveDeps {
   /** Who the server says is signed in, and the workspace requests go to. */
   identity(): Promise<DraftScope>
+  workspaceId(): string | null
   /** The sequence as the server holds it now. */
   current(sequenceId: string): Promise<ServerState>
   /** PUT the steps against a revision. Resolves false on 409. */
@@ -220,19 +230,22 @@ export type SaveOutcome =
  */
 export async function saveDraft(deps: SaveDeps, draft: LocalDraft, reviewed?: string | null): Promise<SaveOutcome> {
   const identity = await deps.identity()
+  if (!sameScope(identity, draft.scope)) return { kind: "identity-mismatch" }
   for (let attempt = 0; ; attempt++) {
-    const outcome = reconcileDraft(draft, identity, await deps.current(draft.sequenceId))
+    if (deps.workspaceId() !== draft.scope.workspaceId) return { kind: "identity-mismatch" }
+    const server = await deps.current(draft.sequenceId)
+    if (deps.workspaceId() !== draft.scope.workspaceId) return { kind: "identity-mismatch" }
+    const outcome = reconcileDraft(draft, identity, server)
+    // One automatic retry is safe if only unrelated metadata moved. After
+    // another rejection show the latest state without attempting a third PUT.
+    if (attempt === 2 && outcome.kind === "ready" && server.kind === "found") {
+      return { kind: "conflict", server: server.sequence }
+    }
     let base: string | null
     if (outcome.kind === "ready") base = outcome.baseUpdatedAt
     else if (outcome.kind === "conflict" && reviewed !== undefined && outcome.server.updated_at === reviewed) base = reviewed
     else return outcome
     if (await deps.put(draft.sequenceId, base, toStoredSteps(draft.steps, draft.baseSteps))) return { kind: "saved" }
-    // The server moved between the check and the write. Look once more, then
-    // report whatever is there; never retry a write the user has not seen.
     reviewed = undefined
-    if (attempt > 0) {
-      const latest = await deps.current(draft.sequenceId)
-      return latest.kind === "missing" ? { kind: "missing" } : { kind: "conflict", server: latest.sequence }
-    }
   }
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { NavLink } from "react-router-dom"
 import { ChevronRight } from "lucide-react"
 import {
-  SidebarGroup, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
+  SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { getNavigationArea, isNavigationActive, type NavigationArea } from "./navigation"
@@ -68,16 +69,25 @@ export function NavAreas({ areas, pathname, iconOnly, disclosure, activeTasks, o
     const current = disclosure.currentId === area.id
     const taskBadge = (to: string) => to === "/agents" && activeTasks > 0
 
-    if (iconOnly) {
-      return <SidebarGroup key={area.id}><SidebarMenu>
-        {area.pages.map(page => <SidebarMenuItem key={page.to}>
-          <SidebarMenuButton isActive={isNavigationActive(pathname, page.to)} tooltip={`${area.label}: ${page.label}`}
-            render={<NavLink to={page.to} />} onClick={onNavigate}>
-            <page.icon aria-hidden="true" /><span>{page.label}</span>
-          </SidebarMenuButton>
-          {taskBadge(page.to) && <SidebarMenuBadge aria-label={`${activeTasks} active tasks`}>{activeTasks}</SidebarMenuBadge>}
-        </SidebarMenuItem>)}
-      </SidebarMenu></SidebarGroup>
+    if (iconOnly && area.pages.length > 1) {
+      const active = area.pages.find(page => isNavigationActive(pathname, page.to))
+      const label = active ? area.label + " · " + active.label : area.label
+      return <SidebarGroup key={area.id}><SidebarMenu><SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label={label}
+            render={<SidebarMenuButton tooltip={label} isActive={current} className="gtm-rail-group" />}>
+            <area.icon aria-hidden="true" />
+            {area.pages.some(page => taskBadge(page.to)) && <span className="gtm-rail-dot" title={activeTasks + " active tasks"} />}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align={area.placement === "footer" ? "end" : "start"} sideOffset={12} className="min-w-48">
+            {area.pages.map(page => <DropdownMenuItem key={page.to}
+              render={<NavLink to={page.to} />} onClick={onNavigate} className="min-h-9 aria-[current=page]:bg-accent">
+              <page.icon aria-hidden="true" />{page.label}
+              {taskBadge(page.to) && <span className="ml-auto tabular-nums">{activeTasks}</span>}
+            </DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem></SidebarMenu></SidebarGroup>
     }
 
     // An area with a single page is a plain link, not a disclosure.
@@ -85,7 +95,7 @@ export function NavAreas({ areas, pathname, iconOnly, disclosure, activeTasks, o
       const page = area.pages[0]!
       return <SidebarGroup key={area.id}><SidebarMenu><SidebarMenuItem>
         <SidebarMenuButton isActive={isNavigationActive(pathname, page.to)} render={<NavLink to={page.to} />}
-          className="gtm-nav-area-link" onClick={onNavigate}>
+          className="gtm-nav-area-link" tooltip={page.label} aria-label={iconOnly ? page.label : undefined} onClick={onNavigate}>
           <area.icon aria-hidden="true" /><span>{area.label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem></SidebarMenu></SidebarGroup>

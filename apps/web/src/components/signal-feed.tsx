@@ -8,6 +8,7 @@ import {
   Activity,
   BarChart3,
   Code,
+  ChevronDown,
   ExternalLink,
   Globe,
   MessageSquare,
@@ -15,6 +16,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react"
+import { safeExternalURL } from "@/features/records/collection/facts"
 import type { WatchSignal } from "@/lib/api"
 
 export const SIGNAL_ICONS: Record<
@@ -49,8 +51,11 @@ export const SIGNAL_COLORS: Record<string, string> = {
 }
 
 export function formatSignalTime(ts: number): string {
+  if (!Number.isFinite(ts)) return "Time unavailable"
   const d = new Date(ts * 1000)
   const diff = Date.now() - d.getTime()
+  if (diff < 0) return d.toLocaleDateString()
+  if (diff < 60000) return "Just now"
   if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`
   return d.toLocaleDateString()
@@ -60,7 +65,8 @@ export function SignalFeed({ signals }: { signals: WatchSignal[] }) {
   return (
     <div className="space-y-1.5">
       {signals.map((signal) => {
-        const Icon = SIGNAL_ICONS[signal.signal_type] || Activity
+        const source = signal.source_url && safeExternalURL(signal.source_url)
+        const Icon = Object.hasOwn(SIGNAL_ICONS, signal.signal_type) ? SIGNAL_ICONS[signal.signal_type] : Activity
         const colorClass =
           SIGNAL_COLORS[signal.signal_type] || "text-muted-foreground bg-muted"
         return (
@@ -75,24 +81,25 @@ export function SignalFeed({ signals }: { signals: WatchSignal[] }) {
             >
               <Icon className="size-3.5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium">{signal.title}</span>
-                {!signal.read && (
-                  <span className="size-1.5 shrink-0 rounded-full bg-blue-400" />
-                )}
+            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <div className="flex items-start gap-2">
+                {!signal.read && <span aria-label="Unread" role="img" className="mt-2 size-1.5 shrink-0 rounded-full bg-blue-500" />}
+                {signal.description ? (
+                  <details className="group min-w-0">
+                    <summary className="flex min-h-6 cursor-pointer items-center gap-2 text-sm font-medium">
+                      {signal.title || signal.signal_type || "Signal"}
+                      <ChevronDown className="size-3 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    <p className="my-2 max-w-prose text-sm text-muted-foreground">{signal.description}</p>
+                  </details>
+                ) : <span className="text-sm font-medium">{signal.title || signal.signal_type || "Signal"}</span>}
               </div>
-              {signal.description && (
-                <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                  {signal.description}
-                </p>
-              )}
-              <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground/60">
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span>{signal.company}</span>
                 <span>{signal.source}</span>
-                {signal.source_url && (
+                {source && (
                   <a
-                    href={signal.source_url}
+                    href={source}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-0.5 hover:underline"

@@ -1,4 +1,4 @@
-/* Two deliberate tool rows keep the grid close to its working context. */
+/* Keep controls in one row when space permits. Secondary actions opt in. */
 .workbook-editor {
   container-type: inline-size;
   container-name: workbook;
@@ -8,7 +8,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  padding: 4px var(--gtm-content-inset);
+  padding: 10px var(--gtm-content-inset);
   border-bottom: 1px solid var(--border);
   background: var(--gtm-surface);
   flex-shrink: 0;
@@ -25,21 +25,41 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  flex-basis: 100%;
+  margin-left: auto;
   gap: 4px;
   min-width: 0;
 }
-@container workbook (min-width: 900px) {
+.workbook-toolbar-actions[data-expanded="false"] .workbook-secondary {
+  display: none;
+}
+.workbook-toolbar-actions[data-expanded="true"] {
+  flex-basis: 100%;
+}
+@container workbook (max-width: 740px) {
+  .workbook-toolbar {
+    padding-block: 6px;
+  }
+  .workbook-search {
+    flex: 1;
+    min-width: 100px;
+  }
+  .workbook-search input {
+    width: 100%;
+  }
   .workbook-toolbar-heading {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0 12px;
+    flex-basis: calc(100% - 52px);
   }
 }
 @container workbook (max-width: 600px) {
-  .workbook-toolbar-heading {
-    flex-basis: calc(100% - 52px);
+  .workbook-toolbar-actions {
+    flex-basis: 100%;
+  }
+  .workbook-toolbar-actions .workbook-more {
+    margin-left: auto;
+    order: 1;
+  }
+  .workbook-toolbar-actions .workbook-secondary {
+    order: 2;
   }
 }
 @media (pointer: coarse) {

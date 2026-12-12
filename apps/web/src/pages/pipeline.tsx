@@ -35,6 +35,7 @@ function JobCard({ job, isSelected, onClick }: { job: Job; isSelected: boolean; 
   return (
     <button
       onClick={onClick}
+      aria-pressed={isSelected}
       className={`w-full text-left p-3 rounded-lg border transition-colors ${
         isSelected ? "bg-accent border-border" : "hover:bg-muted/50 border-transparent"
       }`}
@@ -183,7 +184,7 @@ export default function PipelinePage() {
   }
 
   const handleCollect = () => {
-    if (!collectQuery.trim()) return
+    if (collect.isPending || !collectQuery.trim()) return
     const query = collectQuery.trim()
     collect.mutate({ query }, {
       onSuccess: (result) => {
@@ -207,13 +208,14 @@ export default function PipelinePage() {
         <div className="p-3 border-b space-y-2">
           <div className="flex items-center gap-1">
             <Input
+              aria-label="New collection query"
               placeholder="New collection query..."
               value={collectQuery}
               onChange={(e) => setCollectQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleCollect()}
+              onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && handleCollect()}
             />
-            <Button size="sm" onClick={handleCollect} disabled={collect.isPending}>
-              <Play className="size-4" />
+            <Button size="sm" aria-label="Start collection" onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()}>
+              {collect.isPending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
             </Button>
           </div>
         </div>

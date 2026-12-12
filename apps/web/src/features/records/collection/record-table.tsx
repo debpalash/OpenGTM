@@ -96,21 +96,22 @@ export function RecordTable({
                   />
                 </label>
               </td>
-              {columns.map((column) => (
-                <td
-                  key={column.id}
-                  data-column={column.id}
-                  className={
-                    column.id === "identity" ? "records-identity" : undefined
-                  }
-                >
+              {columns.map((column) => {
+                const content = (
                   <RecordCell
                     column={column.id}
                     record={record}
                     onInspect={onInspect}
                   />
-                </td>
-              ))}
+                )
+                return column.id === "identity" ? (
+                  <th key={column.id} scope="row" data-column={column.id} className="records-identity">
+                    {content}
+                  </th>
+                ) : (
+                  <td key={column.id} data-column={column.id}>{content}</td>
+                )
+              })}
             </tr>
           ))}
         </tbody>
@@ -163,7 +164,7 @@ function RecordCell({
       return (
         <span className="records-domain">
           {displayField(fields.domain) || (
-            <span className="records-missing">No domain</span>
+            <span className="records-missing" title="No domain">—</span>
           )}
         </span>
       )
@@ -187,7 +188,7 @@ function RecordCell({
             </Link>
           ) : (
             <span className="records-employer">
-              {company.name || "Company unknown"}
+              {company.name || "—"}
             </span>
           )}
           {role && <span>{role}</span>}
@@ -206,7 +207,7 @@ function RecordCell({
       return (
         <span className="records-email">
           {state === "missing" ? (
-            <span className="records-missing">Not found</span>
+            <span className="records-missing" title="Email not found">—</span>
           ) : (
             <>
               <span>{displayField(fields.email)}</span>
@@ -220,6 +221,7 @@ function RecordCell({
       )
     }
     case "fit":
+      if (!fields.score_tier && fields.score == null) return <span className="records-missing" title="Not scored">—</span>
       return (
         <StatusBadge
           tone={

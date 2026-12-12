@@ -8,6 +8,7 @@ test("sidebar areas follow the disclosure pattern and remember what was opened",
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto("/workbooks")
   const nav = page.getByRole("navigation", { name: "Primary navigation" })
+  await page.getByRole("button", { name: /toggle sidebar/i }).first().click()
   const enrich = nav.getByRole("button", { name: "Enrich" })
   const find = nav.getByRole("button", { name: "Find" })
 
@@ -45,6 +46,21 @@ test("sidebar areas follow the disclosure pattern and remember what was opened",
   await expect(page).toHaveURL(/\/companies$/)
   await expect(nav.getByRole("button", { name: "Records" })).toHaveAttribute("aria-expanded", "true")
   await expect(nav.getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page")
+})
+
+test("the compact rail opens labeled destinations with the keyboard", async ({ page }) => {
+  await installMocks(page, "light")
+  await page.goto("/overview")
+  const nav = page.getByRole("navigation", { name: "Primary navigation" })
+  await nav.getByRole("button", { name: "Records" }).press("Enter")
+  await page.getByRole("menuitem", { name: "Companies" }).press("Enter")
+  await expect(page).toHaveURL(/\/companies$/)
+  await expect(page.locator(".gtm-current-page")).toBeVisible()
+  await page.getByRole("button", { name: "Admin", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Settings" }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await page.getByRole("button", { name: /view usage/i }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
 })
 
 test("sidebar works when storage is unavailable and on a phone", async ({ page }) => {

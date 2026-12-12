@@ -9,6 +9,7 @@
 
 import {
   useQuery,
+  useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query"
@@ -526,15 +527,18 @@ export function useRunTrigger(
 
 // ════════════════════════════════ Watches ══════════════════════════════════
 
-export function useWatches(
-  p?: { limit?: number; offset?: number; cursor?: string },
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: queryKeys.watches.list(p),
-    queryFn: () => listWatches(p),
+function nextCursor(page: { has_more: boolean; next_cursor: string | null }) {
+  return page.has_more ? page.next_cursor || undefined : undefined
+}
+
+export function useWatches(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.watches.list(),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => listWatches({ cursor: pageParam }),
+    getNextPageParam: nextCursor,
     enabled,
-    retry: 0, // 404/409 (flag-off / PG dependency) should surface immediately
+    retry: false,
   })
 }
 
@@ -546,11 +550,13 @@ export function useWatch(id: string | null) {
   })
 }
 
-export function useWatchSignals(id: string | null, p?: { signal_type?: string; limit?: number; offset?: number; cursor?: string }) {
-  return useQuery({
-    queryKey: id ? queryKeys.watches.signals(id) : ["watches", "signals", "none"],
-    queryFn: () => listWatchSignals(id as string, p),
-    enabled: !!id,
+export function useWatchSignals(id: string) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.watches.signals(id),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => listWatchSignals(id, { cursor: pageParam }),
+    getNextPageParam: nextCursor,
+    retry: false,
   })
 }
 

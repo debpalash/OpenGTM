@@ -32,7 +32,7 @@ export function WorkbookSelectionBar({ count, visibleCount, matchingCount, allMa
 
   return <>
     {selected > 0 && <section aria-label="Selected workbook rows" className="gtm-selection-bar">
-      <p role="status">{allMatching ? `${selected} matching rows selected across all pages` : `${count} rows selected · ${visibleCount} on this page`}</p>
+      <p role="status">{allMatching ? `${selected} matching rows selected across all pages. Clear to pick individual rows.` : `${count} rows selected · ${visibleCount} on this page`}</p>
       {!allMatching && matchingCount > count && <Button variant="ghost" disabled={busy} onClick={onSelectAll}>Select all {matchingCount} matching rows</Button>}
       <Button disabled={busy || exportDisabled} onClick={onExport} startIcon={<Download aria-hidden="true" className="size-4" />}>Export selected</Button>
       <Button ref={trigger} color="danger" disabled={busy} onClick={() => {

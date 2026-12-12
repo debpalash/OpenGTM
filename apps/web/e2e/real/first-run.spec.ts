@@ -5,8 +5,8 @@ import { expect, test, type Page } from "@playwright/test"
 /**
  * First-run journey against a REAL stack (nginx -> api-go -> postgres), as a new user would drive it.
  * Nothing is mocked. It records every /api and /auth response, console errors/warnings and visible error
- * states per route and theme, writes screenshots and a findings.json, and fails only on hard blockers
- * (setup, sample workbook, run settling) or on any 5xx / uncaught page error.
+ * states per route and theme, writes screenshots and a findings.json, and fails on hard blockers,
+ * failed workflow steps, page overflow, 5xx responses or uncaught page errors.
  *
  *   OPENGTM_E2E_BASE_URL     required, the nginx URL, e.g. http://127.0.0.1:23480
  *   OPENGTM_E2E_SETUP_TOKEN  required on a fresh stack: the token api-go logs once at first start
@@ -97,9 +97,9 @@ async function checkRoute(page: Page, route: string, theme: Theme) {
   if (dark !== (theme === "dark")) note("theme", `expected ${theme}, html.dark=${dark}`)
   for (const text of await visibleErrors(page)) note("error-state", text)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
-  if (overflow) note("layout", "horizontal page overflow at 1440px")
+  if (overflow) note("layout", `horizontal page overflow at ${page.viewportSize()?.width}px`)
   const slug = route === "/" ? "root" : route.replace(/^\//, "").replace(/[/?=&]/g, "-")
-  await shot(page, slug, theme)
+  await shot(page, page.viewportSize()?.width === 390 ? slug + "-phone" : slug, theme)
   flush()
 }
 
@@ -138,8 +138,8 @@ test("first-run journey on the real backend", async ({ page }) => {
   } finally {
     flush()
   }
-  const fatal = findings.filter((f) => f.kind === "http-5xx" || f.kind === "pageerror")
-  expect(fatal, "5xx responses or uncaught page errors").toEqual([])
+  const fatal = findings.filter(f => ["http-5xx", "http-page", "pageerror", "action-failed", "layout"].includes(f.kind))
+  expect(fatal, "Every route and local workflow should complete").toEqual([])
 })
 
 async function journey(page: Page) {
@@ -206,6 +206,24 @@ async function journey(page: Page) {
   for (const route of ROUTES) for (const theme of ["light", "dark"] as Theme[]) await checkRoute(page, route, theme)
   await checkRoute(page, new URL(workbookUrl).pathname, "light")
   await checkRoute(page, new URL(workbookUrl).pathname, "dark")
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const route of [...ROUTES, new URL(workbookUrl).pathname]) await checkRoute(page, route, "light")
+  if (process.env.OPENGTM_E2E_WATCH === "1") {
+    await action("create and pause a watch on mobile", async () => {
+      await page.goto("/watches")
+      await page.getByRole("button", { name: "New Watch" }).click()
+      await page.getByLabel("Target", { exact: true }).fill("E2E Logistics")
+      await page.getByRole("button", { name: "Create watch" }).click()
+      await expect(page.getByRole("heading", { name: "E2E Logistics" })).toBeVisible()
+      await page.getByRole("button", { name: "Pause", exact: true }).click()
+      await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
+      await page.goto("/watches")
+      await expect(page.getByText("E2E Logistics", { exact: true })).toBeVisible()
+      await expect(page.getByText("disabled", { exact: true })).toBeVisible()
+      await shot(page, "watch-paused-phone", "light")
+    })
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 })
 
   // 4. One safe, local core action per area. A failing action is a finding, the journey goes on.
   await page.goto("/overview")
@@ -250,7 +268,9 @@ async function journey(page: Page) {
   await action("create a workbook from a template", async () => {
     await page.goto("/templates")
     await settle(page)
-    await page.getByRole("button", { name: "Use template" }).first().click()
+    const template = page.getByRole("region", { name: "Templates" }).locator("details").first()
+    await template.locator("summary").click()
+    await template.getByRole("button", { name: "Use template" }).click()
     await page.waitForURL(/\/workbooks\/[^/]+/, { timeout: 30_000 }).catch(async () => {
       // Some templates open a naming dialog first.
       const go = page.getByRole("dialog").getByRole("button", { name: /^(create|use|continue|start)/i }).first()
@@ -308,6 +328,9 @@ async function journey(page: Page) {
     }
     await expect(dialog.getByText("Import complete")).toBeVisible({ timeout: 20_000 })
     await shot(page, "action-import-done", "light")
+    await page.goto("/companies")
+    await page.getByRole("searchbox", { name: "Search companies" }).fill("E2E Import")
+    await expect(page.getByRole("rowheader", { name: /^E2E Import [1-5]$/ })).toHaveCount(5)
   })
 }
 

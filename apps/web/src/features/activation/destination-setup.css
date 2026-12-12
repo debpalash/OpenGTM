@@ -5,15 +5,6 @@
   justify-content: space-between;
   gap: 8px;
 }
-.destination-setup-heading h3 {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.destination-setup-heading p {
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-  margin-top: 4px;
-}
 .destination-setup-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

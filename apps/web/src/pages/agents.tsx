@@ -6,7 +6,7 @@ import {
   CheckCircle2, XCircle, Clock, Loader2, Play,
   LayoutList, LayoutGrid, Zap, MoreHorizontal,
   StopCircle, Trash2, RefreshCw, FileX2,
-  BookOpen, ChevronDown, Send, ExternalLink, CalendarClock, Plus, GripVertical,
+  BookOpen, Send, ExternalLink, CalendarClock, Plus, GripVertical,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,32 +24,11 @@ import { useJobs, useCollect, useAudiences, useResearchPlaybooks, useCreateResea
 import { TaskDetailCard } from "@/components/task-detail-card"
 import type { Job } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { queryClient, queryKeys } from "@/lib/query-client"
+import { taskCreatedAt, taskDuration } from "@/lib/task-time"
+import { useRole } from "@/lib/automation-hooks"
+import { useTaskAction, clearTasks } from "@/lib/task-actions"
+import { ErrorState } from "@/components/states"
 import { NativeSelect } from "@/components/ui/native-select"
-
-// ── Task Actions ─────────────────────────────────────────────────
-
-async function cancelJob(jobId: string) {
-  await fetch(`/api/jobs/${jobId}/cancel`, { method: "POST" })
-  queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-  toast.success("Task cancelled")
-}
-
-async function deleteJob(jobId: string, keepLeads: boolean) {
-  await fetch(`/api/jobs/${jobId}?keep_leads=${keepLeads}`, { method: "DELETE" })
-  queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-  if (!keepLeads) {
-    queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
-    queryClient.invalidateQueries({ queryKey: queryKeys.stats.all })
-  }
-  toast.success(keepLeads ? "Task removed (leads kept)" : "Task and leads deleted")
-}
-
-async function retryJob(jobId: string) {
-  await fetch(`/api/jobs/${jobId}/retry`, { method: "POST" })
-  queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-  toast.success("Task queued for retry")
-}
 
 // ── Status Helpers ───────────────────────────────────────────────
 
@@ -69,7 +48,8 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "text-orange-500",
 }
 
-type FilterStatus = "all" | "running" | "done" | "failed"
+const filters = ["all", "pending", "running", "done", "failed", "cancelled"] as const
+type FilterStatus = typeof filters[number]
 
 interface AgentCapability {
   id: string
@@ -77,12 +57,11 @@ interface AgentCapability {
   maturity: "beta" | "supported"
 }
 
-function ResearchPlaybooksPanel() {
+function ResearchPlaybooksPanel({ open }: { open: boolean }) {
   const playbooks = useResearchPlaybooks()
   const audiences = useAudiences()
   const create = useCreateResearchPlaybook()
   const patchPlaybook = usePatchResearchPlaybook()
-  const [open, setOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [audienceId, setAudienceId] = useState("")
   const [name, setName] = useState("")
@@ -158,8 +137,7 @@ function ResearchPlaybooksPanel() {
       } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel playbook run") }
     }
 
-  return <div className="border-b bg-muted/10">
-    <button className="flex w-full items-center gap-2 px-3 py-2 text-left" aria-expanded={open} onClick={() => setOpen(!open)}><BookOpen className="size-4 text-primary" /><span className="text-sm font-semibold">Audience research playbooks</span><Badge variant="secondary" className="text-xs">{playbooks.data?.length ?? 0}</Badge><ChevronDown className={cn("ml-auto size-4 transition-transform", open && "rotate-180")} /></button>
+  return <div id="task-playbooks" hidden={!open}>
     {open && <div className="grid gap-3 px-3 pb-4 xl:grid-cols-[1fr_1fr]">
       {!!capabilities.length && <div className="flex flex-wrap gap-2 xl:col-span-2">{capabilities.map(capability => <Badge key={capability.id} variant={capability.maturity === "supported" ? "default" : "secondary"} title={capability.features.join(", ")}>{capability.id.replaceAll("_", " ")} · {capability.maturity}</Badge>)}</div>}
       <Card><CardContent className="space-y-3 p-3">
@@ -178,20 +156,15 @@ function ResearchPlaybooksPanel() {
 
 // ── List Row ─────────────────────────────────────────────────────
 
-function TaskListRow({ job, onClick }: { job: Job; onClick: () => void }) {
+function TaskListRow({ job, onClick, editable }: { job: Job; onClick: () => void; editable: boolean }) {
   const Icon = STATUS_ICON[job.status] || Clock
   const isRunning = job.status === "running"
 
-  // Server stores UTC timestamps without 'Z' suffix
-  const utc = (ts: string) => ts && !ts.endsWith("Z") ? ts + "Z" : ts
-
-  const duration = job.completed_at && job.started_at
-    ? Math.round((new Date(utc(job.completed_at)).getTime() - new Date(utc(job.started_at)).getTime()) / 1000)
-    : job.started_at
-      ? Math.round((Date.now() - new Date(utc(job.started_at)).getTime()) / 1000)
-      : 0
+  const duration = taskDuration(job)
 
   const formatDuration = (s: number) => {
+    if (s >= 86400) return `${Math.floor(s / 86400)}d ${Math.floor(s / 3600) % 24}h`
+    if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`
     if (s < 60) return `${s}s`
     return `${Math.floor(s / 60)}m ${s % 60}s`
   }
@@ -204,30 +177,31 @@ function TaskListRow({ job, onClick }: { job: Job; onClick: () => void }) {
         isRunning && "bg-muted/40",
       )}
     >
-      <button onClick={onClick} className="flex items-center gap-2.5 flex-1 min-w-0 text-left">
+      <button onClick={onClick} className="flex items-center gap-2.5 flex-1 min-w-0 text-left max-sm:grid max-sm:grid-cols-[auto_1fr_auto_auto] max-sm:gap-1.5">
         <Icon className={cn(
           "size-4 shrink-0",
           STATUS_COLORS[job.status],
           isRunning && "animate-spin",
         )} />
 
-        <span className="text-sm font-medium truncate flex-1 min-w-0">{job.query}</span>
+        <span className="sr-only">{job.status}</span>
+        <span className="text-sm font-medium sm:truncate flex-1 min-w-0 max-sm:col-span-3 [overflow-wrap:anywhere]">{job.query}</span>
 
-        <Badge variant="outline" className="text-xs py-0 shrink-0 tabular-nums w-16 justify-center">
-          {job.leads_found} leads
+        <Badge variant="outline" className="text-xs py-0 shrink-0 tabular-nums w-16 justify-center max-sm:col-start-2">
+          {job.leads_found} {job.leads_found === 1 ? "lead" : "leads"}
         </Badge>
 
-        <span className="text-xs text-muted-foreground shrink-0 tabular-nums w-14 text-right">
+        <span className="text-xs text-muted-foreground shrink-0 tabular-nums w-14 text-right max-sm:hidden">
           {duration > 0 ? formatDuration(duration) : "—"}
         </span>
 
-        <span className="text-xs text-muted-foreground shrink-0 tabular-nums w-12 text-right">
-          {new Date(job.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        <span className="text-xs text-muted-foreground shrink-0 tabular-nums w-16 text-right max-sm:hidden">
+          {taskCreatedAt(job.created_at)?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) ?? "—"}
         </span>
       </button>
 
       {/* Actions dropdown */}
-      <TaskActionsMenu job={job} />
+      {editable && <TaskActionsMenu job={job} />}
     </div>
   )
 }
@@ -244,19 +218,28 @@ export default function AgentsPage() {
   const confirm = useConfirm()
   const navigate = useNavigate()
   const [view, setView] = useState<"list" | "cards">(() => {
-    return (localStorage.getItem("task-view") as "list" | "cards") || "list"
+    try { return localStorage.getItem("task-view") === "cards" ? "cards" : "list" } catch { return "list" }
   })
   const [filter, setFilter] = useState<FilterStatus>("all")
+  const [showPlaybooks, setShowPlaybooks] = useState(false)
+  const [showCollect, setShowCollect] = useState(false)
   const [collectQuery, setCollectQuery] = useState("")
-  const { data: jobs, isLoading } = useJobs()
+  const { data: jobs, isLoading, error, refetch } = useJobs()
   const collect = useCollect()
+  const { canEdit } = useRole()
+  const [cleaning, setCleaning] = useState(false)
+  async function clean(tasks: Job[], action: "delete" | "remove") {
+    if (cleaning || !canEdit) return
+    setCleaning(true)
+    try { await clearTasks(tasks, action) } finally { setCleaning(false) }
+  }
 
   useEffect(() => {
-    localStorage.setItem("task-view", view)
+    try { localStorage.setItem("task-view", view) } catch { /* Preference remains in memory. */ }
   }, [view])
 
   const handleCollect = () => {
-    if (!collectQuery.trim()) return
+    if (collect.isPending || !collectQuery.trim()) return
     const query = collectQuery.trim()
     collect.mutate({ query }, {
       onSuccess: (result) => {
@@ -275,28 +258,26 @@ export default function AgentsPage() {
     return jobs.filter(j => j.status === filter)
   }, [jobs, filter])
 
-  const runningCount = jobs?.filter(j => j.status === "running").length ?? 0
-  const doneCount = jobs?.filter(j => j.status === "done").length ?? 0
-  const failedCount = jobs?.filter(j => j.status === "failed").length ?? 0
-
   return (
-    <div className="flex flex-col h-full">
-      <ResearchPlaybooksPanel />
+    <div className="mx-auto flex w-full max-w-6xl flex-col h-full py-3 sm:px-6">
       {/* Header Bar */}
       <div className="shrink-0 border-b px-3 py-3 space-y-3">
         {/* Top row: title + controls */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <Zap className="size-4 text-primary shrink-0" />
-            <h2 className="text-sm font-semibold">Task Queue</h2>
-            {runningCount > 0 && (
-              <Badge variant="secondary" className="text-xs gap-1">
-                <Loader2 className="size-2.5 animate-spin" />
-                {runningCount} running
-              </Badge>
-            )}
+            <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
           </div>
 
+          <Button size="sm" variant="ghost" aria-expanded={showPlaybooks} aria-controls="task-playbooks" onClick={() => setShowPlaybooks(value => !value)}><BookOpen />Playbooks</Button>
+          {canEdit && <Button size="sm" aria-expanded={showCollect} aria-controls="task-composer" onClick={() => setShowCollect(value => !value)}><Plus />New</Button>}
+        </div>
+        <div className="flex items-center gap-2">
+          <NativeSelect aria-label="Task status" className="w-36" value={filter} onChange={event => setFilter(event.target.value as FilterStatus)}>
+            {filters.map(status => <option value={status} key={status}>
+              {status === "all" ? "All tasks" : status.charAt(0).toUpperCase() + status.slice(1)} ({status === "all" ? jobs?.length ?? 0 : jobs?.filter(job => job.status === status).length ?? 0})
+            </option>)}
+          </NativeSelect>
+          <div className="flex-1" />
           {/* View Toggle */}
           <ToggleGroup value={[view]} onValueChange={(v) => { const next = v[0]; if (next) setView(next as "list" | "cards") }} size="sm">
             <ToggleGroupItem value="list" aria-label="List view">
@@ -306,46 +287,29 @@ export default function AgentsPage() {
               <LayoutGrid className="size-4" />
             </ToggleGroupItem>
           </ToggleGroup>
-        </div>
-
-        {/* Filter chips + new collection. Wraps at phone width, where one row does not fit. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
-            <FilterChip label="All" count={jobs?.length ?? 0} active={filter === "all"} onClick={() => setFilter("all")} />
-            <FilterChip label="Running" count={runningCount} active={filter === "running"} onClick={() => setFilter("running")} variant="running" />
-            <FilterChip label="Done" count={doneCount} active={filter === "done"} onClick={() => setFilter("done")} variant="done" />
-            <FilterChip label="Failed" count={failedCount} active={filter === "failed"} onClick={() => setFilter("failed")} variant="failed" />
-          </div>
-
-          <div className="flex-1" />
-
           {/* Bulk cleanup */}
-          {(jobs?.length ?? 0) > 0 && (
+          {canEdit && (jobs?.length ?? 0) > 0 && (
             <DropdownMenu>
-              <DropdownMenuTrigger
+              <DropdownMenuTrigger disabled={cleaning || !!error} aria-label="Clean up" title="Clean up"
                 className="inline-flex items-center justify-center gap-1 h-8 px-2 text-xs rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors"
               >
-                <Trash2 className="size-3.5" /> Clean up
+                {cleaning ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem onClick={async () => {
                   const empty = jobs?.filter(j => j.status === "done" && j.leads_found === 0) || []
                   if (!empty.length) { toast.info("No empty tasks to clear"); return }
-                  if (!await confirm({ title: `Delete ${empty.length} completed tasks with 0 leads?`, confirmLabel: `Delete ${empty.length} tasks`, destructive: true })) return
-                  await Promise.all(empty.map(j => fetch(`/api/jobs/${j.id}?keep_leads=false`, { method: "DELETE" })))
-                  queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-                  toast.success(`Cleared ${empty.length} empty tasks`)
+                  if (!await confirm({ title: "Remove completed tasks with no qualified leads?", description: `${empty.length} selected. Any stored leads will be kept.`, confirmLabel: "Remove tasks", destructive: true })) return
+                  await clean(empty, "remove")
                 }}>
                   <FileX2 className="size-4 mr-2" />
-                  Clear empty tasks (0 leads)
+                  Clear tasks with no qualified leads
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={async () => {
                   const done = jobs?.filter(j => j.status === "done") || []
                   if (!done.length) { toast.info("No completed tasks"); return }
                   if (!await confirm({ title: `Remove ${done.length} completed tasks?`, description: "Their leads will be kept.", confirmLabel: `Remove ${done.length} tasks` })) return
-                  await Promise.all(done.map(j => fetch(`/api/jobs/${j.id}?keep_leads=true`, { method: "DELETE" })))
-                  queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-                  toast.success(`Cleared ${done.length} completed tasks (leads kept)`)
+                  await clean(done, "remove")
                 }}>
                   <CheckCircle2 className="size-4 mr-2" />
                   Clear all completed (keep leads)
@@ -355,11 +319,7 @@ export default function AgentsPage() {
                   className="text-destructive focus:text-destructive"
                   onClick={async () => {
                     if (!await confirm({ title: `Delete all ${jobs?.length} tasks and their leads?`, description: "This cannot be undone.", confirmLabel: "Delete all tasks", destructive: true })) return
-                    await Promise.all((jobs || []).map(j => fetch(`/api/jobs/${j.id}?keep_leads=false`, { method: "DELETE" })))
-                    queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.stats.all })
-                    toast.success("All tasks deleted")
+                    await clean(jobs ?? [], "delete")
                   }}
                 >
                   <Trash2 className="size-4 mr-2" />
@@ -369,24 +329,27 @@ export default function AgentsPage() {
             </DropdownMenu>
           )}
 
-          <div className="flex items-center gap-1">
-            <Input
-              placeholder="New collection..."
+        </div>
+        {canEdit && showCollect && <div id="task-composer" className="flex items-center gap-2">
+            <Input autoFocus disabled={collect.isPending}
+              placeholder="New collection"
+              aria-label="New collection query"
               value={collectQuery}
               onChange={(e) => setCollectQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleCollect()}
-              className="h-8 w-52 text-xs"
+              onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && handleCollect()}
+              className="h-9 min-w-0 flex-1 text-sm"
             />
-            <Button size="sm" className="h-8 px-2.5" aria-label="Start collection" onClick={handleCollect} disabled={collect.isPending}>
+            <Button size="sm" className="h-8 px-2.5" aria-label="Start collection" onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()}>
               {collect.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
             </Button>
-          </div>
-        </div>
+        </div>}
       </div>
 
       {/* Task List/Grid */}
       <ScrollArea className="flex-1">
+        <ResearchPlaybooksPanel open={showPlaybooks} />
         <div className="p-3">
+          {error && <ErrorState error={error} onRetry={() => void refetch()} />}
           {isLoading ? (
             <div className={cn(
               view === "cards" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" : "space-y-0.5"
@@ -395,17 +358,18 @@ export default function AgentsPage() {
                 <Skeleton key={i} className={view === "cards" ? "h-28" : "h-11"} />
               ))}
             </div>
-          ) : filtered.length === 0 ? (
+          ) : error && !jobs ? null : filtered.length === 0 ? (
             <div className="text-center py-16 space-y-3">
               <Zap className="size-12 mx-auto text-muted-foreground/20" />
               <p className="text-sm text-muted-foreground">
-                {filter !== "all" ? "No tasks match this filter" : "No tasks yet. Start a collection above."}
+                {filter !== "all" ? "No tasks match this filter" : canEdit ? "No tasks yet." : "No tasks yet."}
               </p>
             </div>
           ) : view === "list" ? (
             <div className="space-y-0.5">
               {filtered.map(job => (
                 <TaskListRow
+                  editable={canEdit && !cleaning}
                   key={job.id}
                   job={job}
                   onClick={() => navigate(`/agents/${job.id}`)}
@@ -425,45 +389,20 @@ export default function AgentsPage() {
   )
 }
 
-// ── Filter Chip ──────────────────────────────────────────────────
-
-function FilterChip({ label, count, active, onClick }: {
-  label: string
-  count: number
-  active: boolean
-  onClick: () => void
-  variant?: "running" | "done" | "failed"
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "text-xs px-2 py-1 rounded-md font-medium transition-colors",
-        active
-          ? "bg-primary text-primary-foreground"
-          : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
-      )}
-    >
-      {label}
-      {count > 0 && (
-        <span className={cn("ml-1", active ? "opacity-80" : "opacity-60")}>{count}</span>
-      )}
-    </button>
-  )
-}
-
 // ── Task Actions Menu ────────────────────────────────────────────
 
 function TaskActionsMenu({ job }: { job: Job }) {
   const confirm = useConfirm()
+  const action = useTaskAction(job.id)
   const isActive = job.status === "running" || job.status === "pending"
   const isFailed = job.status === "failed" || job.status === "cancelled"
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        disabled={action.isPending}
         aria-label={`Actions for task ${job.query}`}
-        className="size-7 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 transition-opacity inline-flex items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground cursor-pointer"
+        className="size-10 sm:size-7 p-0 sm:opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 transition-opacity inline-flex items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground cursor-pointer"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         <MoreHorizontal className="size-4" />
@@ -471,7 +410,7 @@ function TaskActionsMenu({ job }: { job: Job }) {
       <DropdownMenuContent align="end" className="w-48">
         {isActive && (
           <DropdownMenuItem
-            onClick={(e) => { e.stopPropagation(); cancelJob(job.id) }}
+            onClick={(e) => { e.stopPropagation(); action.mutate("cancel") }}
             className="text-destructive focus:text-destructive"
           >
             <StopCircle className="size-4 mr-2" />
@@ -480,7 +419,7 @@ function TaskActionsMenu({ job }: { job: Job }) {
         )}
         {isFailed && (
           <DropdownMenuItem
-            onClick={(e) => { e.stopPropagation(); retryJob(job.id) }}
+            onClick={(e) => { e.stopPropagation(); action.mutate("retry") }}
           >
             <RefreshCw className="size-4 mr-2" />
             Retry Task
@@ -488,7 +427,7 @@ function TaskActionsMenu({ job }: { job: Job }) {
         )}
         {(isActive || isFailed) && <DropdownMenuSeparator />}
         <DropdownMenuItem
-          onClick={(e) => { e.stopPropagation(); deleteJob(job.id, true) }}
+          onClick={(e) => { e.stopPropagation(); action.mutate("remove") }}
         >
           <FileX2 className="size-4 mr-2" />
           Remove Task (Keep Leads)
@@ -497,7 +436,7 @@ function TaskActionsMenu({ job }: { job: Job }) {
           onClick={async (e) => {
             e.stopPropagation()
             if (await confirm({ title: `Delete task “${job.query}”?`, description: "Its leads are deleted too. This cannot be undone.", confirmLabel: "Delete task and leads", destructive: true })) {
-              deleteJob(job.id, false)
+              action.mutate("delete")
             }
           }}
           className="text-destructive focus:text-destructive"

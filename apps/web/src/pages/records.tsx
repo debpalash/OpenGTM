@@ -4,6 +4,7 @@ import { useColumnLayout } from "@/features/records/collection/use-column-layout
 import { useUrlSearchInput } from "@/lib/use-url-search-input"
 import { useDeferredValue, useEffect, useState, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "@/lib/query-client"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
   Upload,
@@ -37,7 +38,6 @@ import { SnapshotDialog } from "@/components/records/snapshot-dialog"
 import { EnrollPeopleDialog } from "@/components/records/enroll-dialog"
 import { WorkflowDialog } from "@/components/records/workflow-dialog"
 import {
-  PageHeader,
   ErrorState,
   ViewState
 } from "@/design-system/patterns/workbench"
@@ -114,6 +114,13 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
     }
   }
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const monitorBatch = useRef<AbortController | null>(null)
+  // Pagination preserves a selection, but Back/Forward or a linked view can
+  // change its scope without invoking setView.
+  useEffect(() => {
+    setSelected(previous => previous.size ? new Set() : previous)
+    return () => monitorBatch.current?.abort()
+  }, [workspace, kind, filter, search, sort])
   const returnFocus = useRef<HTMLElement | null>(null)
   const afterEditorClose = useRef<(() => void) | null>(null)
   const setView = (key: string, value: string) => {
@@ -121,7 +128,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous)
-        if (value && value !== "all") next.set(key, value)
+        if (value && !(key === "filter" && value === "all")) next.set(key, value)
         else next.delete(key)
         next.delete("offset")
         return next
@@ -269,25 +276,43 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
     }
   }
   async function monitor() {
+    if (busy || !workspace || !selected.size) return
+    const batch = new AbortController()
+    monitorBatch.current = batch
+    const current = () => !batch.signal.aborted && workspace === getActiveWorkspace()
+    const created = new Set<string>()
     setBusy(true)
     try {
       for (const id of selected) {
-        const r =
-          rows.find((item) => item.id === id) ??
-          (await recordAPI<SharedRecord>(`records/company/${id}`))
-        await recordAPI("watches", {
+        if (!current()) return
+        const company = rows.find(item => item.id === id) ??
+          await fetchSharedRecord("company", id, batch.signal)
+        if (!current()) return
+        const watch = await recordAPI<{ id: string }>("watches", {
           kind: "company",
           company_id: id,
-          target: displayField(r.fields.domain || r.fields.name),
+          target: displayField(company.fields.domain || company.fields.name),
           interval: "daily"
-        })
+        }, "POST", batch.signal)
+        if (!watch?.id) throw new Error("Check your watches before retrying.")
+        created.add(id)
       }
+      if (!current()) return
       toast.success("Company watches created")
       navigate("/watches")
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not create watches")
+      if (!current()) return
+      setSelected(previous => new Set([...previous].filter(id => !created.has(id))))
+      const reason = e instanceof Error ? e.message : "Could not create watches"
+      toast.error(`Confirmed ${created.size} of ${selected.size} watches. ${reason}`)
     } finally {
-      setBusy(false)
+      if (workspace === getActiveWorkspace()) {
+        void client.invalidateQueries({ queryKey: queryKeys.watches.all })
+      }
+      if (monitorBatch.current === batch) {
+        monitorBatch.current = null
+        setBusy(false)
+      }
     }
   }
   function toggle(id: string) {
@@ -329,28 +354,80 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
   const checkedOnPage = rows.filter((row) => selected.has(row.id)).length
   return (
     <div className="workbench-page records-page">
-      <PageHeader
-        title={plural}
-        actions={
-          <>
-            <Button disabled={!canWrite} onClick={() => setImportOpen(true)}>
+      <h1 className="sr-only" tabIndex={-1} data-page-title>{plural}</h1>
+      <div className="workbench-toolbar records-toolbar">
+        {!emptyCollection && <div className="records-search-group">
+          <div className="workbench-search">
+            <Search aria-hidden="true" />
+            <Input
+              type="search"
+              aria-label={`Search ${plural.toLowerCase()}`}
+              placeholder="Search"
+              value={searchInput.value}
+              onChange={(event) => updateSearch(event.target.value)}
+            />
+          </div>
+          <Select
+            value={filter}
+            onValueChange={(value) => value && setView("filter", value)}
+          >
+            <SelectTrigger aria-label={`Filter ${plural.toLowerCase()}`} className="records-filter">
+              <ListFilter aria-hidden="true" /><SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} align="start">
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="qualified">High & potential fit</SelectItem>
+              <SelectItem value={kind === "person" ? "needs_email" : "needs_domain"}>
+                {kind === "person" ? "Needs work email" : "Needs domain"}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>}
+        <div className="records-tools">
+          {!emptyCollection && <div className="records-view-options">
+            <ColumnConfiguration kind={kind} layout={columns.layout} temporary={columns.temporary} onApply={columns.apply} />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" aria-label="Sort and row density" title="Sort and row density" />}
+              >
+                <SlidersHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup aria-label="Sort records" value={sort} onValueChange={value => setView("sort", String(value))}>
+                  <DropdownMenuRadioItem value="name">Name A–Z</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="updated">Recently updated</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="score">Highest score</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuRadioGroup aria-label="Table density" value={density} onValueChange={value => changeDensity(String(value))}>
+                  <DropdownMenuRadioItem value="compact">Compact rows</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="default">Standard rows</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="comfortable">Comfortable rows</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span className="workbench-toolbar-meta" role="status">
+              {query.data
+                ? `${query.data.total.toLocaleString()} ${query.data.total === 1 ? "record" : "records"}`
+                : "Loading records…"}
+            </span>
+          </div>}
+          <div className="records-actions">
+            <Button variant="ghost" aria-label="Import records" title="Import CSV or Clay export" disabled={!canWrite} onClick={() => setImportOpen(true)}>
               <Upload aria-hidden="true" />
-              <span className="records-import-label-wide">
-                Import from Clay
-              </span>
-              <span className="records-import-label-short">Import</span>
+              Import
             </Button>
             <Button
-              variant="outline"
+              aria-label={`New ${kind}`}
               disabled={!canWrite}
-              className="records-new-button hidden sm:inline-flex"
+              title={`New ${kind}`}
               onClick={() => {
                 returnFocus.current = document.activeElement as HTMLElement
                 setEditor("new")
               }}
             >
               <Plus aria-hidden="true" />
-              New {kind}
+              New
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -359,19 +436,13 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                     variant="ghost"
                     size="icon"
                     aria-label={`More ${plural.toLowerCase()} actions`}
+                    title="More actions"
                   />
                 }
               >
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-56">
-                <DropdownMenuItem
-                  disabled={!canWrite}
-                  onClick={() => setEditor("new")}
-                >
-                  <Plus />
-                  New {kind}
-                </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={busy}
                   onClick={() => void exportCSV()}
@@ -398,88 +469,10 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </>
-        }
-      />
-      {!emptyCollection && <div className="workbench-toolbar records-toolbar">
-        <div className="workbench-search">
-          <Search aria-hidden="true" />
-          <Input
-            type="search"
-            aria-label={`Search ${plural.toLowerCase()}`}
-            placeholder={`Search ${plural.toLowerCase()}…`}
-            value={searchInput.value}
-            onChange={(event) => updateSearch(event.target.value)}
-          />
+          </div>
         </div>
-        <Select
-          value={filter}
-          onValueChange={(value) => value && setView("filter", value)}
-        >
-          <SelectTrigger aria-label={`Filter ${plural.toLowerCase()}`} className="records-filter">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            <SelectItem value="all">All {plural.toLowerCase()}</SelectItem>
-            <SelectItem value="qualified">High & potential fit</SelectItem>
-            <SelectItem value={kind === "person" ? "needs_email" : "needs_domain"}>
-              {kind === "person" ? "Needs work email" : "Needs company domain"}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="workbench-toolbar-meta" role="status">
-          {query.data
-            ? `${query.data.total.toLocaleString()} ${query.data.total === 1 ? "record" : "records"}`
-            : "Loading records…"}
-        </span>
-        <div className="workbench-toolbar-spacer" />
-        <div className="records-view-options">
-          <ColumnConfiguration kind={kind} layout={columns.layout} temporary={columns.temporary} onApply={columns.apply} />
-          <Select
-            value={sort}
-            onValueChange={(value) => value && setView("sort", value)}
-          >
-            <SelectTrigger aria-label="Sort records" className="records-sort">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="end">
-              <SelectItem value="name">Name A–Z</SelectItem>
-              <SelectItem value="updated">Recently updated</SelectItem>
-              <SelectItem value="score">Highest score</SelectItem>
-            </SelectContent>
-          </Select>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Table density"
-                />
-              }
-            >
-              <SlidersHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup
-                value={density}
-                onValueChange={(value) => changeDensity(String(value))}
-              >
-                <DropdownMenuRadioItem value="compact">
-                  Compact rows
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="default">
-                  Standard rows
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="comfortable">
-                  Comfortable rows
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>}
-      {columns.temporary && <p role="status" className="record-column-preference-notice">Column changes apply to this view. This browser could not save the preference for your next visit.</p>}
+      </div>
+      {columns.temporary && <p role="status" className="record-column-preference-notice">Column preferences only apply until reload.</p>}
       {selected.size > 0 && (
         <div
           className="records-selection"
@@ -578,12 +571,18 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
         ) : rows.length === 0 ? (
           <ViewState
             title={
-              search || filter !== "all"
-                ? "No matching records"
-                : `No ${plural.toLowerCase()} yet`
+              offset > 0
+                ? "No records on this page"
+                : search || filter !== "all"
+                  ? "No matching records"
+                  : `No ${plural.toLowerCase()} yet`
             }
             action={
-              search || filter !== "all" ? (
+              offset > 0 ? (
+                <Button variant="outline" onClick={() => setOffset(0)}>
+                  Go to first page
+                </Button>
+              ) : search || filter !== "all" ? (
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -619,9 +618,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       </div>
       {(offset > 0 || (query.data?.total ?? 0) > 100) && <footer className="records-footer">
         <span>
-          {query.data?.total
-            ? `${offset + 1}–${Math.min(offset + 100, query.data.total)} of ${query.data.total.toLocaleString()}`
-            : "0 records"}
+          {query.data && rows.length > 0
+            ? `${offset + 1}–${offset + rows.length} of ${query.data.total.toLocaleString()}`
+            : query.isPending ? "Loading…" : "No records on this page"}
         </span>
         <div>
           <Button

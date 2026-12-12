@@ -56,7 +56,7 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
     {running ? <Button ref={stopButton} color="danger" loading={stop.isPending} startIcon={<Square aria-hidden="true" className="size-4" />} onClick={() => stop.mutate(undefined, {
       onSuccess: () => toast.success("Stop requested"), onError: () => toast.error("Could not stop the run. Try again."),
     })}>Stop</Button> : <>
-      <Button disabled={busy || run.isPending} onClick={event => open(true, event.currentTarget)} startIcon={<Sparkles aria-hidden="true" className="size-4" />}>Fill missing</Button>
+      <Button className="workbook-secondary" disabled={busy || run.isPending} onClick={event => open(true, event.currentTarget)} startIcon={<Sparkles aria-hidden="true" className="size-4" />}>Fill missing</Button>
       <Button ref={trigger} disabled={busy || run.isPending} variant="solid" onClick={event => open(false, event.currentTarget)} startIcon={<Play aria-hidden="true" className="size-4" />}>Review run</Button>
     </>}
     <Dialog.Root open={!!scope} onOpenChange={(open, details) => {

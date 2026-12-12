@@ -44,7 +44,14 @@ function PairingDialog({ request }: { request: PairingRequest }) {
   const [step, setStep] = useState<Step>({ name: "enter" })
   const [error, setError] = useState("")
   const attempt = useRef<AbortController | null>(null)
+  const addressInput = useRef<HTMLInputElement>(null)
+  const codeInput = useRef<HTMLInputElement>(null)
+  const verification = useRef<HTMLParagraphElement>(null)
   useEffect(() => () => attempt.current?.abort(), [])
+  useEffect(() => {
+    // The submit button disappears when the computer needs approval.
+    if (step.name === "waiting") verification.current?.focus()
+  }, [step.name])
 
   const alreadySignedIn = (server: string) => `This phone is already signed in to ${server}. Sign out first, then pair it.`
   const blocked = fromLink && signedInTo(request.server)
@@ -59,10 +66,14 @@ function PairingDialog({ request }: { request: PairingRequest }) {
     setError("")
     let server: string
     try { server = serverOrigin(address) } catch {
+      addressInput.current?.focus()
       return setError("Enter the server address shown on your computer, starting with https://.")
     }
     const secret = normalizePairingCode(code)
-    if (!secret) return setError("Enter the 12-character code shown on your computer.")
+    if (!secret) {
+      codeInput.current?.focus()
+      return setError("Enter the 12-character code shown on your computer.")
+    }
     if (signedInTo(server)) return setError(alreadySignedIn(server))
     const stop = new AbortController()
     attempt.current = stop
@@ -108,11 +119,11 @@ function PairingDialog({ request }: { request: PairingRequest }) {
         </> : <>
           <DialogDescription>On a computer or browser signed in to OpenGTM, open Settings, then Devices, and choose Pair a phone. Enter what it shows.</DialogDescription>
           <label className="grid gap-1 font-medium">Server address
-            <Input type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://gtm.example.com"
+            <Input ref={addressInput} required type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://gtm.example.com"
               className="h-11" disabled={step.name === "contacting"} value={address} onChange={e => setAddress(e.target.value)} />
           </label>
           <label className="grid gap-1 font-medium">Pairing code
-            <Input autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
+            <Input ref={codeInput} required autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
               className="h-11 font-mono tracking-wider" disabled={step.name === "contacting"} value={code} onChange={e => setCode(e.target.value)} />
           </label>
         </>}
@@ -126,7 +137,10 @@ function PairingDialog({ request }: { request: PairingRequest }) {
 
         : step.name === "waiting" ? <div className="grid gap-3">
           <DialogDescription>Check that your computer shows this number, then choose Approve there.</DialogDescription>
-          <p className="text-center text-3xl font-semibold tracking-widest" data-testid="pairing-verification">{step.digits}</p>
+          <p ref={verification} tabIndex={-1} className="text-center text-3xl font-semibold tracking-widest">
+            <span className="sr-only">Verification number {step.digits.replace(/\s/g, "").split("").join(" ")}</span>
+            <span aria-hidden="true" data-testid="pairing-verification">{step.digits}</span>
+          </p>
           <p className="text-muted-foreground">If your computer shows a different number, or none, cancel.</p>
           <p role="status" className="break-words">Waiting for approval from {step.server}…</p>
           <Button variant="outline" className="h-11" onClick={closePairing}>Cancel</Button>

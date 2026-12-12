@@ -14,6 +14,7 @@ export function ProviderSettingsPanel() {
   const { data, isLoading, isError, error, refetch } = useProviders()
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("all")
+  const [showAll, setShowAll] = useState(false)
   const providers = data?.providers ?? []
   const query = search.trim().toLocaleLowerCase()
   const matching = new Set(
@@ -34,6 +35,13 @@ export function ProviderSettingsPanel() {
       Number(b.configured) - Number(a.configured) ||
       a.name.localeCompare(b.name)
   )
+
+  // Keep cards mounted so filtering or folding the catalog never discards a draft.
+  const managed = sorted.filter(provider => provider.configured || provider.is_default)
+  const initialCount = managed.length || 3
+  const expandable = !query && filter === "all" && sorted.length > Math.max(5, initialCount)
+  const folded = expandable && !showAll
+  const shownCount = folded ? initialCount : matching.size
 
   return (
     <section
@@ -65,43 +73,45 @@ export function ProviderSettingsPanel() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-44 flex-1 space-y-1">
-              <Label htmlFor="provider-search" className="sr-only">
-                Search AI providers
-              </Label>
-              <div className="relative">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2 top-2.5 size-3.5 text-muted-foreground"
-                />
-                <Input
-                  id="provider-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="pl-7"
-                  placeholder="Search providers"
-                />
+          {(sorted.length > 4 || query || filter !== "all") && (
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 space-y-1">
+                <Label htmlFor="provider-search" className="sr-only">
+                  Search AI providers
+                </Label>
+                <div className="relative">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-2 top-2.5 size-3.5 text-muted-foreground"
+                  />
+                  <Input
+                    id="provider-search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    className="pl-7"
+                    placeholder="Search"
+                  />
+                </div>
               </div>
+              <div className="space-y-1">
+                <Label htmlFor="provider-filter" className="sr-only">
+                  Configuration
+                </Label>
+                <NativeSelect
+                  id="provider-filter"
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                >
+                  <option value="all">All</option>
+                  <option value="configured">Configured</option>
+                  <option value="available">Not configured</option>
+                </NativeSelect>
+              </div>
+              <p role="status" className="sr-only">
+                {shownCount} of {providers.length} providers
+              </p>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="provider-filter" className="sr-only">
-                Configuration
-              </Label>
-              <NativeSelect
-                id="provider-filter"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-              >
-                <option value="all">All providers</option>
-                <option value="configured">Configured</option>
-                <option value="available">Not configured</option>
-              </NativeSelect>
-            </div>
-            <p role="status" className="sr-only">
-              {matching.size} of {providers.length} providers
-            </p>
-          </div>
+          )}
           {providers.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">
               No AI providers are available.
@@ -109,7 +119,7 @@ export function ProviderSettingsPanel() {
           ) : (
             matching.size === 0 && (
               <div className="rounded-md border p-4 text-sm">
-                <p>No providers match these filters.</p>
+                <p>No matching providers</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -119,18 +129,23 @@ export function ProviderSettingsPanel() {
                     setFilter("all")
                   }}
                 >
-                  Clear provider filters
+                  Clear filters
                 </Button>
               </div>
             )
           )}
-          <div className="provider-list">
-            {sorted.map((provider) => (
-              <div key={provider.id} hidden={!matching.has(provider.id)}>
+          <div id="provider-list" className="provider-list" hidden={matching.size === 0}>
+            {sorted.map((provider, index) => (
+              <div key={provider.id} hidden={!matching.has(provider.id) || (folded && index >= initialCount)}>
                 <ProviderCard provider={provider} />
               </div>
             ))}
           </div>
+          {expandable && (
+            <Button variant="ghost" size="sm" aria-expanded={showAll} aria-controls="provider-list" onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Show fewer" : "Show all " + sorted.length + " providers"}
+            </Button>
+          )}
         </>
       )}
     </section>

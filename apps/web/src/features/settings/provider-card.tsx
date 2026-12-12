@@ -1,4 +1,5 @@
 import { ProviderSummary } from "./provider-summary"
+import { applyProviderSave, reconcileProviderDraft } from "./provider-draft"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { toast } from "@/lib/notify"
@@ -121,6 +122,8 @@ export function ProviderCard({ provider }: { provider: Provider }) {
     if (active.current || !canManage || dirty || unknown) return
     active.current = true
     setTesting(true)
+    setReceipt("")
+    setSaveError("")
     setTestResult(null)
     try {
       const result = await testProvider(provider.id)
@@ -177,30 +180,17 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               ...current,
               default_provider:
                 kind === "default" ? provider.id : current.default_provider,
-              providers: current.providers.map((item) => ({
-                ...item,
-                ...(kind === "default"
-                  ? { is_default: item.id === provider.id }
-                  : {}),
-                ...(item.id === provider.id
-                  ? {
-                      ...(effectiveModel !== undefined
-                        ? { model: effectiveModel }
-                        : {}),
-                      ...(input.base_url !== undefined
-                        ? { base_url: input.base_url }
-                        : {}),
-                      ...(input.api_key
-                        ? { configured: true, api_key_masked: "" }
-                        : {})
-                    }
-                  : {})
-              }))
+              providers: current.providers.map((item) => {
+                if (kind === "default")
+                  return { ...item, is_default: item.id === provider.id }
+                return item.id === provider.id ? applyProviderSave(item, input) : item
+              })
             }
           : current
       )
       if (kind === "save") {
         setApiKey("")
+        setShowKey(false)
         setModelDraft((current) => ({
           value: effectiveModel ?? current.value,
           baseline: effectiveModel ?? current.value
@@ -244,6 +234,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
     active.current = true
     setChecking(true)
     setSaveError("")
+    setReceipt("")
     try {
       const current = await fetchProviderSettings()
       if (!alive.current) return
@@ -253,10 +244,12 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           "This provider is no longer available. Your draft is kept."
         )
       qc.setQueryData(queryKeys.providers, current)
-      setModelDraft((draft) => ({ ...draft, baseline: saved.model }))
+      const draft = reconcileProviderDraft(saved, modelDraft, baseUrlDraft)
+      setModelDraft(draft.model)
+      setBaseUrlDraft(draft.baseUrl)
       if (unknown.kind === "default") {
+        setUnknown(null)
         if (current.default_provider === provider.id) {
-          setUnknown(null)
           setReceipt(`${provider.name} is currently the default provider.`)
         } else
           setReceipt(
@@ -268,13 +261,10 @@ export function ProviderCard({ provider }: { provider: Provider }) {
         )
       } else {
         setUnknown(null)
-        if ((model || provider.default_model) === saved.model) {
-          setModelDraft({ value: saved.model, baseline: saved.model })
-        }
         setReceipt(
-          (model || provider.default_model) === saved.model
-            ? "Saved model matches your draft. Connection has not been tested."
-            : "Current saved model loaded. Your model draft is kept."
+          draft.dirty || apiKey
+            ? "Saved settings loaded. Your unsaved changes are kept."
+            : "Saved settings match your draft. Connection has not been tested."
         )
       }
     } catch (error) {
@@ -299,7 +289,10 @@ export function ProviderCard({ provider }: { provider: Provider }) {
       >
         <ProviderSummary name={provider.name} icon={provider.icon} configured={provider.configured}
           isDefault={provider.is_default} dirty={dirty} expanded={expanded} editor={`provider-${provider.id}-editor`}
-          onToggle={() => setExpanded(!expanded)} />
+          onToggle={() => {
+            setShowKey(false)
+            setExpanded(!expanded)
+          }} />
         <CardContent id={`provider-${provider.id}-editor`} hidden={!expanded} className="provider-editor space-y-3">
           <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{provider.free_tier}</span>
@@ -318,7 +311,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 type={showKey ? "text" : "password"}
                 placeholder={
                   provider.api_key_masked ||
-                  (provider.configured ? "Saved key" : "Enter API key...")
+                  (provider.configured && !baseURLEditable ? "Saved key" : "Enter API key...")
                 }
                 autoComplete="new-password"
                 spellCheck={false}
@@ -351,7 +344,9 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               id={`provider-${provider.id}-key-help`}
               className="text-xs text-muted-foreground"
             >
-              {provider.configured ? "Leave blank to keep your key." : baseURLEditable ? "Optional for local servers." : null}
+              {provider.api_key_masked || (provider.configured && !baseURLEditable)
+                ? "Leave blank to keep your key."
+                : baseURLEditable ? "Optional for local servers." : null}
             </p>
           </div>
 
@@ -383,7 +378,9 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 id={`provider-${provider.id}-base-url-help`}
                 className="text-xs text-muted-foreground break-words"
               >
-                Enter the OpenAI-compatible endpoint, including /v1.
+                Enter the OpenAI-compatible endpoint, including /v1. A model ID is required.
+                {(baseUrl !== baseUrlDraft.baseline || unknown) && baseUrlDraft.baseline &&
+                  ` Saved base URL: ${baseUrlDraft.baseline}.`}
               </p>
             </div>
           )}
@@ -407,7 +404,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 setTestResult(null)
                 setReceipt("")
               }}
-              placeholder={provider.default_model}
+              placeholder={provider.default_model || "Enter model ID"}
               aria-describedby={`provider-${provider.id}-model-help`}
               className="text-xs"
             />
@@ -415,8 +412,8 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               id={`provider-${provider.id}-model-help`}
               className="text-xs text-muted-foreground break-words"
             >
-              {(model !== modelDraft.baseline || unknown) && `Saved model: ${modelDraft.baseline || provider.default_model}.`}
-              {!model && ` Default: ${provider.default_model}`}
+              {(model !== modelDraft.baseline || unknown) && modelDraft.baseline && `Saved model: ${modelDraft.baseline}.`}
+              {!model && provider.default_model && ` Default: ${provider.default_model}`}
             </p>
           </div>
 
@@ -427,9 +424,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               disabled={
                 busy ||
                 !canManage ||
-                (!apiKey &&
-                  model === modelDraft.baseline &&
-                  baseUrl === baseUrlDraft.baseline) ||
+                !dirty ||
                 unknown?.kind === "default"
               }
               aria-busy={saving}
@@ -484,7 +479,10 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {dirty || unknown ? "Save changes before testing. " : ""}Provider tests may incur charges.
+            {unknown
+              ? "Resolve the previous save before testing. "
+              : dirty ? "Save changes before testing. " : ""}
+            Provider tests may incur charges.
           </p>
           {unknown && (
             <div className="space-y-2 rounded-md border bg-muted/30 p-2">
@@ -519,7 +517,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           {!canManage && (
             <p role="status" className="text-xs text-muted-foreground">
               View only. An instance admin manages provider settings.
-              {apiKey || model !== modelDraft.baseline
+              {dirty
                 ? " Your draft is kept."
                 : ""}
             </p>

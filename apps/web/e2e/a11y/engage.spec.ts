@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test"
+import { installMocks } from "./helpers"
+
+test("rule actions work with the keyboard after feature check recovery", async ({ page }) => {
+  await installMocks(page, "light")
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.route("**/api/flags", route => route.fulfill({ status: 503, json: {} }), { times: 1 })
+  await page.goto("/automations")
+  await expect(page.getByText("No rules yet")).toHaveCount(0)
+  await page.getByRole("button", { name: "Try again" }).click()
+  await page.getByRole("button", { name: "New rule" }).click()
+  await page.getByRole("button", { name: "Add action" }).press("Enter")
+  await page.getByRole("menuitem", { name: "Webhook" }).press("Enter")
+  await expect(page.getByRole("textbox", { name: "Webhook URL" })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.getByRole("button", { name: "Remove action 1" }).click()
+  await expect(page.getByRole("textbox", { name: "Webhook URL" })).toHaveCount(0)
+})
+
+test("sequence setup prioritizes the message and preserves collapsed delivery settings", async ({ page }) => {
+  await installMocks(page, "light")
+  await page.goto("/outreach")
+  await expect(page.getByRole("link", { name: "Set up SMTP" })).toHaveAttribute("href", "/settings?tab=email")
+  await page.getByRole("button", { name: "New sequence" }).click()
+  await expect(page.getByLabel("Body", { exact: true })).toBeVisible()
+  const limit = page.getByLabel("Daily limit")
+  await expect(limit).toBeHidden()
+  const delivery = page.locator("summary").filter({ hasText: "Delivery" })
+  await delivery.click()
+  await limit.fill("25")
+  await delivery.click()
+  await expect(delivery).toContainText("25/day")
+  await delivery.click()
+  await expect(limit).toHaveValue("25")
+})

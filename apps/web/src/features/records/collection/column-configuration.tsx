@@ -35,12 +35,15 @@ export function ColumnConfiguration({
     <>
       <Button
         ref={trigger}
-        variant="outline"
+        variant="ghost"
+        size="icon"
+        aria-label="Columns"
+        title="Columns"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Columns3 aria-hidden="true" /> Columns
+        <Columns3 aria-hidden="true" />
       </Button>
       {open && (
         <ColumnDialog

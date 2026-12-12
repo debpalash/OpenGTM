@@ -6,7 +6,7 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { ChevronDown, MessageSquare } from "lucide-react"
-import { useConversations, useStats } from "@/lib/hooks"
+import { useConversations } from "@/lib/hooks"
 import { ChatMascot } from "./chat-mascot"
 import { SUGGESTIONS, type ChatAction } from "./commands"
 import "./chat-home.css"
@@ -29,7 +29,6 @@ export function ChatSky() {
 
 export function ChatHome({ composer, onAction }: { composer: React.ReactNode; onAction: (action: ChatAction) => void }) {
   const { data: conversations } = useConversations()
-  const { data: stats } = useStats()
   const [showAll, setShowAll] = useState(false)
   const recent = (conversations ?? []).slice(0, 3)
 
@@ -39,16 +38,10 @@ export function ChatHome({ composer, onAction }: { composer: React.ReactNode; on
       <h1 className="mt-1 text-center text-[28px] leading-tight font-semibold tracking-tight text-foreground sm:text-[32px]">
         {greeting()}
       </h1>
-      {stats && stats.total > 0 && (
-        <p className="mt-2 text-sm text-muted-foreground">
-          {stats.total.toLocaleString()} leads · {stats.enrichment.with_email.toLocaleString()} with email
-        </p>
-      )}
-
       <div className="mt-6 flex w-full justify-center">{composer}</div>
 
       <section aria-label="Suggestions" className="mt-4 flex w-full max-w-2xl flex-wrap justify-center gap-2">
-        {(showAll ? SUGGESTIONS : SUGGESTIONS.slice(0, 3)).map(s => (
+        {showAll && SUGGESTIONS.map(s => (
           <button key={s.title} type="button" onClick={() => onAction(s.action)} title={s.body}
             className="gtm-chat-card inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-foreground">
             <s.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -57,14 +50,14 @@ export function ChatHome({ composer, onAction }: { composer: React.ReactNode; on
         ))}
         <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}
           className="gtm-chat-card inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm text-muted-foreground">
-          {showAll ? "Fewer prompts" : "More prompts"}
+          {showAll ? "Hide prompts" : "Try a prompt"}
           <ChevronDown aria-hidden="true" className={showAll ? "size-3.5 rotate-180" : "size-3.5"} />
         </button>
       </section>
 
       {recent.length > 0 && (
         <section aria-label="Recent conversations" className="mt-8 w-full max-w-3xl">
-          <h2 className="mb-2 px-1 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">Recent chats</h2>
+          <h2 className="mb-2 px-1 text-[12px] font-medium text-muted-foreground">Recent chats</h2>
           <div className="flex flex-col gap-1.5 sm:flex-row">
             {recent.map(c => (
               <Link key={c.id} to={`/chat?id=${c.id}`}

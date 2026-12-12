@@ -21,7 +21,7 @@ export function WorkbookRunHistory({ workbookId }: { workbookId: string }) {
   })
   const runs = query.data?.pages.flatMap(page => page.runs) ?? []
   return <Dialog.Root open={open} onOpenChange={setOpen}>
-    <Dialog.Trigger render={<Button startIcon={<History aria-hidden="true" className="size-4" />} />}>Run history</Dialog.Trigger>
+    <Dialog.Trigger render={<Button className="workbook-secondary" startIcon={<History aria-hidden="true" className="size-4" />} />}>Run history</Dialog.Trigger>
     <Dialog.Popup size="lg" className="gtm-run-history">
       <Dialog.Header><Dialog.Title>Workbook run history</Dialog.Title><Dialog.Description>Durable queue receipts. Worker completion does not mean every cell succeeded or every lead was verified.</Dialog.Description></Dialog.Header>
       <Dialog.Body className="gtm-run-history-body">

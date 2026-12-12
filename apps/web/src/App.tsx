@@ -71,16 +71,8 @@ function NotificationBell() {
     <PopoverContent align="end" sideOffset={10} className="w-[min(410px,calc(100vw-24px))] gap-0 overflow-hidden p-0">
       <div className="border-b border-border/70 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <PopoverTitle className="text-sm font-semibold">Attention center</PopoverTitle>
-            <p className="text-xs text-muted-foreground">Recent signals and work needing your attention</p>
-          </div>
-          <BellRing className="size-4 text-muted-foreground" aria-hidden="true" />
+          <PopoverTitle className="text-sm font-semibold">Notifications</PopoverTitle>
         </div>
-        {!query.isPending && !query.isError && <div className="mt-3 flex gap-2 text-xs font-medium">
-          <span className="rounded-full bg-rose-500/10 px-2 py-1 text-rose-600 dark:text-rose-300">{critical} critical</span>
-          <span className="rounded-full bg-amber-500/10 px-2 py-1 text-amber-700 dark:text-amber-300">{urgent} urgent</span>
-        </div>}
       </div>
       <div className="max-h-[min(420px,calc(100vh-180px))] space-y-1 overflow-y-auto p-2">
         {query.isPending && <p role="status" className="p-4 text-center text-xs text-muted-foreground">Loading notifications…</p>}
@@ -88,7 +80,7 @@ function NotificationBell() {
           <p>Could not load notifications.</p>
           <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => void query.refetch()}>Try again</button>
         </div>}
-        {!query.isPending && !query.isError && items.length === 0 && <p className="p-5 text-center text-xs text-muted-foreground">All clear. No recent issues need attention.</p>}
+        {!query.isPending && !query.isError && items.length === 0 && <p className="p-5 text-center text-xs text-muted-foreground">All clear.</p>}
         {!query.isPending && !query.isError && items.slice(0, 4).map(item =>
           <NotificationRow key={item.id} notification={item} compact onNavigate={() => setOpen(false)} />)}
       </div>
@@ -100,63 +92,44 @@ function NotificationBell() {
   </Popover>
 }
 
-function PageHeader({ title, area }: { title: string; area: string }) {
+function PageHeader({ title, area, chatSlot }: { title: string; area: string; chatSlot: (node: HTMLSpanElement | null) => void }) {
   const { data: usage } = useLLMUsage()
   const { connected } = useSSE()
-  const activeProvider = usage?.providers?.[0]
+  const { activeWorkspaceId, workspaces } = useAuth()
+  const workspace = workspaces.find(item => item.id === activeWorkspaceId)
+  const status = connected ? "Updates connected" : "Live updates paused"
 
   return (
     <header className="gtm-material-toolbar gtm-topbar sticky top-0 z-20 flex h-[var(--gtm-toolbar-height)] shrink-0 items-center gap-3 border-b border-[var(--t-border-color-medium)] px-4">
       <SidebarTrigger className="-ml-1 text-muted-foreground" />
-      <nav aria-label="Breadcrumb" className="gtm-breadcrumb"><span>{area}</span><span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
-
+      <nav aria-label="Breadcrumb" className="gtm-breadcrumb">
+        <span className="sr-only">{area}</span>
+        <span className="gtm-workspace-name truncate">{workspace?.name}</span>
+        <span className="gtm-current-page" aria-current="page">{title}</span>
+      </nav>
       <div className="flex-1" />
-
-      {/* LLM Usage */}
-      {usage && (
-        <div className="hidden items-center gap-2 md:flex">
-          {activeProvider ? (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground capitalize">{activeProvider.provider}</span>
-              <span className="tabular-nums">{activeProvider.calls}/{activeProvider.daily_limit}</span>
-              <div className="w-12 h-1.5 rounded-full bg-muted overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${activeProvider.pct > 80 ? 'bg-destructive' : activeProvider.pct > 50 ? 'bg-yellow-500' : 'bg-primary'}`}
-                  style={{ width: `${activeProvider.pct}%` }}
-                />
-              </div>
-            </div>
-          ) : null}
-          {usage.today_calls > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {usage.today_calls} calls · {(usage.today_tokens / 1000).toFixed(1)}k tok
-            </span>
-          )}
-        </div>
-      )}
-
-      <span aria-hidden="true" className="mx-1 hidden h-4 w-px self-center bg-border sm:block" />
-
-      {/* Connection status */}
-      <div
-        className="gtm-topbar-chip"
-        role="status"
-        title={connected ? "Updates connected" : "Live updates paused"}
-        aria-label={connected ? "Updates connected" : "Live updates paused"}
-      >
-        <Circle
-          className={`size-2 fill-current ${
-            connected ? "text-green-500" : "text-muted-foreground"
-          }`}
-        />
-      </div>
-
+      <Popover>
+        <PopoverTrigger render={<button type="button" className="gtm-topbar-chip" title={status + " · Usage"} aria-label={status + ", view usage"} />}>
+          <Circle aria-hidden="true" className={`size-2 fill-current ${connected ? "text-green-500" : "text-muted-foreground"}`} />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="max-w-[calc(100vw-2rem)] gap-3">
+          <PopoverTitle className="text-sm">{status}</PopoverTitle>
+          {usage ? <>
+            <p className="text-xs text-muted-foreground">{usage.today_calls} calls today · {usage.today_tokens.toLocaleString()} tokens</p>
+            {usage.providers?.map(provider => <div key={provider.provider} className="flex justify-between text-sm">
+              <span>{provider.provider}</span><span className="tabular-nums">{provider.calls} / {provider.daily_limit}</span>
+            </div>)}
+          </> : <p className="text-xs text-muted-foreground">Usage unavailable</p>}
+        </PopoverContent>
+      </Popover>
+      <span ref={chatSlot} className="empty:hidden" />
       <NotificationBell />
     </header>
   )
 }
 
 function AppContent() {
+  const [chatSlot, setChatSlot] = useState<HTMLSpanElement | null>(null)
   const location = useLocation()
   useEffect(() => {
     let focused = false
@@ -180,7 +153,7 @@ function AppContent() {
 
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch h-screen overflow-hidden flex flex-col" data-sky={isChatHome || undefined}>
-      <PageHeader title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)} />
+      <PageHeader chatSlot={setChatSlot} title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)} />
       <OfflineIndicator />
       <div className="flex-1 min-h-0 overflow-y-auto relative">
         {/* Keyed by top-level section: switching sections plays the page
@@ -215,7 +188,7 @@ function AppContent() {
           </Routes>
         </Suspense>
         </div>
-        <WorkspaceAssistant />
+        <WorkspaceAssistant chatSlot={chatSlot} />
       </div>
     </SidebarInset>
   )
@@ -246,7 +219,7 @@ function Shell() {
     <QuickLookProvider>
       <div className="gtm-dashboard h-screen w-full overflow-hidden flex">
         <a href="#main-content" className="gtm-skip-link">Skip to main content</a>
-        <SidebarProvider>
+        <SidebarProvider defaultOpen={false}>
           <AppSidebar />
           <AppContent />
           <KeyboardLayer />

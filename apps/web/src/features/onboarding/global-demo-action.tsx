@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/dialog-provider"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
@@ -8,6 +9,7 @@ import { toast } from "@/lib/notify"
 
 export function GlobalDemoAction() {
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const { activeWorkspaceId, workspaces, user, switchWorkspace, refreshWorkspaces } = useAuth()
   const demo = workspaces.find(w => w.id.startsWith("demo100-") && w.owner_id === user?.id)
   const inside = !!demo && demo.id === activeWorkspaceId
@@ -28,6 +30,7 @@ export function GlobalDemoAction() {
 
   async function run() {
     if (busy) return
+    if (inside && !await confirm({ title: "Remove demo workspace?", description: "This deletes your demo edits permanently.", confirmLabel: "Remove demo", destructive: true })) return
     setBusy(true)
     try {
       if (inside && demo) {
@@ -61,7 +64,7 @@ export function GlobalDemoAction() {
     {inside && <Button variant="outline" disabled={busy} onClick={() => void updateProfiles()}>Update demo profiles</Button>}
     {inside && <Link to="/outreach" className={buttonVariants({ variant: "outline" })}>Review outreach</Link>}
     <Button variant="outline" onClick={() => void run()} disabled={busy}
-      title={inside ? "Delete the Global 100 demo workspace and its edits" : "100 companies by revenue · Fortune Global 500, 2026"}>
+      title={inside ? "Delete the Global 100 demo workspace and its edits" : "Separate demo workspace with 100 companies by revenue · Fortune Global 500, 2026"}>
       {busy ? <Loader2 className="animate-spin" /> : <Globe />}
       {inside ? "Remove demo workspace" : demo ? "Open Global 100 demo" : "Install Global 100 demo"}
     </Button>

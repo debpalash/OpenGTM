@@ -6,7 +6,7 @@
 // server's current revision first, and a changed revision is shown beside the
 // user's version for them to decide.
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Timer } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -27,10 +27,12 @@ import {
 } from "@/lib/offline/outreach-drafts"
 import { refreshedLabel } from "@/lib/offline/query-persistence"
 import { queryKeys } from "@/lib/query-client"
+import { MAX_DELAY_HOURS, stepError } from "./sequence-validation"
 
 const stepName = (index: number) => index === 0 ? "Initial email" : `Follow-up ${index}`
 
 const saveDeps: SaveDeps = {
+  workspaceId: getActiveWorkspace,
   identity: async () => {
     const response = await fetch("/auth/me")
     if (!response.ok) throw new Error("Sign in again to save this draft.")
@@ -76,6 +78,11 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
   const [steps, setSteps] = useState<SeqStep[]>(() => restored?.steps ?? toEditorSteps(sequence.steps))
   // When the edits were last written to the device; false when they could not be.
   const [kept, setKept] = useState<number | false | null>(restored?.savedAt ?? null)
+  const lastStored = useRef(restored)
+  const clearStored = () => {
+    if (lastStored.current) draftStore.removeIfUnchanged(lastStored.current)
+    lastStored.current = null
+  }
   const [resumed, setResumed] = useState(!!restored)
   const [found, setFound] = useState<Reconciliation | null>(null)
   const [review, setReview] = useState<Review | null>(null)
@@ -90,11 +97,13 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
     const next = steps.map((step, at) => at === index ? { ...step, [field]: value } : step)
     setSteps(next)
     if (sameSteps(next, toEditorSteps(base.steps))) {
-      draftStore.remove(scope, sequence.id)
+      clearStored()
       setKept(null)
     } else {
       const draft = draftOf(next)
-      setKept(draftStore.save(draft) ? draft.savedAt : false)
+      const stored = draftStore.save(draft)
+      if (stored) lastStored.current = draft
+      setKept(stored ? draft.savedAt : false)
     }
   }
 
@@ -117,7 +126,7 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
         setReview(outcome)
         return
       }
-      draftStore.remove(scope, sequence.id)
+      clearStored()
       release()
       void client.invalidateQueries({ queryKey: queryKeys.outreach.sequences })
       void client.invalidateQueries({ queryKey: queryKeys.outreach.sequence(sequence.id) })
@@ -129,10 +138,8 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
   const release = useLeaveGuard({ dirty: dirty && kept === false, busy: save.isPending })
 
   const submit = (reviewed?: string | null) => {
-    if (steps.some((step) => !step.subject.trim() || !step.body_html.trim())) {
-      toast.error("All steps need a subject and body")
-      return
-    }
+    const error = stepError(steps)
+    if (error) return toast.error(error)
     save.mutate(reviewed)
   }
 
@@ -147,13 +154,13 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
       description: "Your unsaved edits to this draft are removed from this device. The workspace copy is not changed.",
       confirmLabel: "Discard edits", cancelLabel: "Keep editing", destructive: true,
     }))) return
-    draftStore.remove(scope, sequence.id)
+    clearStored()
     release()
     onClose()
   }
 
   const takeServer = (server: ServerSequence) => {
-    draftStore.remove(scope, sequence.id)
+    clearStored()
     setBase({ updatedAt: server.updated_at, steps: server.steps })
     setSteps(toEditorSteps(server.steps))
     setKept(null)
@@ -180,11 +187,11 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
   return <section className="account-draft-composer sequence-draft-editor" aria-label="Edit sequence draft">
     <h2 className="text-lg font-semibold">{sequence.name}</h2>
 
-    {resumed && dirty && <p className="sequence-draft-note" role="status">
+    {resumed && dirty && kept !== false && <p className="sequence-draft-note" role="status">
       Restored your unsaved edits from this device, last changed {keptLabel}.
     </p>}
 
-    <div className="space-y-3">
+    <fieldset disabled={save.isPending} className="min-w-0 space-y-3">
       {steps.map((step, index) => (
         <Card key={index}>
           <CardHeader className="pb-2">
@@ -200,9 +207,11 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
                   <Timer className="size-3" />
                   <Input
                     type="number"
+                    min={0}
+                    max={MAX_DELAY_HOURS}
                     aria-label={`Delay hours before step ${index + 1}`}
                     value={step.delay_hours}
-                    onChange={(event) => edit(index, "delay_hours", parseInt(event.target.value) || 0)}
+                    onChange={(event) => edit(index, "delay_hours", Number(event.target.value))}
                     className="h-6 w-14 text-center text-xs"
                   />
                   <span>hrs after prev</span>
@@ -234,11 +243,11 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
           </CardContent>
         </Card>
       ))}
-    </div>
+    </fieldset>
 
     {blocked && <div className="sequence-draft-note" data-tone="attention" role="status">
       <p>{blocked.kind === "conflict"
-        ? "This draft changed in the workspace after you started editing. Your edits are kept on this device."
+        ? "This draft changed in the workspace after you started editing."
         : blockedReason(blocked)}</p>
       <Button variant="outline" onClick={() => setReview(blocked)}>
         {blocked.kind === "conflict" ? "Review changes" : "See your options"}
@@ -270,7 +279,7 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
 }
 
 function saveError(error: unknown): string {
-  if (error instanceof TypeError) return "Could not reach the server. Your edits are still saved on this device."
+  if (error instanceof TypeError) return "Could not reach the server. Reconnect and try saving again."
   return error instanceof Error ? error.message : "Could not save the draft."
 }
 
@@ -332,7 +341,7 @@ function DraftReview({ name, review, mine, pending, error, onKeepMine, onTakeSer
     <p role="status">
       {name} changed in the workspace{changedAt && !Number.isNaN(changedAt.getTime())
         ? ` ${refreshedLabel(changedAt.getTime(), Date.now())}` : ""} after you started editing.
-      Your draft is kept on this device. Nothing is saved until you choose.
+      Nothing is sent to the workspace until you choose.
     </p>
     {Array.from({ length: count }, (_, index) => {
       const same = !!mine[index] && !!theirs[index] && sameSteps([mine[index]], [theirs[index]])

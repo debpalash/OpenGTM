@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { connection, managedLocal, showConnections } from "@/lib/native-connection"
 import { useLocation, useNavigate } from "react-router-dom"
 import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, ShieldCheck, Smartphone, User } from "lucide-react"
@@ -31,7 +31,7 @@ const COPY: Record<AuthMode, { icon: typeof LogIn; title: string; subtitle?: str
     icon: KeyRound,
     title: "Recover access",
     subtitle: "Enter your username. Your OpenGTM administrator resets passwords on this deployment.",
-    submit: "Request password reset",
+    submit: "Show recovery instructions",
   },
 }
 
@@ -73,6 +73,8 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [mode, setMode] = useState<AuthMode>(setup ? "setup" : "login")
+  const usernameInput = useRef<HTMLInputElement>(null)
+  useEffect(() => { usernameInput.current?.focus() }, [mode])
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -143,7 +145,8 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
 
   const passwordToggle = (
     <button type="button" onClick={() => setShowPassword(value => !value)}
-      aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}
+      aria-label={showPassword ? "Hide password" : "Show password"}
+      aria-controls={mode === "setup" ? "password confirm-password" : "password"}
       className="flex size-11 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-black/5 hover:text-foreground focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)] [&_svg]:size-4">
       {showPassword ? <EyeOff /> : <Eye />}
     </button>
@@ -177,11 +180,12 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
               {connection && <p className="mt-2 text-center text-sm text-muted-foreground">
                 {managedLocal ? "This computer" : <>Server <bdi className="wrap-anywhere font-medium text-foreground">{connection}</bdi></>}
               </p>}
-              {copy.subtitle && <p className="mx-auto mt-2 max-w-[20rem] text-center text-sm leading-5 text-muted-foreground">{copy.subtitle}</p>}
+              {copy.subtitle && <p id="login-instructions" className="mx-auto mt-2 max-w-[20rem] text-center text-sm leading-5 text-muted-foreground">{copy.subtitle}</p>}
 
               <form onSubmit={handleSubmit} className="mt-6 grid gap-3">
                 <Field id="username" label="Username" icon={<User />}>
-                  <input id="username" autoFocus autoComplete="username" required value={username}
+                  <input id="username" ref={usernameInput} autoComplete="username" required value={username}
+                    aria-describedby={copy.subtitle ? "login-instructions" : undefined}
                     onChange={event => setUsername(event.target.value)} autoCapitalize="none" spellCheck={false} className={fieldClass} />
                 </Field>
 
@@ -219,7 +223,7 @@ export default function LoginPage({ setup = false }: { setup?: boolean }) {
 
                 {mode === "login" && (
                   <div className="-mt-1 flex justify-end">
-                    <button type="button" onClick={() => changeMode("reset")}
+                    <button type="button" disabled={busy} onClick={() => changeMode("reset")}
                       className="min-h-8 rounded px-1 text-[13px] font-medium text-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:shadow-[0_0_0_3px_var(--gtm-focus-ring)]">
                       Forgot password?
                     </button>

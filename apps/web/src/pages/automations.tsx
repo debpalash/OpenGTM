@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,
   ArrowLeft,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -24,6 +25,7 @@ import {
   Zap,
 } from "lucide-react"
 import { BoolMark } from "@/components/semantic-icons"
+import { PageHeader } from "@/design-system/patterns/workbench"
 import { toast } from "@/lib/notify"
 
 import {
@@ -219,51 +221,50 @@ export default function AutomationsPage() {
 
   // list
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-base font-semibold">Automations</h1>
-          <p className="text-xs text-muted-foreground">
-            Rules that run actions when your data changes.
-          </p>
-        </div>
-        <Gate need="admin">
-          <Button
-            size="sm"
-            className="h-7 gap-1 text-xs"
-            onClick={() => setView({ name: "create" })}
-          >
-            <Plus className="size-3" /> New rule
-          </Button>
-        </Gate>
-      </header>
-      <Separator />
-      {triggers.isLoading ? (
-        <Loading rows={4} />
-      ) : triggers.isError ? (
-        <ErrorState error={triggers.error} onRetry={() => triggers.refetch()} />
-      ) : !triggers.data || triggers.data.length === 0 ? (
-        <Empty
-          icon={Zap}
-          title="No rules yet"
-          action={
-            <Gate need="admin">
-              <Button
-                size="sm"
-                className="h-7 gap-1 text-xs"
-                onClick={() => setView({ name: "create" })}
-              >
-                <Plus className="size-3" /> New rule
-              </Button>
-            </Gate>
-          }
-        />
-      ) : (
-        <TriggerList
-          triggers={triggers.data}
-          onOpen={(id) => setView({ name: "detail", triggerId: id })}
-        />
-      )}
+    <div className="flex flex-col">
+      <PageHeader title="Automations" actions={
+        !!triggers.data?.length && (
+          <Gate need="admin">
+            <Button
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setView({ name: "create" })}
+            >
+              <Plus className="size-3" /> New rule
+            </Button>
+          </Gate>
+        )
+      } />
+      <div className="p-4">
+        {flags.isError && !flags.data ? (
+          <ErrorState error={flags.error} onRetry={() => flags.refetch()} />
+        ) : flags.isPending || triggers.isLoading ? (
+          <Loading rows={4} />
+        ) : triggers.isError ? (
+          <ErrorState error={triggers.error} onRetry={() => triggers.refetch()} />
+        ) : !triggers.data || triggers.data.length === 0 ? (
+          <Empty
+            icon={Zap}
+            title="No rules yet"
+            action={
+              <Gate need="admin">
+                <Button
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setView({ name: "create" })}
+                >
+                  <Plus className="size-3" /> New rule
+                </Button>
+              </Gate>
+            }
+          />
+        ) : (
+          <TriggerList
+            triggers={triggers.data}
+            onOpen={(id) => setView({ name: "detail", triggerId: id })}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -285,24 +286,24 @@ function TriggerList({
 
   return (
     <>
-      <div className="flex flex-col gap-1.5">
+      <div className="divide-y divide-border">
         {triggers.map((t) => (
           <div
             key={t.id}
-            className="flex items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50"
+            className="flex items-center gap-2 px-2 text-sm transition-colors hover:bg-muted/50"
           >
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 text-left sm:grid-cols-[minmax(0,1fr)_auto_auto_6rem]"
               onClick={() => onOpen(t.id)}
             >
-              <StatusDot status={t.enabled ? "enabled" : "disabled"} />
-              <span className="min-w-0 flex-1 truncate font-medium">
+              <span className="min-w-0 font-medium [overflow-wrap:anywhere] max-sm:col-span-2">
                 {t.name}
               </span>
-              <Badge variant="secondary" className="text-xs">
+              <span className="text-xs text-muted-foreground">
                 {TRIGGER_TYPE_LABELS[t.trigger_type] ?? t.trigger_type}
-              </Badge>
+              </span>
+              <StatusDot status={t.enabled ? "enabled" : "disabled"} />
               <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:inline">
                 {t.last_fired_at
                   ? `fired ${relativeTime(t.last_fired_at)}`
@@ -316,28 +317,28 @@ function TriggerList({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-7"
+                    className="size-9"
                     aria-label={`Actions for ${t.name}`}
                   />
                 }
               >
-                ⋮
+                <MoreHorizontal aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => onOpen(t.id)}>
+                <DropdownMenuItem onClick={() => onOpen(t.id)}>
                   Open
                 </DropdownMenuItem>
                 {t.enabled ? (
                   <DropdownMenuItem
                     disabled={!canAdmin || pause.isPending}
-                    onSelect={() => pause.mutate(t.id)}
+                    onClick={() => pause.mutate(t.id)}
                   >
                     <Pause className="size-3.5" /> Pause
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem
                     disabled={!canAdmin || resume.isPending}
-                    onSelect={() => resume.mutate(t.id)}
+                    onClick={() => resume.mutate(t.id)}
                   >
                     <Play className="size-3.5" /> Enable
                   </DropdownMenuItem>
@@ -346,7 +347,7 @@ function TriggerList({
                 <DropdownMenuItem
                   disabled={!canAdmin}
                   className="text-destructive"
-                  onSelect={() => setConfirmDelete(t)}
+                  onClick={() => setConfirmDelete(t)}
                 >
                   <Trash2 className="size-3.5" /> Delete
                 </DropdownMenuItem>
@@ -736,6 +737,8 @@ function RuleBuilder({
 
       {loadingEdit ? (
         <Loading rows={5} />
+      ) : editTriggerId && existing.isError ? (
+        <ErrorState error={existing.error} onRetry={() => existing.refetch()} />
       ) : (
         <div className="flex max-w-3xl flex-col gap-5">
           {/* Name */}
@@ -760,7 +763,7 @@ function RuleBuilder({
                   setTriggerType((v ?? "on_row_added") as TriggerType)
                 }
               >
-                <SelectTrigger className="h-8 w-[200px] text-sm">
+                <SelectTrigger aria-label="Trigger" className="h-8 w-[200px] text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -778,7 +781,7 @@ function RuleBuilder({
                   value={interval}
                   onValueChange={(v) => setIntervalVal(v ?? "daily")}
                 >
-                  <SelectTrigger className="h-8 w-[140px] text-sm">
+                  <SelectTrigger aria-label="Interval" className="h-8 w-[140px] text-sm">
                     <SelectValue placeholder="interval" />
                   </SelectTrigger>
                   <SelectContent>
@@ -794,9 +797,7 @@ function RuleBuilder({
             {triggerType === "on_signal" && (
               <p className="flex items-start gap-1 text-xs text-muted-foreground">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                On-signal rules need the Postgres lead store. If it is not
-                enabled, saving returns a 409 and your form is kept so you can
-                switch the trigger type.
+                Signal rules require the Postgres lead store.
               </p>
             )}
           </fieldset>
@@ -804,16 +805,18 @@ function RuleBuilder({
           {/* Scope */}
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-sm font-medium">
-              Scope workbooks
+              Workbooks
             </legend>
             {workbooks.isLoading ? (
               <Loading label="Loading workbooks…" />
+            ) : workbooks.isError ? (
+              <ErrorState error={workbooks.error} onRetry={() => workbooks.refetch()} />
             ) : (workbooks.data?.workbooks ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No workbooks yet. The rule will apply to all rows in scope.
+                No workbooks. All rows in scope will match.
               </p>
             ) : (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto p-1">
                 {(workbooks.data?.workbooks ?? []).map((wb) => {
                   const checked = scopeIds.includes(wb.id)
                   return (
@@ -861,9 +864,10 @@ function RuleBuilder({
                 }
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Operators: {CONDITION_OPERATORS}
-            </p>
+            <details className="text-xs text-muted-foreground">
+              <summary className="w-fit cursor-pointer py-1">Operators</summary>
+              <p>{CONDITION_OPERATORS}</p>
+            </details>
             {conditionError && (
               <p className="text-xs text-destructive">{conditionError}</p>
             )}
@@ -872,13 +876,8 @@ function RuleBuilder({
           {/* Actions */}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">
-              Actions (run in order)
+              Actions
             </legend>
-            {actions.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                No actions yet. Add at least one.
-              </p>
-            )}
             {actions.map((a, i) => (
               <ActionRow
                 key={i}
@@ -929,31 +928,29 @@ function RuleBuilder({
                   {addActionTypes.map((at) => (
                     <DropdownMenuItem
                       key={at}
-                      onSelect={() =>
+                      onClick={() =>
                         setActions((prev) => [...prev, emptyAction(at)])
                       }
                     >
                       {ACTION_TYPE_LABELS[at]}
                     </DropdownMenuItem>
                   ))}
+                  {!allowLegacy && (
+                    <p className="max-w-56 px-2 py-1 text-xs text-muted-foreground">
+                      Legacy email and sequence actions are disabled.
+                    </p>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            {!allowLegacy && (
-              <p className="text-xs text-muted-foreground">
-                Email/Sequence actions are part of legacy outreach automation;
-                enable <code>AUTOMATIONS_ALLOW_LEGACY_OUTREACH</code> to use
-                them.
-              </p>
-            )}
           </fieldset>
 
           {/* Caps */}
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">Caps</legend>
+            <legend className="mb-1.5 text-sm font-medium">Daily limits</legend>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="cap-spend">Max $/day</Label>
+                <Label htmlFor="cap-spend">Spend ($)</Label>
                 <Input
                   id="cap-spend"
                   type="number"
@@ -961,12 +958,12 @@ function RuleBuilder({
                   step="0.01"
                   value={maxSpend}
                   onChange={(e) => setMaxSpend(e.target.value)}
-                  placeholder="10"
+                  placeholder="No rule limit"
                   className="h-8 text-sm"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="cap-actions">Max actions/day</Label>
+                <Label htmlFor="cap-actions">Actions</Label>
                 <Input
                   id="cap-actions"
                   type="number"
@@ -974,7 +971,7 @@ function RuleBuilder({
                   step="1"
                   value={maxActions}
                   onChange={(e) => setMaxActions(e.target.value)}
-                  placeholder="500"
+                  placeholder="No rule limit"
                   className="h-8 text-sm"
                 />
               </div>
@@ -1003,7 +1000,7 @@ function RuleBuilder({
               variant="outline"
               size="sm"
               className="h-8 text-xs"
-              disabled={preview.isPending || saving}
+              disabled={preview.isPending || saving || !workbooks.isSuccess}
               onClick={handlePreview}
             >
               {preview.isPending ? "Previewing…" : "Dry-run preview"}
@@ -1021,7 +1018,7 @@ function RuleBuilder({
               <Button
                 size="sm"
                 className="h-8 text-xs"
-                disabled={saving}
+                disabled={saving || !workbooks.isSuccess}
                 onClick={handleSave}
               >
                 {saving ? "Saving…" : "Save"}
@@ -1032,7 +1029,7 @@ function RuleBuilder({
                 variant="secondary"
                 size="sm"
                 className="h-8 text-xs"
-                disabled={saving}
+                disabled={saving || !workbooks.isSuccess}
                 onClick={handleOpenRun}
               >
                 Save &amp; Run…
@@ -1145,6 +1142,7 @@ function ActionConfigForm({
           {action.crmFields.map((row, ri) => (
             <div key={ri} className="flex items-center gap-1.5">
               <Input
+                  aria-label={`CRM field ${ri + 1}`}
                 value={row.k}
                 onChange={(e) =>
                   onChange({
@@ -1159,6 +1157,7 @@ function ActionConfigForm({
               />
               <span className="text-muted-foreground">←</span>
               <Input
+                  aria-label={`Source field ${ri + 1}`}
                 value={row.v}
                 onChange={(e) =>
                   onChange({
@@ -1217,7 +1216,7 @@ function ActionConfigForm({
             onChange({ ...action, webhookMethod: v ?? "POST" })
           }
         >
-          <SelectTrigger className="h-7 w-[90px] text-xs">
+          <SelectTrigger aria-label="Webhook method" className="h-7 w-[90px] text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1229,23 +1228,26 @@ function ActionConfigForm({
           </SelectContent>
         </Select>
         <Input
+          aria-label="Webhook URL"
           value={action.webhookUrl}
           onChange={(e) => onChange({ ...action, webhookUrl: e.target.value })}
           placeholder="https://example.com/hook"
-          className="h-7 min-w-[200px] flex-1 text-xs"
+          className="h-7 min-w-0 flex-[1_1_200px] text-xs"
         />
       </div>
       <Textarea
+        aria-label="Webhook body"
         value={action.webhookBody}
         onChange={(e) => onChange({ ...action, webhookBody: e.target.value })}
-        placeholder='Optional JSON body, e.g. {"row": "{row_id}"}'
+        placeholder="JSON body (optional)"
         className="min-h-16 font-mono text-xs"
       />
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs text-muted-foreground">
           Header secret ref
         </span>
         <Input
+          aria-label="Header secret reference"
           value={action.webhookSecretRef}
           onChange={(e) =>
             onChange({ ...action, webhookSecretRef: e.target.value })
@@ -1255,7 +1257,7 @@ function ActionConfigForm({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Reference name only — the secret value is stored server-side, never here.
+        Enter the reference name only. Never paste a secret.
       </p>
     </div>
   )
@@ -1593,6 +1595,8 @@ function TriggerDetail({
             <h2 className="text-sm font-medium">Recent runs</h2>
             {runs.isLoading ? (
               <Loading rows={3} />
+            ) : runs.isError ? (
+              <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
             ) : runList.length === 0 && !showPending ? (
               <Empty
                 title="No runs yet"

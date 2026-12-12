@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import type { SeqStep } from "../src/lib/api"
+import { deliveryError, stepError } from "../src/features/outreach/sequence-validation"
 import {
   DRAFT_LIMITS, DraftStore, reconcileDraft, sameSteps, saveDraft, stepsAsText, toEditorSteps, toStoredSteps,
   type DraftScope, type LocalDraft, type SaveDeps, type ServerSequence, type ServerState,
@@ -12,6 +13,15 @@ const R1 = "2026-11-27T12:00:00+00:00"
 const R2 = "2026-11-28T08:30:00+00:00"
 const R3 = "2026-11-28T09:00:00+00:00"
 const base = [step("<p>Hello {{name}}</p>")]
+
+test("delivery settings enforce the Go API's integer bounds without truncating input", () => {
+  expect(deliveryError("100000", "0", "23")).toBeNull()
+  for (const bad of ["1.5", "-1", "100001", ""]) expect(deliveryError(bad, "9", "17")).toBeTruthy()
+  for (const bad of ["", "9.5", "17"]) expect(deliveryError("50", bad, "17")).toBeTruthy()
+  for (const bad of ["9", "24", "17.5"]) expect(deliveryError("50", "9", bad)).toBeTruthy()
+  expect(stepError([step("Hello"), { ...step("Follow up"), delay_hours: 8760 }])).toBeNull()
+  for (const bad of [-1, 1.5, 8761]) expect(stepError([{ ...step("Hello"), delay_hours: bad }])).toBeTruthy()
+})
 
 function draft(body: string, overrides: Partial<LocalDraft> = {}): LocalDraft {
   return {
@@ -94,6 +104,34 @@ test("storage that refuses writes reports it instead of pretending the draft is 
   expect(store.save(draft("Mine"))).toBe(false)
 })
 
+test("failed writes keep previous drafts and the byte bound counts Unicode", () => {
+  const { storage, values } = memoryStorage()
+  const store = new DraftStore(storage)
+  for (let i = 0; i < DRAFT_LIMITS.maxDrafts; i++) {
+    store.save(draft("Mine", { sequenceId: String(i), savedAt: i }))
+  }
+  expect(store.save(draft("界".repeat(90000)))).toBe(false)
+  storage.setItem = () => { throw new Error("QuotaExceededError") }
+  expect(store.save(draft("New"))).toBe(false)
+  expect(values.size).toBe(DRAFT_LIMITS.maxDrafts)
+  expect(store.load(me, "0")?.steps[0].body_html).toBe("Mine")
+})
+
+test("completing a save only removes this tab's stored version, even for same-time edits", () => {
+  const { storage } = memoryStorage()
+  const first = new DraftStore(storage)
+  const second = new DraftStore(storage)
+  const submitted = draft("Submitted")
+  first.save(submitted)
+  for (const changed of [draft("Newer", { savedAt: 1001 }), draft("Same millisecond")]) {
+    second.save(changed)
+    first.removeIfUnchanged(submitted)
+    expect(second.load(me, "seq-1")).toEqual(changed)
+  }
+  second.removeIfUnchanged(second.load(me, "seq-1")!)
+  expect(first.load(me, "seq-1")).toBeNull()
+})
+
 test("sign-out removes that account's drafts on that server and nothing else", () => {
   const { storage } = memoryStorage()
   const store = new DraftStore(storage)
@@ -155,6 +193,7 @@ function fakeServer(states: ServerState[], options: { identity?: DraftScope; rej
   let reads = 0
   let rejections = options.rejectPut ?? 0
   const deps: SaveDeps = {
+    workspaceId: () => me.workspaceId,
     identity: async () => { calls.push("identity"); return options.identity ?? me },
     current: async () => { calls.push("read"); return states[Math.min(reads++, states.length - 1)] },
     put: async (_id, baseUpdatedAt, steps) => {
@@ -177,7 +216,14 @@ test("saving checks identity, then the server revision, and only then writes", a
 test("a different signed-in account stops the save before anything is written", async () => {
   const { deps, calls } = fakeServer([server(R1, "<p>Hello {{name}}</p>")], { identity: { ...me, userId: 8 } })
   expect(await saveDraft(deps, draft("Mine"))).toEqual({ kind: "identity-mismatch" })
-  expect(calls).not.toContain("put")
+  expect(calls).toEqual(["identity"])
+})
+
+test("changing workspace during the revision read stops the save", async () => {
+  const { deps, calls } = fakeServer([server(R1, "<p>Hello {{name}}</p>")])
+  deps.workspaceId = () => calls.includes("read") ? "ws-2" : me.workspaceId
+  expect(await saveDraft(deps, draft("Mine"))).toEqual({ kind: "identity-mismatch" })
+  expect(calls).toEqual(["identity", "read"])
 })
 
 test("a conflict is returned for review, never written over", async () => {
@@ -223,6 +269,13 @@ test("a write that keeps being rejected ends in a review, not a loop", async () 
   const outcome = await saveDraft(deps, draft("Mine"))
   expect(outcome.kind).toBe("conflict")
   expect(calls.filter((call) => call === "put")).toHaveLength(2)
+})
+
+test("a sequence activated after a second rejected save cannot offer an overwrite", async () => {
+  const { deps } = fakeServer([
+    server(R1, "<p>Hello {{name}}</p>"), server(R2, "<p>Hello {{name}}</p>"), server(R3, "Locked", "active")
+  ], { rejectPut: 2 })
+  expect((await saveDraft(deps, draft("Mine"))).kind).toBe("locked")
 })
 
 test("a sequence activated while offline reports locked and writes nothing", async () => {

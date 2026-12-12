@@ -2,7 +2,7 @@ import { SectionDisclosure } from "@/components/section-disclosure"
 import { copyText } from "@/lib/insecure-context"
 import { AgentAccess } from "@/features/settings/agent-access"
 import { Devices } from "@/features/settings/devices"
-import { PageHeader } from "@/design-system/patterns/workbench"
+import { PageHeader, ErrorState } from "@/design-system/patterns/workbench"
 import { useConfirm } from "@/components/dialog-provider"
 import { ProviderSummary } from "@/features/settings/provider-summary"
 import { useState, useEffect } from "react"
@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { NativeSelect } from "@/components/ui/native-select"
 import {
@@ -34,7 +33,18 @@ import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider
 import { ProviderSettingsPanel } from "@/features/settings/provider-settings"
 import { PushSettings, usePushState } from "@/features/settings/push-settings"
 
-const SECTIONS = ["providers", "enrichment", "email", "agents", "pipeline", "integrations", "governance", "devices", "notifications"]
+const SECTION_LABELS = {
+  providers: "AI Providers",
+  enrichment: "Enrichment",
+  email: "Email",
+  agents: "Agents",
+  pipeline: "Pipeline",
+  integrations: "Integrations",
+  governance: "Governance",
+  devices: "Devices",
+  notifications: "Notifications"
+}
+const SECTIONS = Object.keys(SECTION_LABELS)
 
 export default function SettingsPage() {
   const [params] = useSearchParams()
@@ -45,25 +55,31 @@ export default function SettingsPage() {
   const { request: confirmLeave } = useLeaveConfirmation()
   // Only on a phone whose server can deliver notifications.
   const phoneNotifications = usePushState().state.status !== "unavailable"
+  const availableSections = Object.entries(SECTION_LABELS).filter(([id]) => id !== "notifications" || phoneNotifications)
+  const activeSection = section === "notifications" && !phoneNotifications ? "providers" : section
   const changeSection = async (next: string) => {
     if (next === section) return
     if (await confirmLeave("Change settings section")) setSection(next)
   }
 
   return (
-    <div className="settings-page space-y-3">
-      <PageHeader title="Settings" />
-      <Tabs className="px-3 pb-3" value={section === "notifications" && !phoneNotifications ? "providers" : section} onValueChange={value => void changeSection(value)}>
-        <TabsList className="settings-sections" aria-label="Settings sections">
-          <TabsTrigger value="providers">AI Providers</TabsTrigger>
-          <TabsTrigger value="enrichment">Enrichment</TabsTrigger>
-          <TabsTrigger value="email">Email</TabsTrigger>
-          <TabsTrigger value="agents">Agents</TabsTrigger>
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-          <TabsTrigger value="integrations">Integrations</TabsTrigger>
-          <TabsTrigger value="governance">Governance</TabsTrigger>
-          <TabsTrigger value="devices">Devices</TabsTrigger>
-          {phoneNotifications && <TabsTrigger value="notifications">Notifications</TabsTrigger>}
+    <div className="settings-page workbench-page">
+      <PageHeader
+        title="Settings"
+        actions={
+          <NativeSelect
+            aria-label="Settings section"
+            value={activeSection}
+            onChange={event => void changeSection(event.target.value)}
+            className="settings-picker"
+          >
+            {availableSections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </NativeSelect>
+        }
+      />
+      <Tabs className="settings-panels" value={activeSection} onValueChange={value => void changeSection(value)}>
+        <TabsList className="settings-sections" aria-label="Settings sections" variant="line">
+          {availableSections.map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
         </TabsList>
 
         {phoneNotifications && <TabsContent value="notifications" className="mt-4 space-y-3">
@@ -84,26 +100,16 @@ export default function SettingsPage() {
 
         <TabsContent value="agents" className="mt-4 space-y-3">
           <AgentAccess />
-          <h2 className="text-sm font-medium">Agent workflows</h2>
-          <div className="grid gap-3 md:grid-cols-3">
-            {[
-              { to: "/workbooks", title: "Workbook enrichment" },
-              { to: "/automations", title: "Automations" },
-              { to: "/watches", title: "Signal watches" }
-            ].map(workflow => <Link key={workflow.to} to={workflow.to} className="rounded-md border border-border p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-              <span className="block text-sm font-medium">{workflow.title}</span>
-            </Link>)}
-          </div>
+          <SectionDisclosure label="Agent workflows">
+            <div className="flex flex-wrap gap-4">
+              <Link to="/workbooks" className="hover:underline">Workbooks</Link>
+              <Link to="/automations" className="hover:underline">Automations</Link>
+              <Link to="/watches" className="hover:underline">Watches</Link>
+            </div>
+          </SectionDisclosure>
         </TabsContent>
 
         <TabsContent value="pipeline" className="mt-4 space-y-3">
-          <div>
-            <h2 className="text-sm font-medium">Enrichment Performance</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Higher concurrency uses more memory.
-            </p>
-          </div>
-          <Separator />
           <EnrichmentPerfTab />
         </TabsContent>
 
@@ -112,14 +118,6 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="integrations" className="mt-4 space-y-3">
-          <div>
-            <h2 className="text-sm font-medium">Integrations</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Connect CRM and export destinations used by workbook output
-              columns.
-            </p>
-          </div>
-          <Separator />
           <IntegrationsTab />
         </TabsContent>
 
@@ -369,66 +367,74 @@ interface EnrichmentPerf {
   retry_passes: number
 }
 
-const PERF_FIELDS: { key: keyof EnrichmentPerf; label: string; hint: string; min: number; max: number }[] = [
-  { key: "row_concurrency", label: "Row concurrency", hint: "Rows enriched in parallel", min: 1, max: 64 },
-  { key: "provider_workers", label: "Provider workers", hint: "Killable subprocesses for provider calls", min: 1, max: 64 },
-  { key: "provider_timeout", label: "Provider timeout (s)", hint: "Kill a provider after this many seconds", min: 3, max: 120 },
-  { key: "max_providers", label: "Max providers / cell", hint: "Waterfall depth cap (0 = full chain)", min: 0, max: 20 },
-  { key: "retry_passes", label: "Retry passes", hint: "Extra passes over cells still failing", min: 0, max: 5 },
+const PERF_FIELDS: { key: keyof EnrichmentPerf; label: string; hint?: string; min: number; max: number }[] = [
+  { key: "row_concurrency", label: "Parallel rows", hint: "More rows use more memory.", min: 1, max: 64 },
+  { key: "provider_workers", label: "Provider workers", min: 1, max: 64 },
+  { key: "provider_timeout", label: "Timeout (seconds)", min: 3, max: 120 },
+  { key: "max_providers", label: "Providers per cell", hint: "0 uses all providers.", min: 0, max: 20 },
+  { key: "retry_passes", label: "Retries", min: 0, max: 5 },
 ]
+
+async function readPerf(response: Response): Promise<EnrichmentPerf> {
+  if (!response.ok) throw new Error()
+  const values = await response.json()
+  const result = {} as EnrichmentPerf
+  for (const { key } of PERF_FIELDS) {
+    if (!Number.isFinite(values?.[key])) throw new Error()
+    result[key] = values[key]
+  }
+  return result
+}
 
 function EnrichmentPerfTab() {
   const [perf, setPerf] = useState<EnrichmentPerf | null>(null)
+  const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
+  const load = () => {
+    setFailed(false)
     fetch("/api/settings/enrichment-perf")
-      .then(r => r.json())
-      .then(d => setPerf({
-        row_concurrency: d.row_concurrency, provider_workers: d.provider_workers,
-        provider_timeout: d.provider_timeout, max_providers: d.max_providers,
-        retry_passes: d.retry_passes,
-      }))
-      .catch(() => {})
-  }, [])
+      .then(readPerf)
+      .then(setPerf)
+      .catch(() => setFailed(true))
+  }
+  useEffect(load, [])
 
   async function save() {
-    if (!perf) return
+    if (!perf || saving) return
     setSaving(true)
     try {
       const res = await fetch("/api/settings/enrichment-perf", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(perf),
       })
-      if (!res.ok) throw new Error("save failed")
-      const d = await res.json()
-      setPerf(d)
-      toast.success("Enrichment settings saved — applies to the next run")
+      setPerf(await readPerf(res))
+      toast.success("Pipeline saved for the next run")
     } catch { toast.error("Failed to save") }
     finally { setSaving(false) }
   }
 
+  if (failed) return <ErrorState title="Could not load pipeline settings" retry={load} />
   if (!perf) return <Skeleton className="h-40 w-full" />
 
   return (
-    <Card>
-      <CardContent className="pt-6 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {PERF_FIELDS.map(f => (
-            <div key={f.key} className="space-y-1">
-              <Label htmlFor={`config-${f.key}`} className="text-xs">{f.label}</Label>
-              <Input id={`config-${f.key}`}
-                type="number" min={f.min} max={f.max} value={perf[f.key]}
-                onChange={e => setPerf({ ...perf, [f.key]: Number(e.target.value) })}
-              />
-              <p className="text-xs text-muted-foreground">{f.hint}</p>
+    <form className="max-w-xl space-y-4" onSubmit={event => { event.preventDefault(); void save() }}>
+      <fieldset disabled={saving} className="divide-y divide-border">
+        {PERF_FIELDS.map(f => (
+          <div key={f.key} className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <Label htmlFor={`config-${f.key}`} className="text-sm">{f.label}</Label>
+              {f.hint && <p id={`hint-${f.key}`} className="text-xs text-muted-foreground">{f.hint}</p>}
             </div>
-          ))}
-        </div>
-        <Button onClick={save} disabled={saving} size="sm">
-          {saving ? "Saving…" : "Save"}
-        </Button>
-      </CardContent>
-    </Card>
+            <Input id={`config-${f.key}`} className="w-24" type="number" required
+              aria-describedby={f.hint ? `hint-${f.key}` : undefined}
+              min={f.min} max={f.max} value={perf[f.key]}
+              onChange={e => setPerf({ ...perf, [f.key]: Number(e.target.value) })}
+            />
+          </div>
+        ))}
+      </fieldset>
+      <Button type="submit" disabled={saving} size="sm">{saving ? "Saving…" : "Save"}</Button>
+    </form>
   )
 }
 
@@ -448,13 +454,17 @@ interface EnrichmentProvider {
 function EnrichmentProvidersTab() {
   const [providers, setProviders] = useState<EnrichmentProvider[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   const fetchProviders = async () => {
+    setFailed(false)
     try {
       const res = await fetch("/api/settings/enrichment-providers")
+      if (!res.ok) throw new Error()
       const data = await res.json()
-      setProviders(data.providers || [])
-    } catch { /* ignore */ }
+      if (!Array.isArray(data?.providers)) throw new Error()
+      setProviders(data.providers)
+    } catch { setFailed(true) }
     setLoading(false)
   }
 
@@ -462,13 +472,11 @@ function EnrichmentProvidersTab() {
 
   return (
     <>
-      <div>
-        <h2 className="text-sm font-medium">Enrichment keys</h2>
-      </div>
-      <Separator />
+      {failed && <ErrorState title="Could not load enrichment providers" retry={() => void fetchProviders()} />}
+      {!failed && !loading && !providers.length && <p className="text-muted-foreground">No enrichment providers</p>}
       {loading ? (
         <div className="provider-list">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36" />)}
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12" />)}
         </div>
       ) : (
         <div className="provider-list">
@@ -488,7 +496,7 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
   const [saving, setSaving] = useState(false)
 
   const handleSave = async () => {
-    if (!apiKey) return
+    if (saving || !apiKey.trim()) return
     setSaving(true)
     try {
       const res = await fetch(`/api/settings/enrichment-providers/${provider.id}`, {
@@ -498,6 +506,7 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
       })
       if (!res.ok) throw new Error("Key update failed")
       toast.success(`${provider.name} key saved`)
+      setShowKey(false)
       setApiKey("")
       onSaved()
     } catch {
@@ -510,7 +519,7 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
     <Card className="provider-settings-card">
       <ProviderSummary name={provider.name} icon={provider.icon} configured={provider.configured}
         dirty={Boolean(apiKey)} expanded={expanded} editor={`enrichment-${provider.id}-editor`}
-        onToggle={() => setExpanded(!expanded)} />
+        onToggle={() => { setShowKey(false); setExpanded(!expanded) }} />
       <CardContent id={`enrichment-${provider.id}-editor`} hidden={!expanded} className="provider-editor space-y-3">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{provider.capability} · {provider.free_tier}</span>
@@ -523,7 +532,8 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
           <div className="flex items-center gap-1">
             <Input
               id={`provider-${provider.id}-key`} type={showKey ? "text" : "password"}
-              placeholder={provider.api_key_masked || "Enter API key..."}
+              placeholder={provider.api_key_masked || "Enter API key"}
+              autoComplete="new-password" disabled={saving}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               className="font-mono text-xs"
@@ -534,7 +544,7 @@ function EnrichmentProviderCard({ provider, onSaved }: { provider: EnrichmentPro
           </div>
         </div>
         <div className="flex items-center gap-2 pt-1">
-          <Button size="sm" onClick={handleSave} disabled={saving || !apiKey}>
+          <Button size="sm" onClick={handleSave} disabled={saving || !apiKey.trim()}>
             {saving ? <Loader2 className="size-3 animate-spin" /> : "Save"}
           </Button>
         </div>
@@ -560,20 +570,18 @@ function IntegrationsTab() {
   const [loading, setLoading] = useState(true)
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const load = () => {
-    setLoading(true)
+    setFailed(false)
     fetch("/api/settings/integrations")
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(); return r.json() })
       .then(d => {
-        const list: Integration[] = d.integrations || []
-        setIntegrations(list)
-        // Seed non-secret values (e.g. instance URL) so they show in the field.
-        const seed: Record<string, string> = {}
-        for (const it of list) for (const f of it.fields) if (!f.secret && f.value) seed[f.key] = f.value
-        setEdits(seed)
+        if (!Array.isArray(d?.integrations)) throw new Error()
+        if (d.integrations.some((it: Integration) => !Array.isArray(it?.fields))) throw new Error()
+        setIntegrations(d.integrations)
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false))
   }
   useEffect(load, [])
@@ -583,7 +591,7 @@ function IntegrationsTab() {
     try {
       const values: Record<string, string> = {}
       for (const f of it.fields) {
-        const v = edits[f.key]
+        const v = edits[f.key] ?? (f.secret ? "" : f.value)
         if (v !== undefined && v !== "") values[f.key] = v
       }
       const res = await fetch(`/api/settings/integrations/${it.id}`, {
@@ -593,10 +601,10 @@ function IntegrationsTab() {
       })
       if (!res.ok) throw new Error()
       toast.success(`${it.name} saved`)
-      // Clear secret inputs (they're never echoed back).
+      // Reset only the saved integration. Keep drafts in the other disclosures.
       setEdits(prev => {
         const n = { ...prev }
-        for (const f of it.fields) if (f.secret) delete n[f.key]
+        for (const f of it.fields) delete n[f.key]
         return n
       })
       load()
@@ -610,22 +618,19 @@ function IntegrationsTab() {
   if (loading) return <Skeleton className="h-40 w-full" />
 
   return (
-    <div className="space-y-3">
+    <div>
+      {failed && <ErrorState title="Could not load integrations" retry={load} />}
+      {!failed && !integrations.length && <p className="text-muted-foreground">No integrations available</p>}
       {integrations.map(it => (
-        <Card key={it.id}>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Globe className="size-4" />
-                {it.name}
-              </CardTitle>
-              <Badge variant={it.connected ? "default" : "secondary"} className="text-xs">
-                {it.connected ? "Connected" : "Not connected"}
-              </Badge>
-            </div>
-            <CardDescription className="text-xs">{it.description}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
+        <SectionDisclosure key={it.id} label={
+          <>
+            <Globe aria-hidden="true" className="size-4" />
+            {it.name}
+            {it.connected && <Badge variant="secondary">Connected</Badge>}
+          </>
+        }>
+          <fieldset className="space-y-3 max-w-xl" disabled={savingId !== null}>
+            {it.description && <p className="text-xs text-muted-foreground">{it.description}</p>}
             {it.fields.map(f => (
               <div key={f.key} className="space-y-1">
                 <Label htmlFor={`integration-${it.id}-${f.key}`} className="text-xs">
@@ -636,7 +641,7 @@ function IntegrationsTab() {
                 </Label>
                 <Input id={`integration-${it.id}-${f.key}`}
                   type={f.secret ? "password" : "text"}
-                  value={edits[f.key] ?? ""}
+                  value={edits[f.key] ?? (f.secret ? "" : f.value)}
                   placeholder={f.set && f.secret ? "•••••• (saved — leave blank to keep)" : f.placeholder}
                   onChange={e => setEdits(prev => ({ ...prev, [f.key]: e.target.value }))}
                   className="text-xs"
@@ -646,8 +651,8 @@ function IntegrationsTab() {
             <Button size="sm" onClick={() => save(it)} disabled={savingId === it.id} className="mt-1">
               {savingId === it.id ? "Saving…" : "Save"}
             </Button>
-          </CardContent>
-        </Card>
+          </fieldset>
+        </SectionDisclosure>
       ))}
     </div>
   )
@@ -706,112 +711,103 @@ function SMTPConfigTab() {
   const saving = update.isPending
   const testing = test.isPending
 
+  if (status.isPending) return <Skeleton className="h-40 w-full" />
+  if (status.isError && !status.data) {
+    return <ErrorState title="Could not load email settings" retry={() => void status.refetch()} />
+  }
   return (
-    <>
-      <div>
-        <h2 className="text-sm font-medium">SMTP</h2>
+    <div className="max-w-2xl space-y-5">
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-host" className="text-xs">SMTP host</Label>
+          <Input id="smtp-host"
+            placeholder="smtp.gmail.com"
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            className="text-xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-port" className="text-xs">Port</Label>
+          <Input id="smtp-port"
+            placeholder="587"
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
+            className="text-xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-email" className="text-xs">Email</Label>
+          <Input id="smtp-email"
+            placeholder="you@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="text-xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-password" className="text-xs">SMTP password</Label>
+          <Input id="smtp-password"
+            type="password"
+            placeholder={configured ? "••••••••" : "Enter password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="text-xs font-mono"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-name" className="text-xs">Sender name</Label>
+          <Input id="smtp-name"
+            placeholder="OpenGTM"
+            value={fromName}
+            onChange={(e) => setFromName(e.target.value)}
+            className="text-xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-limit" className="text-xs">Emails per hour</Label>
+          <Input id="smtp-limit"
+            type="number"
+            placeholder="50"
+            value={maxPerHour}
+            onChange={(e) => setMaxPerHour(e.target.value)}
+            className="text-xs"
+          />
+        </div>
+        <div className="space-y-1.5 md:col-span-2">
+          <Label htmlFor="smtp-footer" className="text-xs">Sender mailing address</Label>
+          <Input id="smtp-footer" value={footer} maxLength={500}
+            placeholder="Business address for outreach emails"
+            onChange={(e) => setFooter(e.target.value)} className="text-xs" />
+        </div>
       </div>
-      <Separator />
-      <Card>
-        <CardContent className="pt-6 space-y-3">
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-host" className="text-xs">SMTP Host</Label>
-              <Input id="smtp-host"
-                placeholder="smtp.gmail.com"
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-port" className="text-xs">Port</Label>
-              <Input id="smtp-port"
-                placeholder="587"
-                value={port}
-                onChange={(e) => setPort(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-email" className="text-xs">Email Address</Label>
-              <Input id="smtp-email"
-                placeholder="you@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-password" className="text-xs">Password / App Password</Label>
-              <Input id="smtp-password"
-                type="password"
-                placeholder={configured ? "••••••••" : "Enter password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-name" className="text-xs">From Name</Label>
-              <Input id="smtp-name"
-                placeholder="OpenGTM"
-                value={fromName}
-                onChange={(e) => setFromName(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="smtp-limit" className="text-xs">Max Emails/Hour</Label>
-              <Input id="smtp-limit"
-                type="number"
-                placeholder="50"
-                value={maxPerHour}
-                onChange={(e) => setMaxPerHour(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="smtp-footer" className="text-xs">Sender mailing address</Label>
-              <Input id="smtp-footer" value={footer} maxLength={500}
-                placeholder="Business address for outreach emails"
-                onChange={(e) => setFooter(e.target.value)} className="text-xs" />
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <Gate need="admin">
-              <Button size="sm" onClick={handleSave} disabled={saving || !host || !email}>
-                {saving ? <Loader2 className="size-3 animate-spin mr-1" /> : null}
-                Save
-              </Button>
-            </Gate>
-          </div>
+      <div className="flex items-center gap-2">
+        <Gate need="admin">
+          <Button size="sm" onClick={handleSave} disabled={saving || !host || !email}>
+            {saving ? <Loader2 className="size-3 animate-spin mr-1" /> : null}
+            Save
+          </Button>
+        </Gate>
+      </div>
 
-          <Separator />
-
-          <div className="space-y-2">
-            <Label htmlFor="smtp-test" className="text-xs">Test Email</Label>
-            <div className="flex items-center gap-2">
-              <Input id="smtp-test"
-                placeholder="test@example.com"
-                value={testEmail}
-                onChange={(e) => setTestEmail(e.target.value)}
-                className="text-xs max-w-xs"
-              />
-              <Gate need="admin">
-                <Button size="sm" variant="outline" onClick={handleTest} disabled={testing || !configured}>
-                  {testing ? <Loader2 className="size-3 animate-spin mr-1" /> : <Mail className="size-3 mr-1" />}
-                  Send Test
-                </Button>
-              </Gate>
-            </div>
-            {!configured && (
-              <p className="text-xs text-muted-foreground">Save SMTP config first to send test emails.</p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </>
+      {configured && <SectionDisclosure label="Send a test email">
+        <Label htmlFor="smtp-test" className="sr-only">Test email</Label>
+        <div className="flex items-center gap-2">
+          <Input id="smtp-test"
+            placeholder="test@example.com"
+            value={testEmail}
+            onChange={(e) => setTestEmail(e.target.value)}
+            className="text-xs max-w-xs"
+          />
+          <Gate need="admin">
+            <Button size="sm" variant="outline" onClick={handleTest} disabled={testing || !configured}>
+              {testing ? <Loader2 className="size-3 animate-spin mr-1" /> : <Mail className="size-3 mr-1" />}
+              Send Test
+            </Button>
+          </Gate>
+        </div>
+      </SectionDisclosure>}
+    </div>
   )
 }

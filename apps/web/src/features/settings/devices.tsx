@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query"
 import { Globe, Monitor, Smartphone } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/dialog-provider"
 import { useAuth } from "@/lib/auth-context"
 import {
@@ -69,14 +68,10 @@ function DeviceList({ userId }: { userId: number }) {
   }
 
   const others = devices.data?.filter(device => !device.current) ?? []
-  return <Card>
-    <CardHeader>
-      <CardTitle>Devices</CardTitle>
-      <CardDescription>Browsers, desktop windows and phones signed in to your account on this server. A device you do not use stays listed until its sign-in expires.</CardDescription>
-    </CardHeader>
-    <CardContent className="space-y-3">
+  return (
+    <section className="space-y-4" aria-label="Device sessions">
       {devices.isPending ? <p role="status">Loading devices…</p> : devices.isError ? <p role="alert">{devices.error.message}</p> : <>
-        <ul className="divide-y divide-border rounded-md border" aria-label="Signed-in devices">
+        <ul className="divide-y divide-border" aria-label="Signed-in devices">
           {devices.data.map(device => <li key={device.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-sm">
             <PlatformIcon platform={device.platform} />
             <div className="min-w-0 flex-1">
@@ -99,6 +94,6 @@ function DeviceList({ userId }: { userId: number }) {
       </>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {devices.isSuccess && user && <PairDevice account={user.username} onPaired={refreshDevices} />}
-    </CardContent>
-  </Card>
+    </section>
+  )
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { getActiveWorkspace, getToken } from "@/lib/auth"
 import {
   inspectRecordImport,
+  readImportFile,
   recordImportAPI,
   fetchImportReceipt,
   ImportRequestError,
@@ -139,11 +140,17 @@ export function useImportTask(
   async function load(file?: File) {
     if (!file) return
     await perform("reading", async () => {
-      if (file.size > 15 * 1024 * 1024)
-        throw new Error(
-          "Use files up to 15 MB and 10,000 rows. Split larger exports into batches."
-        )
-      const text = await file.text()
+      // A rejected replacement must never leave the old file ready to import.
+      setFilename("")
+      setRawRows("")
+      setInspection(null)
+      setResult(null)
+      setRequest({
+        record_type: kind,
+        source: request.source,
+        idempotency_key: request.idempotency_key
+      })
+      const text = await readImportFile(file)
       const json = file.name.toLowerCase().endsWith(".json")
       let rows: Record<string, unknown>[] | undefined
       if (json) {
@@ -168,8 +175,6 @@ export function useImportTask(
       setRawRows(json ? text : "")
       setFilename(file.name)
       setMapping(recovery?.mapping || {})
-      setInspection(null)
-      setResult(null)
       setStep(0)
       setRequest({
         record_type: kind,
@@ -231,8 +236,11 @@ export function useImportTask(
       try {
         output = await recordImportAPI({ ...request, mapping }, false, rawRows)
       } catch (cause) {
-        if (cause instanceof ImportRequestError && cause.outcome === "refused")
+        // Refusing a retry doesn't resolve a previous attempt with a lost response.
+        if (!recovery && cause instanceof ImportRequestError && cause.outcome === "refused") {
           forget()
+          throw cause
+        }
         throw new Error(
           `${cause instanceof Error ? cause.message : "The response was lost."} Check batch status before retrying. This batch keeps the same import key.`
         )
