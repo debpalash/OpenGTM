@@ -166,6 +166,11 @@ async function journey(page: Page) {
   await expect(page).toHaveURL(/\/overview$/)
   await shot(page, "overview-first-visit", "default")
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible()
+  const preview = page.getByRole("table", { name: "Sample workbook preview" })
+  await expect(preview.getByRole("rowheader")).toHaveCount(4)
+  const companies = await preview.getByRole("rowheader").evaluateAll(headers =>
+    headers.map(header => header.lastChild?.textContent ?? "")
+  )
   await page.getByRole("button", { name: "Load sample workbook" }).click()
   await expect(page).toHaveURL(/\/workbooks\/[^/]+$/, { timeout: 30_000 })
   await expect(page.getByText("Stripe", { exact: true }).first()).toBeVisible({ timeout: 20_000 })
@@ -173,6 +178,20 @@ async function journey(page: Page) {
   note("info", `Automated setup to first visible sample company: ${elapsed} ms`)
   expect(elapsed, "First sample company should be visible within one minute").toBeLessThan(60_000)
   const workbookUrl = page.url()
+  // Verify that the preview matches real seed data, in order, without starting a provider run.
+  await page.getByRole("button", { name: /^Preview Stripe\b/ }).click()
+  const details = page.getByRole("dialog")
+  for (const [index, company] of companies.entries()) {
+    if (index > 0) await details.getByRole("button", { name: "Next item" }).click()
+    await expect(details).toHaveAccessibleName(company)
+  }
+  await details.getByRole("button", { name: "Close preview" }).click()
+  await expect(details).toBeHidden()
+  await page.goto("/overview")
+  await page.getByRole("link", { name: "Continue sample workbook" }).click()
+  await expect(page).toHaveURL(workbookUrl)
+  await expect(page.getByRole("button", { name: /^Preview Stripe\b/ })).toBeVisible()
+  note("info", "Reviewed the first four companies and resumed the same workbook.")
   await settle(page)
   await shot(page, "sample-workbook-before-run", "light")
   for (const text of await visibleErrors(page)) note("error-state", text)
@@ -335,6 +354,39 @@ async function journey(page: Page) {
   if (process.env.OPENGTM_E2E_SCALE === "1") {
     where = "lead-scale"
     note("info", JSON.stringify(await checkLeadScale(page)))
+  }
+  if (process.env.OPENGTM_E2E_DEMO === "1") {
+    await action("save a draft from a Global 100 research brief", async () => {
+      // Install the separate, local demo last. Never enroll a contact or activate a sequence.
+      await page.goto("/overview")
+      await page.getByRole("button", { name: "Overview options" }).click()
+      await page.getByRole("button", { name: "Install Global 100 demo" }).click()
+      await expect(page).toHaveURL(/\/companies$/, { timeout: 30_000 })
+      await page.getByRole("searchbox", { name: "Search companies" }).fill("Amazon")
+      await page.getByRole("rowheader", { name: "Amazon", exact: true }).click()
+      await page.getByText("Outreach brief", { exact: true }).click()
+      const source = await page.getByRole("link", { name: "Research source" }).getAttribute("href")
+      expect(source).toMatch(/^https:\/\//)
+      await page.getByRole("link", { name: "Draft outreach" }).click()
+      await expect(page.getByRole("link", { name: "Research source" })).toHaveAttribute("href", source!)
+      const subject = "Local test draft for Amazon"
+      await page.getByLabel("Subject", { exact: true }).fill(subject)
+      await page.getByLabel("Body", { exact: true }).fill("Review the retail logistics brief with the team.")
+      const created = page.waitForResponse(response =>
+        response.request().method() === "POST" && new URL(response.url()).pathname === "/api/outreach/sequences"
+      )
+      await page.getByRole("button", { name: "Save draft sequence" }).click()
+      const response = await created
+      expect(response.ok()).toBe(true)
+      await expect(page.getByRole("button", { name: "Activate", exact: true })).toBeDisabled()
+      const { id } = await response.json()
+      const saved = await page.request.get(`/api/outreach/sequences/${encodeURIComponent(id)}`, { headers: await authHeaders(page) })
+      expect(await saved.json()).toMatchObject({
+        status: "draft", description: expect.stringContaining(source!),
+        steps: [expect.objectContaining({ subject, body_html: expect.stringContaining("retail logistics") })]
+      })
+      await shot(page, "research-draft", "light")
+    })
   }
 }
 

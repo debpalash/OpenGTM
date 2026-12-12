@@ -14,6 +14,7 @@ declare global {
   interface Window {
     openGTMDesktop?: {
       mac: boolean
+      windows: boolean
       agentCliPath?: string
       localEngine: boolean
       installServer(options: ServerInstall): Promise<ServerInstalled>
@@ -32,10 +33,11 @@ declare global {
 export function serverOrigin(input: string): string {
   const url = new URL(input.trim())
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  if (!(url.protocol === "https:" || (loopback && url.protocol === "http:")) ||
-      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+  if (!(url.protocol === "https:" || (loopback && url.protocol === "http:"))) {
     throw new Error("Enter an HTTPS server address. HTTP is supported on localhost.")
   }
+  if (url.username || url.password) throw new Error("Remove the username and password. Sign in after connecting.")
+  if (url.pathname !== "/" || url.search || url.hash) throw new Error(`Enter just the server address, ${url.origin}`)
   return url.origin
 }
 
@@ -83,8 +85,11 @@ export async function connectTo(input: string, managed = false) {
     signal: AbortSignal.timeout(10000), redirect: "error", credentials: "omit", cache: "no-store"
   })
   if (!response.ok) throw new Error(`Server returned HTTP ${response.status}.`)
-  const status = await response.json()
-  if (typeof status.setup_required !== "boolean") throw new Error("This server did not return an OpenGTM setup status.")
+  const status = await response.json().catch(error => {
+    if (error instanceof SyntaxError) return null
+    throw error
+  })
+  if (typeof status?.setup_required !== "boolean") throw new Error("This server did not return an OpenGTM setup status. Check the workspace address.")
   localStorage.setItem(SAVED, JSON.stringify([origin, ...savedServers().filter(v => v !== origin)].slice(0, 20)))
   if (window.openGTMDesktop) localStorage.setItem("opengtm.last-connection", JSON.stringify({ origin, managed }))
   // A phone reopens this server after the OS ends the app (see reopenConnection).

@@ -9,7 +9,7 @@
  * with a source instead.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
@@ -96,22 +96,22 @@ function QuickLookView({ payload }: { payload: QuickLookPayload }) {
     )
   }
   return (
-    <div className="grid gap-5 p-4">
+    <div className="grid min-w-0 gap-5 p-4 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-3">
         <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[var(--gtm-radius-tile)] bg-[var(--t-background-tertiary)] text-lg font-semibold text-muted-foreground shadow-[var(--gtm-shadow-card)]">
           {initials(payload.title)}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xl font-semibold">{payload.title}</p>
-          {payload.subtitle && <p className="truncate text-sm text-muted-foreground">{payload.subtitle}</p>}
+          <p className="text-xl font-semibold">{payload.title}</p>
+          {payload.subtitle && <p className="text-sm text-muted-foreground">{payload.subtitle}</p>}
         </div>
       </div>
       {payload.fields && payload.fields.length > 0 && (
-        <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-2 text-sm">
-          {payload.fields.map(field => (
-            <div key={field.label} className="contents">
+        <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[minmax(7rem,30%)_1fr] sm:gap-y-2">
+          {payload.fields.map((field, index) => (
+            <div key={index} className="contents">
               <dt className="text-muted-foreground">{field.label}</dt>
-              <dd className="min-w-0 truncate">
+              <dd className="mb-2 min-w-0 sm:mb-0">
                 {safeUrl(field.href)
                   ? <a href={safeUrl(field.href)} target="_blank" rel="noreferrer" className="text-[var(--gtm-accent)] hover:underline">{field.value}</a>
                   : field.value}
@@ -184,12 +184,12 @@ export function QuickLookProvider({ children }: { children: ReactNode }) {
           initialFocus={titleBar}
           finalFocus={finalFocus}
           data-quicklook-panel=""
-          className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl"
         >
           {payload && <>
-            <div ref={titleBar} tabIndex={-1} className="flex h-11 items-center gap-2 border-b border-border px-3 outline-none">
+            <div ref={titleBar} tabIndex={-1} className="flex min-h-11 min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1 outline-none">
               <span className="rounded-sm bg-[var(--t-background-transparent-medium)] px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{payload.kind}</span>
-              <DialogTitle className="min-w-0 flex-1 truncate text-sm font-semibold">{payload.title}</DialogTitle>
+              <DialogTitle className={cn("flex-1 truncate text-sm font-semibold", !payload.image && "sr-only")}>{payload.title}</DialogTitle>
               <DialogDescription className="sr-only">Quick Look preview. Use the arrow keys to browse and Space to close.</DialogDescription>
               {payload.actions?.filter(action => action.href.startsWith("/") || safeUrl(action.href)).map(action => (
                 <Button key={action.href} size="sm" variant="outline" nativeButton={false}
@@ -200,14 +200,17 @@ export function QuickLookProvider({ children }: { children: ReactNode }) {
                 </Button>
               ))}
             </div>
-            <QuickLookView payload={payload} />
-            <div className="flex h-10 items-center justify-between gap-3 border-t border-border px-3 text-xs text-muted-foreground">
+            <div key={index} className="min-w-0 overflow-auto overscroll-contain">
+              <QuickLookView payload={payload} />
+            </div>
+            <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border px-3 text-xs text-muted-foreground">
               <div className="flex items-center gap-1">
-                <Button size="icon-xs" variant="ghost" aria-label="Previous item" disabled={(source?.count ?? 0) < 2} onClick={() => move(-1)}><ChevronLeft /></Button>
-                <Button size="icon-xs" variant="ghost" aria-label="Next item" disabled={(source?.count ?? 0) < 2} onClick={() => move(1)}><ChevronRight /></Button>
+                <Button size="icon" variant="ghost" aria-label="Previous item" disabled={(source?.count ?? 0) < 2} onClick={() => move(-1)}><ChevronLeft /></Button>
+                <Button size="icon" variant="ghost" aria-label="Next item" disabled={(source?.count ?? 0) < 2} onClick={() => move(1)}><ChevronRight /></Button>
                 <span className={cn("tabular-nums", (source?.count ?? 0) < 2 && "sr-only")}>{index + 1} of {source?.count}</span>
               </div>
               <span className="hidden items-center gap-1.5 sm:flex"><Kbd>←</Kbd><Kbd>→</Kbd> browse <Kbd>Space</Kbd> close</span>
+              <Button size="icon" variant="ghost" aria-label="Close preview" onClick={() => setSource(null)}><X /></Button>
             </div>
           </>}
         </DialogContent>

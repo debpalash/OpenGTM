@@ -2,6 +2,31 @@ import { expect, test } from "@playwright/test"
 import { onboarding, workbookId } from "./fixtures/data"
 import { installMocks, runAxe } from "./helpers"
 
+test("a verified workspace opens without a first-admin status request", async ({ page }) => {
+  await installMocks(page, "light")
+  // The fixture server has no event stream. A failed SSE connection would
+  // independently probe connectivity at the same URL after sign-in.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "EventSource", { value: class extends EventTarget { close() {} } })
+  })
+  const checks: string[] = []
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/auth/setup/status") checks.push(request.url())
+  })
+  await page.goto("/overview")
+  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible()
+  expect(checks).toEqual([])
+})
+
+test("an unverified token still checks for first-admin setup", async ({ page }) => {
+  await installMocks(page, "light")
+  await page.route("**/auth/me", route => route.fulfill({ status: 403, json: {} }))
+  await page.route("**/auth/setup/status", route => route.fulfill({ json: { setup_required: true, token_required: true } }))
+  await page.goto("/overview")
+  await expect(page).toHaveURL(/\/setup$/)
+  await expect(page.getByLabel("Setup token")).toBeVisible()
+})
+
 // The first-run checklist on /overview: a labelled region with a list of four steps, progress as text,
 // keyboard-operable controls, a polite live region, and a dismissal that survives a reload.
 for (const theme of ["light", "dark"] as const) {
@@ -68,6 +93,9 @@ test.describe("first company without provider credentials", () => {
       }))
       await page.goto("/overview")
       const sample = page.getByRole("button", { name: "Load sample workbook" })
+      const preview = page.getByRole("table", { name: "Sample workbook preview" })
+      await expect(preview.getByRole("rowheader").first()).toHaveAccessibleName("Stripe")
+      await expect(preview.getByText("stripe.com")).toBeVisible()
       await expect(page.getByText("No API key needed.")).toBeVisible()
       await expect(page.getByText("No workbooks yet")).toBeHidden()
       await expect(sample).toBeInViewport({ ratio: 1 })
@@ -86,6 +114,20 @@ test.describe("first company without provider credentials", () => {
       await expect(page.getByLabel("Select row 1", { exact: true })).toBeVisible()
       expect(writes).toEqual(["/api/onboarding/sample"])
     })
+  })
+
+  test("the next step reopens a loaded sample without requiring an AI provider", async ({ page }) => {
+    await page.route("**/api/onboarding", route => route.fulfill({ json: {
+      ...onboarding, sample_workbook_id: workbookId, done_count: 2,
+      steps: onboarding.steps.map(step => ({ ...step, done: ["data", "data_source"].includes(step.id) }))
+    } }))
+    await page.goto("/overview")
+    const card = page.getByRole("region", { name: "Get started" })
+    const resume = card.getByRole("link", { name: "Continue sample workbook" })
+    await expect(resume).toHaveAttribute("href", `/workbooks/${workbookId}`)
+    await expect(card.getByRole("table")).toHaveCount(0)
+    await resume.click()
+    await expect(page).toHaveURL(`/workbooks/${workbookId}`)
   })
 
   test("a failed sample can be retried and opens the existing workbook", async ({ page }) => {

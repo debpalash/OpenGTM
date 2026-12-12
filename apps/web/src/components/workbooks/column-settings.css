@@ -43,6 +43,48 @@
   }
 }
 
+/* On phones pin only the checkboxes. Three pinned columns would leave 74px
+   for browsing the rest of a workbook on a 320px screen. */
+.workbook-grid[data-compact="true"] :is([data-col-id="_identity"], [data-col-id="_index"]) {
+  position: static;
+}
+.workbook-grid td[data-col-id="_identity"] {
+  padding-inline: 0;
+}
+.workbook-preview-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  gap: 4px;
+  padding-inline: 12px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.workbook-preview-trigger:hover,
+.workbook-grid td:focus-visible .workbook-preview-trigger {
+  background: var(--gtm-selection);
+  color: var(--gtm-link);
+}
+.workbook-grid tbody tr:hover > td:not(:focus-visible) {
+  background-image: linear-gradient(var(--gtm-selection), var(--gtm-selection));
+}
+.workbook-column-head {
+  container: column-head / inline-size;
+  padding-inline: 4px;
+  gap: 2px;
+}
+.workbook-column-head .workbook-column-sort:hover {
+  color: var(--gtm-link);
+}
+/* In compact columns the field name takes precedence over its type icon. */
+@container column-head (max-width: 162px) {
+  .workbook-column-head[data-narrow="false"] .workbook-column-sort > svg:first-child {
+    display: none;
+  }
+}
+
 /* All three header actions retain separate targets at the supported 80px minimum. */
 .workbook-column-head[data-narrow="true"] {
   padding-inline: 0;

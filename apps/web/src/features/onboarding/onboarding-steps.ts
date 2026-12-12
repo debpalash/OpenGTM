@@ -39,12 +39,16 @@ export function buildSteps(state: OnboardingState): ChecklistStep[] {
       case "enrichment":
         return [
           sample
-            ? { kind: "link", label: "Run the sample workbook", to: `/workbooks/${encodeURIComponent(sample)}` }
+            ? { kind: "link", label: "Continue sample workbook", to: `/workbooks/${encodeURIComponent(sample)}` }
             : { kind: "link", label: "Open workbooks", to: "/workbooks" }
         ]
     }
   }
-  const ordered = [...state.steps].sort((a, b) => Number(b.id === "data") - Number(a.id === "data"))
+  // The sample has keyless columns. A model is optional for exploring it.
+  const order: StepId[] = sample
+    ? ["data", "data_source", "enrichment", "llm_provider"]
+    : ["data", "llm_provider", "data_source", "enrichment"]
+  const ordered = [...state.steps].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   return ordered.map((step) => ({
     id: step.id,
     title: titles[step.id],

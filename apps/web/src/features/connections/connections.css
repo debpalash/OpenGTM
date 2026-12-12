@@ -232,6 +232,12 @@
 .launcher-workspace form div { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .launcher-workspace #gtm-server { background: var(--glass-control); border-color: var(--glass-line); border-radius: .75rem; }
 .launcher-workspace form button { border-radius: .75rem; }
+.launcher-workspace .launcher-install {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-top: .45rem;
+  border-radius: .5rem; font-size: .85rem; font-weight: 500; color: var(--gtm-text-secondary);
+}
+.launcher-workspace .launcher-install:hover { color: var(--gtm-text-primary); text-decoration: underline; }
+.launcher-workspace [role=alert], .launcher-workspace [role=status] { margin: .75rem 0 0; overflow-wrap: anywhere; }
 .launcher-workspace section .gtm-connect-row + .gtm-connect-row { margin-top: .35rem; }
 .launcher-workspace button:focus-visible { outline: 2px solid var(--gtm-focus-ring); outline-offset: 2px; }
 @media (max-width: 44rem) {

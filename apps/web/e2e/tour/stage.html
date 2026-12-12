@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenGTM · A first draft</title>
+<style>
+  @font-face { font-family: Manrope; src: url("/manrope.woff2") }
+  * { box-sizing: border-box }
+  body {
+    margin: 0; color: #f9fcff; font: 24px Manrope, sans-serif;
+    background: radial-gradient(ellipse at 65% 112%, #313282 0, transparent 64%), #0e1020;
+    height: 100vh; overflow: hidden;
+  }
+  header, footer, article { position: absolute; left: 56px; width: 354px }
+  header { display: flex; align-items: center; gap: 12px; top: 68px; font-size: 31px; letter-spacing: -1px }
+  article { top: 240px }
+  small, footer { font-size: 17px; letter-spacing: 2px; color: #78eed4 }
+  h1 { font: inherit; font-size: 57px; line-height: 1.1; letter-spacing: -2px; margin: 22px 0; text-wrap: balance }
+  p { color: #c6cbea; font-size: 24px; line-height: 1.5; margin: 0; text-wrap: pretty }
+  footer { bottom: 74px; color: #a5add4; font-size: 15px }
+  footer::before { content: ""; display: block; height: 4px; border-radius: 2px; margin-bottom: 23px;
+    background: linear-gradient(to right, #78eed4 var(--done), #ffffff30 var(--done)) }
+  main { position: absolute; right: 48px; top: 64px; width: 1096px; height: 772px; background: white;
+    overflow: hidden; border-radius: 16px; box-shadow: 0 14px 60px #0005, 0 0 0 1px #ffffff50 }
+  iframe { border: 0; width: 100%; height: 100%; transition: transform .65s cubic-bezier(.36,0,.18,1) }
+  .brief { transform-origin: right 72%; transform: scale(1.8) }
+  .draft { transform-origin: 25.5% 20%; transform: scale(1.33) }
+  #pointer { position: absolute; pointer-events: none; color: #201847; opacity: 0; filter: drop-shadow(0 1px 3px #15152c58);
+    transition: transform .55s cubic-bezier(.36,0,.04,1), opacity .2s }
+  #pointer::before { content: ""; position: absolute; inset: -22px auto auto -22px; width: 40px; height: 40px;
+    border: 2px solid #7054ff; border-radius: 50%; background: #7054ff33 }
+</style>
+<header><img src="/opengtm-mark-v8.svg" width="54" alt="">OpenGTM</header>
+<article><small></small><h1></h1><p></p></article>
+<footer>SAMPLE DATA &nbsp; / &nbsp; WEB APP</footer>
+<main><iframe title="OpenGTM" src="/companies"></iframe></main>
+<div id="pointer"><svg width="30" height="34" viewBox="0 0 30 34">
+  <path d="M1 1L26 20L14 21L10 31Z" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+</svg></div>

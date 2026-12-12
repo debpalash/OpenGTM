@@ -7,6 +7,74 @@ const detail = "/api" + url
 
 test.beforeEach(async ({ page }) => installMocks(page, "light"))
 
+test("an empty search offers a way back to the data", async ({ page }) => {
+  await page.route(u => u.pathname === detail, route => {
+    const searching = new URL(route.request().url()).searchParams.has("search")
+    return route.fulfill({ json: searching
+      ? { ...workbookDetail, query_total_rows: 0, rows: [] }
+      : workbookDetail })
+  })
+  await page.goto(url)
+  await page.getByLabel("Search rows").fill("no match")
+  await expect(page.getByText("No matching rows", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Clear search", exact: true }).click()
+  await expect(page.getByLabel("Search rows")).toHaveValue("")
+  await expect(page.getByRole("button", { name: "Preview Northwind Logistics" })).toBeVisible()
+})
+
+test("an untouched cell stays empty, and only queued work shows as pending", async ({ page }) => {
+  const columns = [
+    { ...workbookDetail.workbook.columns_config[0], width: 160 },
+    { id: "email", name: "Email", type: "waterfall", width: 140 }
+  ]
+  await page.route(u => u.pathname === detail, route => route.fulfill({ json: {
+    ...workbookDetail, workbook: { ...workbookDetail.workbook, columns_config: columns },
+    rows: workbookDetail.rows.map((row, i) => i === 1
+      ? { ...row, enrichments: { email: { value: null, status: "pending" } } } : row)
+  } }))
+  await page.goto(url)
+  await expect(page.locator('[data-grid-row="1"] [aria-label="Pending"]')).toHaveCount(1)
+  await expect(page.locator('[data-grid-row="0"] [aria-label="Pending"]')).toHaveCount(0)
+  const label = page.getByRole("button", { name: "Sort Company" }).locator("span")
+  await expect(label).toBeVisible()
+  expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+test.describe("workbook preview on a narrow screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } })
+  test("tap a record, browse the sorted rows, and return to the previewed cell", async ({ page }) => {
+    await page.route(u => u.pathname === detail, route => route.fulfill({ json: {
+      ...workbookDetail,
+      rows: workbookDetail.rows.map(row => ({ ...row, lead: {}, data: row.lead }))
+    } }))
+    await page.goto(url)
+    await page.getByRole("button", { name: "Sort Company" }).tap()
+    const first = page.locator('[data-grid-row="0"][data-col-id="_identity"]')
+    await expect(page.getByRole("columnheader", { name: "Preview", exact: true })).toBeVisible()
+    expect((await first.boundingBox())!.width).toBeLessThan(90)
+    await expect(page.locator('[data-grid-row="0"][data-col-id="name"]')).toContainText("Globex Software")
+    await first.getByRole("button", { name: "Preview Globex Software" }).tap()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toHaveAccessibleName("Globex Software")
+    await dialog.getByRole("button", { name: "Next item" }).tap()
+    await expect(dialog).toHaveAccessibleName("Initech Health")
+    await dialog.getByRole("button", { name: "Close preview" }).tap()
+    const second = page.locator('[data-grid-row="1"][data-col-id="_identity"]')
+    await expect(second).toBeFocused()
+    await expect(page.getByRole("region", { name: "Selected workbook rows" })).toHaveCount(0)
+    await page.keyboard.press("Space")
+    await expect(dialog).toHaveAccessibleName("Initech Health")
+    await page.keyboard.press("Escape")
+    await expect(second).toBeFocused()
+    await page.keyboard.press("ArrowRight")
+    const company = page.locator('[data-grid-row="1"][data-col-id="name"]')
+    await expect(company).toBeFocused()
+    await expect(company).toBeInViewport({ ratio: 0.99 })
+    await page.keyboard.press("ArrowLeft")
+    await expect(second).toBeInViewport({ ratio: 0.99 })
+  })
+})
+
 test("cross-page selections reflect all matching rows and clear on search", async ({ page }) => {
   await page.route(u => u.pathname === detail, route => {
     const next = new URL(route.request().url()).searchParams.get("cursor") === "second"

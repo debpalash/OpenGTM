@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
-import { ArrowRight, Database, Globe, Laptop, LoaderCircle, Server, Smartphone } from "lucide-react"
+import { ArrowRight, Database, Globe, Laptop, LoaderCircle, Server, Smartphone, Terminal } from "lucide-react"
 import { openPairing } from "@/lib/deep-link-runtime"
 import { mobileSession } from "@/lib/mobile-session"
 import { connectTo, lastDesktopConnection, savedServers } from "@/lib/native-connection"
@@ -14,14 +14,17 @@ export function ConnectionPicker() {
   const [busy, setBusy] = useState("")
   const [error, setError] = useState("")
   const cloud = import.meta.env.VITE_OPENGTM_CLOUD_URL
-  const saved = savedServers()
   const engine = window.openGTMDesktop
+  const mobile = mobileSession()
+  const saved = savedServers().filter(origin => !engine?.localEngine || origin !== "http://127.0.0.1:43123")
   const open = useCallback(async (value: string, local = false) => {
     setBusy(local ? "Starting the local engine…" : "Connecting…")
+    if (!local) setAddress(value)
     setError("")
     try { await connectTo(local && engine ? await engine.startEngine() : value, local) }
     catch (reason) {
-      setError(reason instanceof TypeError ? "Could not reach the server. Check the address, certificate and allowed client origins." :
+      setError(reason instanceof Error && reason.name === "TimeoutError" ? "Connection timed out. Check your network and server address, then retry." :
+        reason instanceof TypeError ? "Could not reach the server. Check the address, certificate and allowed client origins." :
         reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Connection failed.")
       setBusy("")
     }
@@ -39,27 +42,28 @@ export function ConnectionPicker() {
     <LauncherBrand />
     <GlassSurface className="gtm-connect-panel launcher-workspace">
       <h1>Open a workspace</h1>
-      <div className="launcher-destinations">
-      {engine?.localEngine && <button disabled={!!busy} className="gtm-connect-row" onClick={() => void open("", true)}>
-        <Laptop /><span><strong>This computer</strong></span><ArrowRight /></button>}
-      {cloud && <button disabled={!!busy} className="gtm-connect-row" onClick={() => void open(cloud)}>
-        <Globe /><span><strong>OpenGTM Cloud</strong><small>{cloud}</small></span><ArrowRight /></button>}
-      {engine?.installServer && <button disabled={!!busy} className="gtm-connect-row" onClick={() => setInstalling(true)}>
-        <Server /><span>Install on a server via SSH</span><ArrowRight /></button>}
-      {mobileSession() && <button type="button" disabled={!!busy} className="gtm-connect-row" onClick={() => openPairing()}>
-        <Smartphone /><span><strong>Pair with a computer</strong><small>Use a code instead of your password</small></span><ArrowRight /></button>}
-      </div>
+      {(engine?.localEngine || cloud || mobile) && <div className="launcher-destinations">
+        {engine?.localEngine && <button disabled={!!busy} className="gtm-connect-row" onClick={() => void open("", true)}>
+          <Laptop /><span><strong>This computer</strong>
+            {engine.windows && <small>Run locally with WSL 2</small>}</span><ArrowRight /></button>}
+        {cloud && <button disabled={!!busy} className="gtm-connect-row" onClick={() => void open(cloud)}>
+          <Globe /><span><strong>OpenGTM Cloud</strong><small>{cloud}</small></span><ArrowRight /></button>}
+        {mobile && <button type="button" disabled={!!busy} className="gtm-connect-row" onClick={() => openPairing()}>
+          <Smartphone /><span><strong>Pair with a computer</strong><small>Use a code instead of your password</small></span><ArrowRight /></button>}
+      </div>}
       <form onSubmit={submit}>
         <label htmlFor="gtm-server"><Server size={16} /> Connect to a server</label>
-        <div><input required id="gtm-server" type="url" inputMode="url" placeholder="https://gtm.example.com"
-          autoCapitalize="none" spellCheck={false} value={address} onChange={e => setAddress(e.target.value)} />
+        <div><input required id="gtm-server" type="url" inputMode="url" placeholder="https://gtm.example.com" readOnly={!!busy}
+          autoCapitalize="none" spellCheck={false} value={address} onChange={e => { setAddress(e.target.value); setError("") }} />
         <button type="submit" disabled={!!busy}>Connect</button></div>
       </form>
-      {saved.length > 0 && <section><h2>Recent connections</h2>{saved.map(origin =>
-        <button className="gtm-connect-row" disabled={!!busy} key={origin} onClick={() => void open(origin, !!engine?.localEngine && origin === "http://127.0.0.1:43123")}>
-          <Database size={18} /><span>{origin}</span><ArrowRight size={16} /></button>)}</section>}
       {busy && <p role="status"><LoaderCircle className="animate-spin" size={16} />{busy}</p>}
       {error && <p role="alert">{error}</p>}
+      {engine?.installServer && <button disabled={!!busy} className="launcher-install" onClick={() => { setError(""); setInstalling(true) }}>
+        <Terminal size={16} />Install on a server via SSH</button>}
+      {saved.length > 0 && <section><h2>Recent connections</h2>{saved.map(origin =>
+        <button className="gtm-connect-row" disabled={!!busy} key={origin} onClick={() => void open(origin)}>
+          <Database size={18} /><span>{origin}</span><ArrowRight size={16} /></button>)}</section>}
     </GlassSurface>
     <LauncherCommunity />
   </main>

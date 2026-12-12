@@ -104,7 +104,7 @@ function PageHeader({ title, area, chatSlot }: { title: string; area: string; ch
       <SidebarTrigger className="-ml-1 text-muted-foreground" />
       <nav aria-label="Breadcrumb" className="gtm-breadcrumb">
         <span className="sr-only">{area}</span>
-        <span className="gtm-workspace-name truncate">{workspace?.name}</span>
+        <span className="gtm-workspace-name truncate" data-single={workspaces.length === 1}>{workspace?.name}</span>
         <span className="gtm-current-page" aria-current="page">{title}</span>
       </nav>
       <div className="flex-1" />

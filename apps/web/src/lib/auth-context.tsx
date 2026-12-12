@@ -137,17 +137,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
   const refreshWorkspaces = useCallback(async () => { await loadWorkspaces() }, [loadWorkspaces])
 
-  const loadUser = useCallback(async () => {
+  // Only a server-confirmed session proves this installation already has users.
+  const loadUser = useCallback(async (): Promise<boolean> => {
     if (!getToken()) {
       setUser(null)
       setLoading(false)
-      return
+      return false
     }
     try {
       const res = await fetch("/auth/me")
       if (!res.ok) {
         setUser(null)
-        return
+        return false
       }
       const me: AuthUser = await res.json()
       if (unverified.current !== null && unverified.current !== me.id) {
@@ -165,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         rememberIdentity({ user: me, workspaces: list })
         await openOfflineScope(me.id, workspace)
       }
+      return true
     } catch {
       // The server could not be reached. A native shell reopens the workspace
       // this account last used from its device cache; the identity is checked
@@ -190,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (recheck.current) connectivity.suspectFailure()
         setUser(null)
       }
+      return false
     } finally {
       setLoading(false)
     }
@@ -222,19 +225,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The session is already gone: the phone stops accepting notifications for it.
       void pushSignOut(false)
     })
-    loadUser()
-    // Unreachable status endpoint: fall back to the normal login flow.
-    fetch("/auth/setup/status")
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: { setup_required?: boolean; token_required?: boolean } | null
-        ) => {
-          setSetupRequired(data?.setup_required === true)
-          setSetupTokenRequired(data?.token_required === true)
-        }
-      )
-      .catch(() => setSetupRequired(false))
+    // Keep the rate-limited first-admin endpoint available to new installations.
+    // A saved token alone (or an offline identity) is insufficient to skip it.
+    const controller = new AbortController()
+    async function checkSetup() {
+      const verified = await loadUser()
+      if (controller.signal.aborted) return
+      const data = verified ? null : await fetch("/auth/setup/status", { signal: controller.signal })
+        .then(res => res.ok ? res.json() : null)
+        .catch(() => null)
+      if (controller.signal.aborted) return
+      setSetupRequired(data?.setup_required === true)
+      setSetupTokenRequired(data?.token_required === true)
+    }
+    void checkSetup()
+    return () => controller.abort()
   }, [loadUser, cancelLeave])
 
   // Back in contact after an offline start: confirm who is signed in.

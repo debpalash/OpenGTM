@@ -52,6 +52,9 @@ test("the compact rail opens labeled destinations with the keyboard", async ({ p
   await installMocks(page, "light")
   await page.goto("/overview")
   const nav = page.getByRole("navigation", { name: "Primary navigation" })
+  for (const label of ["Find", "Records", "Enrich", "Engage", "Analytics"]) {
+    await expect(nav.getByText(label, { exact: true })).toBeVisible()
+  }
   await nav.getByRole("button", { name: "Records" }).press("Enter")
   await page.getByRole("menuitem", { name: "Companies" }).press("Enter")
   await expect(page).toHaveURL(/\/companies$/)
