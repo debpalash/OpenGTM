@@ -17,10 +17,11 @@
   </picture>
 </p>
 <p align="center">
-  <a href="docs/assets/opengtm-watch.mp4"><strong>Watch for funding on mobile</strong> · 19s</a>
+  <a href="docs/assets/opengtm-60s.mp4"><strong>Watch the 60-second tour</strong> · From funding news to a first draft</a><br />
+  <a href="docs/assets/opengtm-watch.mp4">Mobile watch · 19s</a>
   &nbsp;·&nbsp;
-  <a href="docs/assets/opengtm-outreach.mp4"><strong>Turn research into an outreach draft on desktop</strong> · 24s</a><br />
-  <sub>Full-speed MP4 walkthroughs of the web app with sample data. No email was sent.</sub>
+  <a href="docs/assets/opengtm-outreach.mp4">Desktop outreach · 24s</a><br />
+  <sub>Web app demos with sample data. No email was sent.</sub>
 </p>
 
 <p align="center">
