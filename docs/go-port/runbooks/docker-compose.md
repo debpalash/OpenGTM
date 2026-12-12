@@ -76,7 +76,7 @@ answers 409.
 
 **Do not treat `docker compose up` as a complete Python-to-Go upgrade.** The current schema is
 incompatible with Python and older Go writers. The supported procedure for a v3.0.0 installation is the
-README section "Upgrade an existing Python installation". `scripts/release/rehearse-upgrade.sh` rehearses it
+[upgrade runbook](../../operations/release-rehearsals.md#upgrade-from-v300). `scripts/release/rehearse-upgrade.sh` rehearses it
 against a real v3.0.0 install on every push to `main`, and `rehearse-backup-restore.sh` the restore
 (`docs/operations/release-rehearsals.md` lists what each checks). Those run on CI hosts with a small seeded
 data set; no staging copy of a production installation has been upgraded

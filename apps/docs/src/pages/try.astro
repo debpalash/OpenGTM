@@ -6,7 +6,7 @@ const sectors = [...new Set(accounts.map(row => row.sector))].sort();
 ---
 <Workbench title="Explore the Global 100 research demo" description="Explore saved company profiles, inspect the evidence and edit a sample introduction. No installation, account or API key.">
   <h1>Global 100</h1>
-  <p class="intro">{accounts[0].year} snapshot · No live lookups</p>
+  <p class="intro">Check a source, edit a draft, share the example. {accounts[0].year} snapshot · No live lookups or sends.</p>
   <noscript>Enable JavaScript to search and edit the examples.</noscript>
   <div class="split" id="explorer" data-accounts={JSON.stringify(accounts)}>
     <section class="stack" aria-label="Find a company">
@@ -29,7 +29,7 @@ const sectors = [...new Set(accounts.map(row => row.sector))].sort();
       </div>
       <p id="empty" hidden>No matching accounts in this snapshot. <button id="reset">Clear filters</button></p>
       <div class="actions">
-        <button id="export">Export results</button>
+        <button id="export">Export CSV</button>
         <a href="/tools/clean-company-list/">Clean CSV</a>
       </div>
     </section>
@@ -52,9 +52,12 @@ const sectors = [...new Set(accounts.map(row => row.sector))].sort();
       <div class="actions">
         <input type="hidden" id="share" />
         <CopyText target="share" label="Copy example link" />
+        <small>Links exclude edits.</small>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/getting-started/quickstart/">Self-host OpenGTM</a>
         <a href="/playbooks/pre-call-account-briefs/">Pre-call playbook →</a>
       </div>
-      <small>Links exclude edits.</small>
     </article>
   </div>
 </Workbench>
@@ -112,6 +115,7 @@ const sectors = [...new Set(accounts.map(row => row.sector))].sort();
     const url = new URL('/try/', location.origin);
     url.searchParams.set('account', row.domain);
     share.value = url.href;
+    if (location.search !== url.search) history.replaceState(null, '', url);
   }
 
   function filter() {
