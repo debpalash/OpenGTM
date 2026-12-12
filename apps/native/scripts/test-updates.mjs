@@ -71,6 +71,9 @@ test('the release lookup asks the GitHub API without credentials and reports ref
   assert.equal(calls[0].options.credentials, 'omit')
   assert.ok(calls[0].options.signal instanceof AbortSignal)
   await assert.rejects(findUpdate(async () => ({ ok: false, status: 403 }), '0.1.20'), /HTTP 403/)
+  for (const list of [null, { message: 'error' }, [], [release('mobile-v0.2.0'), release('desktop-v0.2.0', [], { draft: true })]]) {
+    await assert.rejects(findUpdate(async () => ({ ok: true, json: async () => list }), '0.1.20'), /published desktop releases/)
+  }
 })
 
 async function desktop(t, { releases = [release('desktop-v0.1.21', ['latest.yml'])], answers = [], target = windows, served = '0.1.21', failDownload } = {}) {
@@ -99,8 +102,9 @@ async function desktop(t, { releases = [release('desktop-v0.1.21', ['latest.yml'
     },
     shell: { openExternal: async url => { log.opened.push(url) } },
     fetch: async () => {
-      if (releases instanceof Error) throw releases
-      return { ok: true, json: async () => releases }
+      const result = typeof releases === 'function' ? releases() : releases
+      if (result instanceof Error) throw result
+      return { ok: true, json: async () => result }
     },
     loadUpdater: async () => updater, window: () => undefined,
     changed: () => { log.menus++ }, progress: value => log.progress.push(value),
@@ -156,6 +160,39 @@ test('a manual check reports the newest version and links other platforms to the
     assert.equal(log.feeds.length, 0)
     assert.equal(label(), 'Get OpenGTM 0.1.21…')
   }
+})
+
+test('a failed manual check can retry or open only the official releases page', async t => {
+  let attempts = 0
+  const retry = await desktop(t, {
+    releases: () => ++attempts === 1 ? new Error('network error') : [release('desktop-v0.1.21', ['latest.yml'])],
+    answers: [0, 2]
+  })
+  await retry.updates.check(true)
+  assert.equal(attempts, 2)
+  assert.deepEqual(retry.log.dialogs[0].buttons, ['Try again', 'View releases', 'Close'])
+  assert.equal(retry.log.dialogs[1].message, 'OpenGTM 0.1.21 is available')
+  assert.equal(retry.log.downloads, 0)
+  const fallback = await desktop(t, { releases: [], answers: [1] })
+  await fallback.updates.check(true)
+  assert.deepEqual(fallback.log.opened, ['https://github.com/debpalash/OpenGTM/releases'])
+  assert.equal(fallback.label(), 'Check for updates…')
+})
+
+test('manual updates identify the matching package without downloading it', async t => {
+  const assets = ['macOS-arm64.zip', 'macOS-x64.zip', 'Windows-x64.exe'].map(name => 'OpenGTM-0.1.21-' + name)
+  for (const [platform, arch, index] of [['darwin', 'arm64', 0], ['darwin', 'x64', 1], ['win32', 'x64', 2]]) {
+    const target = { ...windows, platform, arch }
+    const { updates, log } = await desktop(t, { target, releases: [release('desktop-v0.1.21', assets)], answers: [0] })
+    await updates.check(true)
+    assert.deepEqual(assets.filter(name => log.dialogs[0].detail.includes(name)), [assets[index]])
+    assert.deepEqual(log.opened, [page])
+    assert.equal(log.downloads, 0)
+  }
+  const missing = await desktop(t, { target: { ...windows, platform: 'darwin', arch: 'arm64' }, releases: [release('desktop-v0.1.21', [assets[1]])] })
+  await missing.updates.check(true)
+  assert.match(missing.log.dialogs[0].detail, /does not list a Mac archive/)
+  assert.doesNotMatch(missing.log.dialogs[0].detail, /\.zip/)
 })
 
 test('a release list with drafts, other families and a desktop release without metadata offers a link', async t => {
@@ -222,16 +259,18 @@ test('agreeing to restart releases the tray before the installer starts', async 
 })
 
 test('a release whose files describe another version or fail verification is not installed', async t => {
-  const mismatch = await desktop(t, { answers: [0, 0], served: '0.1.22' })
+  const mismatch = await desktop(t, { answers: [0, 1], served: '0.1.22' })
   await mismatch.updates.check(true)
   assert.equal(mismatch.log.downloads, 0)
   assert.equal(mismatch.log.dialogs[1].message, 'The update could not be downloaded')
   assert.deepEqual(mismatch.log.opened, [page])
   assert.equal(mismatch.label(), 'Download OpenGTM 0.1.21…')
 
-  const corrupt = await desktop(t, { answers: [0, 1], failDownload: true })
+  const corrupt = await desktop(t, { answers: [0, 0, 2], failDownload: true })
   await corrupt.updates.check(true)
-  assert.equal(corrupt.log.dialogs[1].detail, 'sha512 checksum mismatch')
+  assert.match(corrupt.log.dialogs[1].detail, /failed verification/)
+  assert.equal(corrupt.log.dialogs[2].message, 'OpenGTM 0.1.21 is available')
+  assert.equal(corrupt.log.downloads, 1, 'checking again still requires explicit consent to retry the download')
   assert.deepEqual(corrupt.log.installs, [])
   assert.deepEqual(corrupt.log.progress, [-1])
   assert.doesNotThrow(() => corrupt.updater.emit('error', new Error('reported by electron-updater')))

@@ -237,8 +237,16 @@
   border-radius: .5rem; font-size: .85rem; font-weight: 500; color: var(--gtm-text-secondary);
 }
 .launcher-workspace .launcher-install:hover { color: var(--gtm-text-primary); text-decoration: underline; }
+.launcher-workspace .launcher-install:has(+ .launcher-install) { margin-inline-end: 1.5rem; }
 .launcher-workspace [role=alert], .launcher-workspace [role=status] { margin: .75rem 0 0; overflow-wrap: anywhere; }
-.launcher-workspace section .gtm-connect-row + .gtm-connect-row { margin-top: .35rem; }
+.launcher-recent { display: flex; align-items: center; gap: .35rem; }
+.launcher-recent + .launcher-recent { margin-top: .35rem; }
+.launcher-recent .gtm-connect-row { min-width: 0; }
+.launcher-remove {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px;
+  color: var(--gtm-text-secondary); border-radius: .75rem;
+}
+.launcher-remove:hover { color: var(--gtm-text-primary); background: var(--glass-control); }
 .launcher-workspace button:focus-visible { outline: 2px solid var(--gtm-focus-ring); outline-offset: 2px; }
 @media (max-width: 44rem) {
   .launcher-layout { grid-template-rows: repeat(3, auto); align-content: safe center; }
