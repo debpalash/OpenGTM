@@ -1,8 +1,8 @@
-OpenGTM Mobile 0.1.23 connects to your OpenGTM server over HTTPS.
+OpenGTM Mobile 0.1.24 connects to your OpenGTM server over HTTPS.
 
-[Read the shared OpenGTM 4.1.0 changelog](https://github.com/debpalash/OpenGTM/blob/mobile-v0.1.23/CHANGELOG.md#410---2026-12-12) for all server, desktop and mobile changes.
+[Read the shared OpenGTM 4.2.0 changelog](https://github.com/debpalash/OpenGTM/blob/mobile-v0.1.24/CHANGELOG.md#420---2026-12-13) for all server, desktop and mobile changes.
 
-Upgrade the server to 4.1.0 first. Sync local drafts before removing a previous preview. These builds include no Firebase or APNs credentials.
+Upgrade the server to 4.2.0 first. Sync local drafts before removing a previous preview. These builds include no Firebase or APNs credentials.
 
 ## Install
 
@@ -10,4 +10,4 @@ Upgrade the server to 4.1.0 first. Sync local drafts before removing a previous 
 - **iOS Simulator** — on a Mac with Xcode, extract the ZIP, boot a simulator and run `xcrun simctl install booted /path/to/App.app`. The simulator build runs in Xcode.
 - **iPhone and iPad** — the unsigned Xcode archive is for maintainers who sign and export it with their own team. It cannot be installed as downloaded.
 
-Open **Connect to a server** and enter your OpenGTM HTTPS origin. See the [native guide](https://github.com/debpalash/OpenGTM/blob/mobile-v0.1.23/apps/native/README.md) for server configuration. Compare downloads with the attached SHA256SUMS.txt.
+Open **Connect to a server** and enter your OpenGTM HTTPS origin. See the [native guide](https://github.com/debpalash/OpenGTM/blob/mobile-v0.1.24/apps/native/README.md) for server configuration. Compare downloads with the attached SHA256SUMS.txt.

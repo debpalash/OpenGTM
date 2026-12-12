@@ -1,40 +1,42 @@
 ---
-title: Self-hosted lead sourcing and enrichment
-description: Source and enrich leads with provider waterfalls, cited AI research, and workbook spend limits. Install OpenGTM on your infrastructure with Docker Compose.
+title: Self-hosted lead sourcing, enrichment and outreach
+description: Find companies, check research sources and save a personal draft in OpenGTM. Try a sample workbook without API keys and review costs before enrichment.
 template: splash
 tableOfContents: false
 ---
 
 import { Icon } from '@astrojs/starlight/components';
+import tour from '../../../../../docs/assets/opengtm-outreach.mp4?url';
 
 <section class="lp-hero">
   <div class="lp-hero__copy">
-    <p class="lp-eyebrow"><span>OPEN SOURCE</span><span>SELF-HOSTED</span><span>AGPL-3.0</span></p>
-    <h2>Source leads.<br />Control the spend.</h2>
+    <p class="lp-eyebrow"><span>SELF-HOSTED</span><span>LEAD ENRICHMENT</span></p>
+    <h2>Find a prospect.<br />Write a better intro.</h2>
     <p class="lp-lede">
-      OpenGTM is an open-source workspace for sourcing and enriching leads.
-      Run it on your infrastructure, use your provider keys, and review
-      estimated spend before each workbook run.
+      Research companies, check the source behind a buying signal and turn it into a draft your team can review.
     </p>
     <div class="lp-actions">
-      <a class="lp-btn lp-btn--primary" href="#install">Install locally <span aria-hidden="true">↓</span></a>
-      <a class="lp-btn" href="#workflow">See how it works</a>
+      <a class="lp-btn lp-btn--primary" href="#install">Get started <span aria-hidden="true">↓</span></a>
       <a class="lp-btn lp-btn--quiet" href="https://github.com/debpalash/OpenGTM"><Icon name="github" />GitHub</a>
     </div>
-    <p class="lp-hero__aside">Try the built-in Global 100 demo without provider keys. You host it; there is no hosted account.</p>
+    <p class="lp-hero__aside">Start with 25 sample companies. No API key needed.</p>
   </div>
 
   <figure class="lp-product">
-    <img src="/chat-workspace.webp" width="1600" height="667" alt="OpenGTM assistant home: a greeting above the message composer, with Research an account, Prioritize leads and Enrich missing emails prompts below it" decoding="async" />
-    <figcaption><span>01 / THE WORKSPACE</span><span>Actual application · demo workspace</span></figcaption>
+    <video controls playsinline preload="none" poster="/draft-preview.webp" width="1600" height="900"
+      aria-label="From a funding signal to an edited outreach draft, 28 seconds, silent">
+      <source src={tour} type="video/mp4" />
+      <a href={tour}>Download the 28-second demo</a>
+    </video>
+    <figcaption><span>28s · Sample data</span><a href="https://github.com/debpalash/OpenGTM/blob/main/apps/web/e2e/tour/README.md">Read the walkthrough ↗</a></figcaption>
   </figure>
 </section>
 
 <section class="lp-section lp-setup" id="install">
   <header class="lp-section__head">
     <p class="lp-kicker">START HERE</p>
-    <h2>Install with Docker Compose.</h2>
-    <p>The installer creates admin credentials, secrets, and a writable data directory.</p>
+    <h2>Set up your workspace.</h2>
+    <p>On Windows, <a href="/desktop-mobile/install-desktop/">install the desktop app</a> and choose <strong>This computer</strong> with WSL 2. For a self-hosted server, use Docker Compose.</p>
   </header>
   <div class="lp-setup__grid">
     <div class="lp-setup__path">
@@ -46,13 +48,13 @@ cd OpenGTM
 ./scripts/install.sh
 ```
 
-      <p>Open <code>localhost:3000</code>. You land on <code>/setup</code>: create the admin account with the token from <code>docker compose logs api-go</code>.</p>
+      <p>Open <code>localhost:3000</code>. Create the first admin account using the setup token from <code>docker compose logs api-go</code>.</p>
     </div>
     <div class="lp-setup__path">
       <p class="lp-setup__label"><span>02 / SERVER</span><span>Versioned image · private HTTP</span></p>
 
 ```bash wrap
-git clone --branch v4.1.0 https://github.com/debpalash/OpenGTM.git
+git clone --branch v4.2.0 https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 ./scripts/install.sh --no-start
 ```
@@ -66,14 +68,14 @@ cd OpenGTM
 <section class="lp-section lp-workflow" id="workflow">
   <header class="lp-section__head">
     <p class="lp-kicker">THE WORKFLOW</p>
-    <h2>Workbooks show each step.</h2>
-    <p>Source rows, enrich missing fields, keep citations next to research answers, then send qualified rows to your tools.</p>
+    <h2>Try one account first.</h2>
+    <p>From Overview, load the sample workbook or import a CSV. Open a company preview and review the estimated cost before starting a run.</p>
   </header>
   <nav class="lp-capabilities" aria-label="OpenGTM workflow">
     <a href="/guides/sourcing/"><span class="lp-capabilities__step">01</span><span><strong>Source companies and people</strong><small>Search by industry, geography, and keywords.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
     <a href="/concepts/waterfalls/"><span class="lp-capabilities__step">02</span><span><strong>Enrich missing fields</strong><small>Try providers in cost-aware order for each column.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
     <a href="/guides/research-and-agent-columns/"><span class="lp-capabilities__step">03</span><span><strong>Research with citations</strong><small>Keep fetched source URLs beside the answer.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
-    <a href="/guides/outputs/"><span class="lp-capabilities__step">04</span><span><strong>Send qualified rows</strong><small>Push to a CRM, webhook, or email sequence.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
+    <a href="https://github.com/debpalash/OpenGTM#try-one-account-from-research-to-outreach"><span class="lp-capabilities__step">04</span><span><strong>Draft an introduction</strong><small>Use a saved research brief and edit the message before sending.</small></span><span class="lp-capabilities__arrow" aria-hidden="true">↗</span></a>
   </nav>
 </section>
 

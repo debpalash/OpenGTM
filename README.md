@@ -1,10 +1,10 @@
 <p align="center"><img src="apps/web/public/opengtm-mark-v8.svg" alt="OpenGTM mark" width="64" /></p>
 <h1 align="center">OpenGTM</h1>
-<p align="center">Find prospects, research companies and draft personal outreach.<br />An open-source workspace you host for your team and AI agents.</p>
+<p align="center"><strong>Turn a company list into researched, personal introductions.</strong><br />Self-hosted lead enrichment and outreach for teams and AI agents.</p>
 <p align="center">
-  <a href="#desktop-app"><strong>Desktop</strong></a> ·
-  <a href="#mobile-app"><strong>Mobile</strong></a> ·
-  <a href="#hosting"><strong>Hosting</strong></a> ·
+  <a href="#get-started"><strong>Get started</strong></a> ·
+  <a href="#try-one-account-from-research-to-outreach">Try a draft</a> ·
+  <a href="#hosting">Hosting</a> ·
   <a href="https://opengtm.palash.dev">Docs</a> ·
   <a href="https://github.com/debpalash/OpenGTM/releases">Releases</a> ·
   <a href="LICENSE">AGPL-3.0</a>
@@ -17,9 +17,8 @@
   </picture>
 </p>
 <p align="center">
-  <a href="docs/assets/opengtm-outreach.mp4"><strong>Watch a funding signal become a personalized draft · 28s</strong></a>
+  <a href="docs/assets/opengtm-outreach.mp4"><strong>Funding signal to personal draft · 28s</strong></a>
   &nbsp;·&nbsp;
-  <a href="#try-one-account-from-research-to-outreach">Try it without API keys</a><br />
   <a href="docs/assets/opengtm-watch.mp4">Mobile watch · 19s</a>
   &nbsp;·&nbsp;
   <a href="docs/assets/opengtm-60s.mp4">Full tour · 60s</a><br />
@@ -27,9 +26,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23"><strong>Download for Windows, macOS and Linux</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24"><strong>Download for Windows, macOS and Linux</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23"><strong>Android and iOS Simulator previews</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24"><strong>Android and iOS Simulator previews</strong></a>
 </p>
 
 <table align="center">
@@ -56,18 +55,17 @@
   </tr>
 </table>
 
-Give OpenGTM a market, a list, or a workbook. It finds companies and people.
-It fills in missing data from several providers, cheapest first (a "waterfall").
-AI agents research questions and cite their sources. OpenGTM watches for buying
-signals and sends qualified records to the tools your team already uses.
-Your data stays on your own servers. Calls to other services use API keys that
-you choose. A demo that needs no keys is included.
-
-[Configure Firecrawl search and Spicrawl research](docs/web-providers.md).
-
 ## Get started
 
-Choose one path:
+**First visit** — choose **Load sample workbook** on Overview. Explore 25 companies without an API key, open a row to see its details and choose **Review run** to inspect the estimate. Loading the sample starts no enrichment jobs.
+
+| Goal | Start here |
+| --- | --- |
+| Work with your own list | Import a CSV, review the matching columns and choose which fields to enrich. |
+| Research companies | [Configure web providers](docs/web-providers.md) for live research. Check citations and provider costs before using a result. |
+| Write a first draft without credentials | [Open the Global 100 demo](#try-one-account-from-research-to-outreach), review a source and save an editable introduction. |
+
+### Choose an installation
 
 - **One person on Windows:** [install the desktop app](#desktop-app) and choose **This computer**. The backend runs on your computer.
 - **Try it on a laptop (Windows, macOS or Linux):** [run the backend with Docker](#on-your-laptop), then open it in your browser.
@@ -82,7 +80,7 @@ The same workbench as the web app, in its own window. On Windows it can also run
 </p>
 <p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
 
-| Your computer | Download from [desktop 0.1.23](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23) | Where the backend runs |
+| Your computer | Download from [desktop 0.1.24](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.24) | Where the backend runs |
 | --- | --- | --- |
 | Windows x64 | Setup executable | **This computer** (needs WSL 2), or a server |
 | Mac, Apple silicon or Intel | `macOS-arm64` or `macOS-x64` ZIP | A server |
@@ -118,7 +116,7 @@ Check accounts and edit outreach drafts from your phone. The app connects to you
 </p>
 <p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport. These are not captures of a physical device.</em></p>
 
-| Platform | Download from [mobile 0.1.23](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23) | How to install |
+| Platform | Download from [mobile 0.1.24](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.24) | How to install |
 | --- | --- | --- |
 | Android 7.0+ | Preview APK | Open it on the phone. It is signed with a development certificate. |
 | iOS Simulator | Simulator ZIP | Run it with Xcode on a Mac. |
@@ -192,12 +190,12 @@ service-token secrets, then starts the stack. It does not change an existing `.e
 
 #### On a server
 
-This example pins [OpenGTM 4.1.0](CHANGELOG.md#410---2026-12-12). Record the
+This example pins [OpenGTM 4.2.0](CHANGELOG.md#420---2026-12-13). Record the
 resolved commit. Point a domain at the host and provide a TLS reverse proxy such as Caddy.
 On Linux with Git and Docker Compose:
 
 ```bash
-OPENGTM_REF=v4.1.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
+OPENGTM_REF=v4.2.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
 git clone https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 git checkout "$OPENGTM_REF"
@@ -379,12 +377,14 @@ The preview keeps import and enrichment as separate actions.
 
 The video uses a fictional Northwind account. Try the same steps with a saved brief in the Global 100 demo. You need workspace administrator access on v4.0.0 or later. No model, email connection or API key is required.
 
-1. Open **Overview**, select **⋯** (Overview options) and choose **Install Global 100 demo**. Open **Amazon** in **Companies**.
+1. Open **Overview**, select **Demo** (**⋯** in earlier versions) and choose **Install Global 100 demo**. Open **Amazon** in **Companies**.
 2. Expand **Outreach brief**. Check the source and pick one detail that matters to the recipient.
 3. Choose **Draft outreach**. Rewrite the subject around that detail and end with one concrete question.
 4. Choose **Save draft sequence**. The draft has zero recipients. Use **Edit draft** to revise it later.
 
-With a configured model, **Ask Assistant** prepares an editable question from the saved facts. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
+You can also open **Assistant → Saved companies** and search for **Amazon**. Check the saved facts and source, then open **Draft outreach**. This search works without a model and only reads your workspace. With a configured model, **Ask Assistant** prepares an editable question from the saved facts. External agents can read the same record using **Copy company ID** and the workspace’s `get_company` MCP tool.
+
+Before enriching your own list, check the names. In our [100-company registry test](docs/benchmarks/gleif-100.md), seven shortened names returned a different legal entity.
 
 ## What you can build
 
