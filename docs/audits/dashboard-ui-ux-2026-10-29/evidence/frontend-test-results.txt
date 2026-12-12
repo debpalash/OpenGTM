@@ -35,7 +35,7 @@ error: expect(received).toEqual(expected)
 - Expected  - 0
 + Received  + 2
 
-      at <anonymous> (/Users/user4/Desktop/github/OpenGTM-entities/apps/web/tests/navigation.test.ts:8:32)
+      at <anonymous> (apps/web/tests/navigation.test.ts:8:32)
 (fail) shared application navigation > retains every top-level product route once [4.45ms]
 (pass) shared application navigation > groups routes without renaming backend concepts [0.08ms]
 (pass) shared application navigation > matches route boundaries rather than similarly prefixed paths [0.02ms]

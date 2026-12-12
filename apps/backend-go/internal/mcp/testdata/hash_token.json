@@ -8,8 +8,8 @@
     "sha256": "dcb710286c34d3110f2c6efbe1a891f5da64bfadcc26599a5159f283b8767985"
   },
   {
-    "raw": "ycp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-    "sha256": "9a25d4808c43d2d0f68d2fb0a21a63ccaa315fcb6a73f084a1279daaeb11ba34"
+    "raw": "ycp_test-only-token-with-a-fixed-opaque-payload",
+    "sha256": "fc0aa243a84b38662e3326dd6d176c2d9c2129d98c893dc702fa321408d8acbe"
   },
   {
     "raw": "é",

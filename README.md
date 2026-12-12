@@ -25,9 +25,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22"><strong>Download for Windows, macOS and Linux</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23"><strong>Download for Windows, macOS and Linux</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22"><strong>Android and iOS Simulator previews</strong></a>
+  <a href="https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23"><strong>Android and iOS Simulator previews</strong></a>
 </p>
 
 <table align="center">
@@ -80,7 +80,7 @@ The same workbench as the web app, in its own window. On Windows it can also run
 </p>
 <p align="center"><em>Desktop app, source build, connected to a local test server · built-in Global 100 demo</em></p>
 
-| Your computer | Download from [desktop 0.1.22](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.22) | Where the backend runs |
+| Your computer | Download from [desktop 0.1.23](https://github.com/debpalash/OpenGTM/releases/tag/desktop-v0.1.23) | Where the backend runs |
 | --- | --- | --- |
 | Windows x64 | Setup executable | **This computer** (needs WSL 2), or a server |
 | Mac, Apple silicon or Intel | `macOS-arm64` or `macOS-x64` ZIP | A server |
@@ -116,7 +116,7 @@ Check accounts and edit outreach drafts from your phone. The app connects to you
 </p>
 <p align="center"><em>The mobile app's web UI in Chromium at a 390×844 phone viewport. These are not captures of a physical device.</em></p>
 
-| Platform | Download from [mobile 0.1.22](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.22) | How to install |
+| Platform | Download from [mobile 0.1.23](https://github.com/debpalash/OpenGTM/releases/tag/mobile-v0.1.23) | How to install |
 | --- | --- | --- |
 | Android 7.0+ | Preview APK | Open it on the phone. It is signed with a development certificate. |
 | iOS Simulator | Simulator ZIP | Run it with Xcode on a Mac. |
@@ -190,13 +190,12 @@ service-token secrets, then starts the stack. It does not change an existing `.e
 
 #### On a server
 
-Deploy a release tag, not `main`. The example pins `v4.0.0`, the first release of
-the Go runtime ([release notes](docs/releases/v4.0.0.md)); record the resolved
-commit. Point a domain at the host and provide a TLS reverse proxy such as Caddy.
+This example pins [OpenGTM 4.1.0](CHANGELOG.md#410---2026-12-12). Record the
+resolved commit. Point a domain at the host and provide a TLS reverse proxy such as Caddy.
 On Linux with Git and Docker Compose:
 
 ```bash
-OPENGTM_REF=v4.0.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
+OPENGTM_REF=v4.1.0               # a release tag; see https://github.com/debpalash/OpenGTM/releases
 git clone https://github.com/debpalash/OpenGTM.git
 cd OpenGTM
 git checkout "$OPENGTM_REF"

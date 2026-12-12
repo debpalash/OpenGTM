@@ -1007,7 +1007,7 @@ fc-cache -f  # mandatory for manually copied fonts
 
 ```python
 browser = launch(
-    args=["--fingerprint-fonts-dir=/home/user/.local/share/fonts/windows"],
+    args=["--fingerprint-fonts-dir=/path/to/fonts/windows"],
 )
 ```
 

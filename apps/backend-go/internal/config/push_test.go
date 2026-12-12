@@ -54,7 +54,6 @@ func serviceAccount(t *testing.T, key string, over map[string]string) string {
 	return string(b)
 }
 
-
 func noFiles(string) ([]byte, error) { return nil, errors.New("no such file") }
 
 func TestPushIsOffWithNothingConfigured(t *testing.T) {
@@ -135,7 +134,7 @@ func TestPushRejectsBrokenSettingsWithoutEchoingSecrets(t *testing.T) {
 		"fcm user credential": {map[string]string{"PUSH_FCM_CREDENTIALS_JSON": serviceAccount(t, rsaPEM, map[string]string{"type": "authorized_user"})}, "service_account"},
 		"fcm http token uri":  {map[string]string{"PUSH_FCM_CREDENTIALS_JSON": serviceAccount(t, rsaPEM, map[string]string{"token_uri": "http://169.254.169.254/token"})}, "token_uri"},
 		"fcm ec key":          {map[string]string{"PUSH_FCM_CREDENTIALS_JSON": serviceAccount(t, ecPEM, nil)}, "RSA"},
-		"fcm garbage key":     {map[string]string{"PUSH_FCM_CREDENTIALS_JSON": serviceAccount(t, "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n", nil)}, "private_key"},
+		"fcm garbage key":     {map[string]string{"PUSH_FCM_CREDENTIALS_JSON": serviceAccount(t, string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte{0, 0, 0}})), nil)}, "private_key"},
 		"apns no key":         {map[string]string{"PUSH_APNS_KEY_ID": "ABC123DEFG", "PUSH_APNS_TEAM_ID": "TEAM123456"}, "PUSH_APNS_KEY_FILE"},
 		"apns no key id":      {apns(map[string]string{"PUSH_APNS_KEY_ID": ""}), "PUSH_APNS_KEY_ID"},
 		"apns bad team id":    {apns(map[string]string{"PUSH_APNS_TEAM_ID": "short"}), "PUSH_APNS_TEAM_ID"},
