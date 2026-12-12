@@ -43,9 +43,14 @@ export const offlineReadsEnabled = nativeClient || localFlag("opengtm.offline-re
 
 export const connectivity = new Connectivity({
   deviceOnline: () => navigator.onLine !== false,
-  // Unauthenticated and cheap; any HTTP answer means the server is reachable.
-  probe: () => fetch("/auth/setup/status", { cache: "no-store", signal: AbortSignal.timeout(8000) })
-    .then(() => true, () => false),
+  probe: async () => {
+    // Before a native window connects, its origin only serves the bundled UI.
+    // A failed launcher request must not probe that origin as an OpenGTM API.
+    if (nativeClient && !connection) return navigator.onLine !== false
+    // Any HTTP answer means the selected server is reachable.
+    return fetch("/auth/setup/status", { cache: "no-store", signal: AbortSignal.timeout(8000) })
+      .then(() => true, () => false)
+  },
   now: Date.now,
   schedule: (run, delayMs) => {
     const timer = window.setTimeout(run, delayMs)
