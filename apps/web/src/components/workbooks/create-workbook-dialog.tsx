@@ -51,9 +51,9 @@ export function CreateWorkbookDialog() {
     setOpen(next)
     if (next) setError("")
   }}>
-    <Dialog.Trigger render={<Button variant="solid" startIcon={<Plus className="size-4" />} />}>New workbook</Dialog.Trigger>
+    <Dialog.Trigger render={<Button variant="solid" aria-label="New workbook" title="New workbook" startIcon={<Plus aria-hidden="true" className="size-4" />} />}>New</Dialog.Trigger>
     <Dialog.Popup className="gtm-workbook-dialog">
-      <Dialog.Header><Dialog.Title>New workbook</Dialog.Title><Dialog.Description>Start empty or copy a snapshot of your existing leads.</Dialog.Description></Dialog.Header>
+      <Dialog.Header><Dialog.Title>New workbook</Dialog.Title><Dialog.Description>Choose the starting rows.</Dialog.Description></Dialog.Header>
       <form onSubmit={submit}>
         <Dialog.Body className="space-y-3">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

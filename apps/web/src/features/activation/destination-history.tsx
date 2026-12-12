@@ -141,7 +141,7 @@ function DeliveryLedger({
         <div role="alert" className="destination-error-block">
           <p>
             Deliveries could not be loaded.{" "}
-            {rows.length ? "Showing the last successful page." : ""}
+            {rows.length ? "Showing previously loaded receipts." : ""}
           </p>
           <Button
             size="sm"
@@ -158,10 +158,12 @@ function DeliveryLedger({
         </div>
       )}
       {!query.isPending && !query.isError && !rows.length && (
-        <p className="destination-muted">
+        <p role="status" className="destination-muted">
           {status
             ? "No deliveries with this status on the loaded run."
-            : "No delivery receipts recorded yet. A queued or running job may still create them."}
+            : ACTIVE_RUNS.has(run.status)
+              ? "No delivery receipts recorded yet. This run may still create them."
+              : "No delivery receipts were recorded for this run."}
         </p>
       )}
       <ul className="destination-deliveries">
@@ -192,7 +194,7 @@ function DeliveryLedger({
           )
         })}
       </ul>
-      {query.hasNextPage && (
+      {query.hasNextPage && !query.isError && (
         <Button
           variant="outline"
           size="sm"
@@ -203,8 +205,8 @@ function DeliveryLedger({
         </Button>
       )}
       {!!rows.length && (
-        <p className="destination-muted">
-          {rows.length} delivery receipts loaded. Counts above apply to the run.
+        <p role="status" className="destination-muted">
+          {rows.length} delivery {rows.length === 1 ? "receipt" : "receipts"} loaded. Counts above apply to the run.
         </p>
       )}
     </section>
@@ -285,7 +287,7 @@ export function DestinationHistory({
           ))}
         </div>
       )}
-      {query.hasNextPage && (
+      {query.hasNextPage && !query.isError && (
         <Button
           size="sm"
           variant="outline"
@@ -296,7 +298,7 @@ export function DestinationHistory({
         </Button>
       )}
       {!query.isPending && !query.isError && !runs.length && !receipt && (
-        <p className="destination-muted">
+        <p role="status" className="destination-muted">
           No sync runs have been recorded for this destination.
         </p>
       )}

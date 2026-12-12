@@ -12,6 +12,22 @@ export interface ImportInspection {
   rows: number
   columns: ImportColumn[]
 }
+export async function readImportFile(file: File): Promise<string> {
+  if (file.size > 15 * 1024 * 1024)
+    throw new Error(
+      "Use files up to 15 MB and 10,000 rows. Split larger exports into batches."
+    )
+  const bytes = await file.arrayBuffer()
+  let text: string
+  try {
+    // File.text() silently replaces invalid bytes, including those in record IDs.
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch {
+    throw new Error("Save the file as UTF-8 and select it again.")
+  }
+  if (!text.trim()) throw new Error("Choose a file containing records.")
+  return text
+}
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value)
 const count = (value: unknown): value is number =>
@@ -96,7 +112,8 @@ export function validateImportInspection(
     value.record_type !== kind ||
     !count(value.rows) ||
     value.rows < 1 ||
-    !Array.isArray(value.columns)
+    !Array.isArray(value.columns) ||
+    !value.columns.length
   )
     throw new Error(
       "The source columns could not be verified. Your file is kept."
@@ -109,9 +126,8 @@ export function validateImportInspection(
       typeof column.name !== "string" ||
       seen.has(column.name) ||
       typeof column.target !== "string" ||
-      !["matched", "explicit", "custom", "chosen"].includes(
-        String(column.match)
-      ) ||
+      typeof column.match !== "string" ||
+      !["matched", "explicit", "custom", "chosen"].includes(column.match) ||
       typeof column.precision_sensitive !== "boolean" ||
       !Array.isArray(column.samples) ||
       column.samples.length > 3 ||

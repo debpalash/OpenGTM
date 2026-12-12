@@ -12,12 +12,13 @@ import { sourceFromElement, useQuickLook } from "@/components/quick-look/quick-l
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Kbd } from "@/components/ui/kbd"
 import { useSidebar } from "@/components/ui/sidebar"
+import { shortcutBlocked } from "./shortcut-context"
 
 const SEQUENCE_MS = 1200
 
 export const SHORTCUT_GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = [
   { title: "General", items: [
-    { keys: ["⌘", "K"], label: "Command palette" },
+    { keys: ["Ctrl / ⌘", "K"], label: "Command palette" },
     { keys: ["Ctrl / ⌘", "Shift", "Space"], label: "Open quick chat" },
     { keys: ["?"], label: "Keyboard shortcuts" },
     { keys: ["/"], label: "Search this page" },
@@ -37,17 +38,6 @@ export const SHORTCUT_GROUPS: { title: string; items: { keys: string[]; label: s
   ] },
   { title: "Go to", items: ALL_NAVIGATION.map(item => ({ keys: ["G", item.key.toUpperCase()], label: item.label })) },
 ]
-
-function isTyping(target: EventTarget | null) {
-  const element = target as HTMLElement | null
-  if (!element?.closest) return false
-  return Boolean(element.closest(
-    "input, textarea, select, [contenteditable=''], [contenteditable=true], [role=textbox], [role=combobox]"))
-}
-
-function dialogOpen() {
-  return Boolean(document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]'))
-}
 
 function navItems(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>("[data-nav-item]"))
@@ -79,8 +69,10 @@ export function KeyboardLayer() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (isTyping(event.target) || helpOpen || quickLook.isOpen || dialogOpen()) return
+      if (event.metaKey || event.ctrlKey || event.altKey || helpOpen || quickLook.isOpen || shortcutBlocked(event)) {
+        clearSequence()
+        return
+      }
       const key = event.key
 
       // g-sequences: g then a section key.
@@ -126,13 +118,14 @@ export function KeyboardLayer() {
         items[next].scrollIntoView({ block: "nearest" })
         return
       }
-      if (!current) return
+      // Nested controls (e.g. Delete workbook) keep native Space/Enter behavior.
+      if (!current || current !== active) return
       if (key === " ") {
         const source = current.hasAttribute("data-quicklook") ? sourceFromElement(current) : null
         if (source) { event.preventDefault(); quickLook.open(source) }
         return
       }
-      if (key === "Enter" && current === active) {
+      if (key === "Enter") {
         // Rows that open on click (data-nav-activate) are clicked; other rows
         // follow their primary link/action.
         if (current.hasAttribute("data-nav-activate")) { event.preventDefault(); current.click(); return }
@@ -162,12 +155,12 @@ export function KeyboardLayer() {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Single-key shortcuts pause while you type.</DialogDescription>
+          <DialogDescription>Navigation shortcuts pause while you type.</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[65vh] gap-x-8 gap-y-5 overflow-y-auto sm:grid-cols-2">
-          {SHORTCUT_GROUPS.map(group => (
-            <section key={group.title} aria-labelledby={`shortcuts-${group.title}`}>
-              <h3 id={`shortcuts-${group.title}`} className="mb-1.5 text-xs font-semibold text-muted-foreground">{group.title}</h3>
+          {SHORTCUT_GROUPS.map((group, index) => (
+            <section key={group.title} aria-labelledby={`shortcuts-${index}`}>
+              <h3 id={`shortcuts-${index}`} className="mb-1.5 text-xs font-semibold text-muted-foreground">{group.title}</h3>
               <dl className="grid gap-1">
                 {group.items.filter(item => item.label !== "Open quick chat" || !window.openGTMDesktop).map(item => (
                   <div key={item.label} className="flex items-center justify-between gap-3 text-sm">

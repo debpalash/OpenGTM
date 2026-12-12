@@ -1,4 +1,3 @@
-import { SectionDisclosure } from "@/components/section-disclosure"
 /**
  * Template Gallery — curated, importable workbook recipes.
  *
@@ -7,32 +6,23 @@ import { SectionDisclosure } from "@/components/section-disclosure"
  * workspace and navigates to the new workbook.
  */
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
+import { SectionDisclosure } from "@/components/section-disclosure"
+import { ErrorState } from "@/components/states"
+import { fetchRecipeGallery, instantiateRecipe } from "@/lib/recipe-gallery"
+import { workbookKeys } from "@/lib/workbook-hooks"
 import { toast } from "@/lib/notify"
 import {
-  Activity, Banknote, Briefcase, Building2, Combine, Cpu, Crown,
+  Banknote, Briefcase, Building2, Combine, Cpu, Crown,
   LayoutTemplate, Loader2, Map, NotebookPen, Paintbrush, PenLine, Radar,
-  RefreshCw, Rocket, Search, Send, ShieldCheck, ShoppingBag, Sparkles, Star,
+  RefreshCw, Rocket, Search, ShieldCheck, ShoppingBag, Star,
   Swords, UploadCloud, Webhook, type LucideIcon,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-
-interface RecipeCard {
-  slug: string
-  name: string
-  description: string
-  category: string
-  icon: string
-  columns_count: number
-  column_types: Record<string, number>
-}
-
-interface GalleryResponse {
-  recipes: RecipeCard[]
-  categories: Record<string, { label: string; icon: string; color: string }>
-  total: number
-}
+import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 
 // Icon hints shipped in recipe YAML → lucide components.
 const RECIPE_ICONS: Record<string, LucideIcon> = {
@@ -57,14 +47,6 @@ const RECIPE_ICONS: Record<string, LucideIcon> = {
   briefcase: Briefcase,
 }
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  "list-building": Radar,
-  "crm-hygiene": Sparkles,
-  outbound: Send,
-  research: Search,
-  signals: Activity,
-}
-
 // Column-mix chips shown on each card.
 const TYPE_LABELS: Record<string, string> = {
   source: "source",
@@ -78,19 +60,22 @@ const TYPE_LABELS: Record<string, string> = {
 
 export default function TemplatesPage() {
   const navigate = useNavigate()
-  const [gallery, setGallery] = useState<GalleryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: ["recipe-gallery"],
+    queryFn: ({ signal }) => fetchRecipeGallery(signal),
+  })
+  const { data: gallery, isPending: loading } = query
   const [category, setCategory] = useState<string | null>(null)
   const [search, setSearch] = useState("")
-  const [usingSlug, setUsingSlug] = useState("")
-
-  useEffect(() => {
-    fetch("/api/templates/gallery")
-      .then(r => r.json())
-      .then(setGallery)
-      .catch(() => toast.error("Failed to load template gallery"))
-      .finally(() => setLoading(false))
-  }, [])
+  const busy = useRef(false)
+  const create = useMutation({
+    mutationFn: instantiateRecipe,
+    retry: false,
+    networkMode: "always",
+    onSuccess: () => client.invalidateQueries({ queryKey: workbookKeys.list() }),
+    onSettled: () => { busy.current = false },
+  })
 
   const recipes = useMemo(() => {
     let list = gallery?.recipes || []
@@ -104,108 +89,59 @@ export default function TemplatesPage() {
     return list
   }, [gallery, category, search])
 
-  const useTemplate = async (slug: string) => {
-    setUsingSlug(slug)
-    try {
-      const res = await fetch(`/api/templates/gallery/${slug}/instantiate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const wb = await res.json()
-      toast.success("Workbook created from template")
-      navigate(`/workbooks/${wb.id}`)
-    } catch {
-      toast.error("Failed to create workbook from template")
-      setUsingSlug("")
-    }
+  const createWorkbook = (slug: string) => {
+    if (busy.current) return
+    busy.current = true
+    create.mutate(slug, {
+      onSuccess: id => {
+        toast.success("Workbook created from template")
+        navigate(`/workbooks/${encodeURIComponent(id)}`)
+      },
+    })
   }
 
   const categories = gallery?.categories || {}
 
   return (
-    <div className="p-4 max-w-6xl mx-auto space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Template Gallery</h1>
+    <div className="workbench-page">
+      <h1 tabIndex={-1} data-page-title className="sr-only">Templates</h1>
+      <div className="workbench-toolbar !py-3">
+        <div className="workbench-search !min-w-28">
+          <Search aria-hidden="true" />
+          <Input type="search" aria-label="Search templates" placeholder="Search" value={search} onChange={event => setSearch(event.target.value)} />
         </div>
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search templates…"
-            className="w-64 pl-8 pr-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-        </div>
+        <NativeSelect aria-label="Template category" value={category ?? ""} className="max-w-[48%]"
+          disabled={!gallery} onChange={event => setCategory(event.target.value || null)}>
+          <option value="">All categories</option>
+          {Object.entries(categories).map(([key, cat]) => <option key={key} value={key}>{cat.label}</option>)}
+        </NativeSelect>
       </div>
 
-      {/* Category Tabs */}
-      <div className="flex items-center gap-1.5 text-xs overflow-x-auto">
-        <button
-          onClick={() => setCategory(null)}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors ${
-            category === null ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground"
-          }`}
-        >
-          <LayoutTemplate className="size-3" />
-          All
-          {gallery && <span className="tabular-nums opacity-70">{gallery.total}</span>}
-        </button>
-        {Object.entries(categories).map(([key, cat]) => {
-          const Icon = CATEGORY_ICONS[key] || LayoutTemplate
-          const count = gallery?.recipes.filter(r => r.category === key).length || 0
-          return (
-            <button
-              key={key}
-              onClick={() => setCategory(key)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors ${
-                category === key ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground"
-              }`}
-            >
-              <Icon className="size-3" />
-              {cat.label}
-              <span className="tabular-nums opacity-70">{count}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Loading */}
-      {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <div key={i} className="rounded-xl border bg-card p-5 animate-pulse">
-              <div className="h-5 w-40 bg-muted rounded mb-3" />
-              <div className="h-3 w-full bg-muted rounded mb-2" />
-              <div className="h-3 w-2/3 bg-muted rounded mb-4" />
-              <div className="h-8 w-full bg-muted rounded" />
-            </div>
-          ))}
-        </div>
-      )}
+      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+      {create.isError && <p role="alert" className="px-4 py-3 text-sm text-destructive">{create.error.message}</p>}
+      {loading && <div role="status" aria-label="Loading templates" className="space-y-3 p-4 motion-safe:animate-pulse">
+        {[1, 2, 3].map(i => <div className="h-8 w-full rounded-md bg-muted" key={i} />)}
+      </div>}
 
       {/* Empty search result */}
-      {!loading && recipes.length === 0 && (
-        <div className="rounded-xl border-2 border-dashed bg-card/50 p-16 text-center">
+      {gallery && !query.isError && recipes.length === 0 && (
+        <div role="status" className="rounded-xl border-2 border-dashed bg-card/50 p-8 text-center">
           <LayoutTemplate className="size-12 mx-auto text-muted-foreground/50 mb-4" />
-          <h3 className="text-lg font-medium mb-1">No templates match</h3>
-          <p className="text-sm text-muted-foreground">
-            Try a different search or category.
-          </p>
+          <h2 className="text-lg font-medium mb-1">{gallery.recipes.length ? "No templates match" : "No templates available"}</h2>
+          {gallery.recipes.length > 0 && (
+            <button className="text-sm underline" onClick={() => { setCategory(null); setSearch("") }}>Clear filters</button>
+          )}
         </div>
       )}
 
       {/* Recipe Grid */}
       {!loading && recipes.length > 0 && (
-        <div className="rounded-lg border bg-card">
+        <div role="region" aria-label="Templates" className="divide-y divide-border px-[var(--gtm-content-inset)]">
           {recipes.map(r => {
             const Icon = RECIPE_ICONS[r.icon] || LayoutTemplate
             const catColor = categories[r.category]?.color || "text-muted-foreground"
             return (
-              <SectionDisclosure key={r.slug} label={<><Icon aria-hidden="true" className={`size-4 shrink-0 ${catColor}`} /><span>{r.name}</span></>}>
+              <SectionDisclosure key={r.slug} label={<><Icon aria-hidden="true" className={`size-4 shrink-0 ${catColor}`} /><span className="break-words">{r.name}</span></>}>
                 <p className="mb-3 text-sm text-muted-foreground">{r.description}</p>
                 {/* Column mix */}
                 <div className="flex items-center gap-1 flex-wrap mb-4">
@@ -222,11 +158,13 @@ export default function TemplatesPage() {
                 </div>
 
                 <button
-                  onClick={() => useTemplate(r.slug)}
-                  disabled={!!usingSlug}
+                  onClick={() => createWorkbook(r.slug)}
+                  disabled={create.isPending}
+                  aria-busy={create.isPending && create.variables === r.slug}
+                  aria-label={`Use template ${r.name}`}
                   className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
-                  {usingSlug === r.slug ? (
+                  {create.isPending && create.variables === r.slug ? (
                     <>
                       <Loader2 className="size-3.5 animate-spin" />
                       Creating…

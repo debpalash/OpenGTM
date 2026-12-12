@@ -7,19 +7,15 @@ export function AudienceMemberItem({ member }: { member: AudienceSubject }) {
     typeof member.snapshot.score === "number" ||
     typeof member.snapshot.score === "string"
       ? String(member.snapshot.score)
-      : "—"
+      : null
   const content = (
     <>
       <span className="min-w-0">
         <strong className="block truncate font-medium">{subject.name}</strong>
-        <span className="block text-xs text-muted-foreground">
-          {subject.kind}
-          {subject.detail ? ` · ${subject.detail}` : ""}
-        </span>
+        <span className="sr-only">{subject.kind}</span>
+        {subject.detail && <span className="block truncate text-xs text-muted-foreground">{subject.detail}</span>}
       </span>
-      <span className="ml-3 shrink-0 text-xs text-muted-foreground">
-        {score} score
-      </span>
+      {score !== null && <span className="ml-3 shrink-0 text-xs text-muted-foreground">Score {score}</span>}
     </>
   )
   const className =

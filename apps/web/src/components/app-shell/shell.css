@@ -18,12 +18,23 @@
 .gtm-shell-search kbd { white-space: nowrap; flex: none; }
 .dark .gtm-shell-search { background: rgb(255 255 255 / 0.04); }
 
-/* Collapsed rail: logo and targets centred, groups separated. */
-[data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-size="lg"] { padding: 0 !important; justify-content: center; }
-[data-collapsible="icon"] [data-slot="sidebar-content"] [data-sidebar="group"] ~ [data-sidebar="group"]::before,
-[data-collapsible="icon"] nav [data-sidebar="group"] ~ [data-sidebar="group"]::before {
-  content: ""; display: block; height: 1px; margin: 0 8px 8px; background: var(--sidebar-border);
+/* Each area gets one place on the rail. Full destinations open beside it. */
+.gtm-dashboard { --gtm-sidebar-width-icon: 4rem; --gtm-rail-accent:#185d63; }
+.dark .gtm-dashboard { --gtm-rail-accent:#7edad1; }
+[data-collapsible="icon"] :is([data-slot="sidebar-header"],[data-slot="sidebar-footer"],[data-slot="sidebar-content"]) { padding-inline:12px; }
+[data-collapsible="icon"] [data-sidebar="menu-button"] {
+  width:40px !important; height:40px !important; padding:0 !important;
+  justify-content:center; gap:0; color:var(--muted-foreground);
 }
+[data-collapsible="icon"] [data-sidebar="menu-button"] > svg { width:18px; height:18px; color:inherit; }
+[data-collapsible="icon"] [data-sidebar="menu-button"] > :is(span:not(.gtm-shell-logo,.gtm-rail-dot,[data-slot="avatar"]), .gtm-shell-logo ~ svg, [data-slot="avatar"] ~ svg) { display:none; }
+[data-collapsible="icon"] [data-sidebar="menu-button"]:is([data-active=true],[data-popup-open]) {
+  background:color-mix(in srgb,var(--gtm-rail-accent) 10%,transparent); color:var(--gtm-rail-accent);
+}
+[data-collapsible="icon"] [data-sidebar="menu-button"][data-size="lg"] { min-height:40px; }
+[data-collapsible="icon"] [data-sidebar="group"] { padding-block:2px; }
+[data-collapsible="icon"] [data-slot="sidebar-content"] nav > [data-sidebar="group"]:first-child { margin-bottom:14px; }
+.gtm-rail-dot { position:absolute; right:5px; top:6px; width:5px; height:5px; border-radius:50%; background:var(--gtm-rail-accent); }
 
 /* Toolbar */
 .gtm-topbar { border-color: var(--sidebar-border) !important; }
@@ -145,14 +156,23 @@
 [data-sidebar="menu-action"]~[data-sidebar="menu-button"] { padding-right:40px; }
 [data-slot="sidebar-header"] { padding:12px 12px 8px; }
 [data-slot="sidebar-footer"] { padding:8px; }
-.gtm-breadcrumb { display:flex; align-items:center; min-width:0; gap:12px; font-size:.875rem; }
-.gtm-breadcrumb>span:first-child { color:var(--muted-foreground); }
-.gtm-breadcrumb>span:last-child { color:var(--foreground); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.gtm-topbar { padding-inline:16px; background:var(--gtm-surface); min-height:var(--gtm-toolbar-height); }
-.gtm-topbar-chip { background:transparent; border:0; color:var(--gtm-success); }
+.gtm-breadcrumb { display:flex; align-items:center; min-width:0; gap:10px; font-size:.875rem; }
+.gtm-workspace-name { color:var(--muted-foreground); font-size:.8125rem; }
+.gtm-current-page { font-weight:550; white-space:nowrap; }
+.gtm-current-page::before { content:""; display:inline-block; height:12px; margin-right:10px; vertical-align:middle; border-left:1px solid var(--muted-foreground); opacity:.4; }
+/* Content headings provide the title. Collections use the toolbar to save a row. */
+.gtm-launch:has(.gtm-page-enter h1:not(.sr-only)) .gtm-current-page,
+.gtm-launch[data-sky] .gtm-current-page { display:none; }
+.gtm-topbar { padding-inline:16px; background:transparent; min-height:var(--gtm-toolbar-height); gap:6px; }
+.gtm-topbar-chip { justify-content:center; width:32px; height:32px; padding:0; flex:none; background:transparent; border:0; }
+.gtm-topbar-chip:hover, .gtm-topbar .quick-chat-launch:hover { background:var(--gtm-selection); border-radius:var(--gtm-radius-control); }
 .gtm-notification-trigger { border-radius:var(--gtm-radius-control); background:transparent; box-shadow:none; width:var(--gtm-icon-button); height:var(--gtm-icon-button); }
 .gtm-notification-trigger:hover { transform:none; box-shadow:none; }
-@media(max-width:767px) { .gtm-breadcrumb>span:first-child,.gtm-breadcrumb>span:nth-child(2) { display:none; } }
+@media(max-width:767px) {
+  .gtm-topbar { padding-inline: 10px; gap: 2px; }
+  .gtm-launch:not(:has(.gtm-page-enter h1:not(.sr-only)),[data-sky]) .gtm-workspace-name,
+  .gtm-current-page::before { display:none; }
+}
 
 /* Space around controls, with theme choices sharing one quiet row. */
 .gtm-account-menu { padding:8px; }

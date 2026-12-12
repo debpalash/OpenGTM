@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { OPEN_COMMAND_MENU_EVENT } from "@/components/app-shell/navigation"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { shortcutBlocked } from "./keyboard/shortcut-context"
 import type { CommandMenuContent } from "./command-menu-content"
 
 // Keep global shortcuts available without loading cmdk or querying leads on boot.
@@ -20,11 +21,13 @@ export function CommandMenu() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        setOpen(previous => !previous)
-        load()
-      }
+      if ((!event.metaKey && !event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "k") return
+      // cmdk uses Ctrl+K for the previous result. Let it handle that first.
+      if (event.defaultPrevented || event.isComposing || (!open && shortcutBlocked(event))) return
+      event.preventDefault()
+      if (event.repeat) return
+      setOpen(!open)
+      if (!open) load()
     }
     const show = () => { setOpen(true); load() }
     window.addEventListener("keydown", handler)
@@ -33,7 +36,7 @@ export function CommandMenu() {
       window.removeEventListener("keydown", handler)
       window.removeEventListener(OPEN_COMMAND_MENU_EVENT, show)
     }
-  }, [load])
+  }, [load, open])
 
   // One dialog shell for both states: the lazy module renders only the command
   // list inside it, so loading → loaded never swaps the window (which replayed

@@ -399,14 +399,7 @@ export function DestinationSetup({ audience }: { audience: Audience }) {
   return (
     <>
       <div className="destination-setup-heading">
-        <div>
-          <h3 ref={heading} tabIndex={-1}>
-            Connect a destination
-          </h3>
-          <p>
-            Review the target, audience and future sync behavior before saving.
-          </p>
-        </div>
+        <h3 ref={heading} tabIndex={-1} className="sr-only">Destination setup</h3>
         <Button
           ref={trigger}
           size="sm"

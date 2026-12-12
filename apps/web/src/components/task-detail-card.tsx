@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react"
 import { useConfirm } from "@/components/dialog-provider"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import {
   CheckCircle2, XCircle, Clock, Loader2, ChevronDown,
   Brain, ExternalLink, MapPin, Globe, Link2, Briefcase, Star,
@@ -19,7 +19,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { openEventStream } from "@/lib/events"
 import { cn } from "@/lib/utils"
-import { queryClient, queryKeys } from "@/lib/query-client"
+import { useQuery } from "@tanstack/react-query"
+import { queryKeys } from "@/lib/query-client"
+import { taskCreatedAt, taskDuration } from "@/lib/task-time"
+import { useRole } from "@/lib/automation-hooks"
+import { useTaskAction } from "@/lib/task-actions"
+import { ErrorState } from "@/components/states"
 import { toast } from "@/lib/notify"
 
 // ── Types ────────────────────────────────────────────────────────
@@ -280,41 +285,47 @@ export interface TaskDetailCardProps {
 export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) {
   const confirm = useConfirm()
   const navigate = useNavigate()
-  const [job, setJob] = useState<JobDetail | null>(null)
-  const [leads, setLeads] = useState<JobLead[]>([])
   const [activity, setActivity] = useState<ActivityEvent[]>([])
-  const [, setTick] = useState(0)  // forces a re-render each second for the live elapsed timer
-  const [loading, setLoading] = useState(true)
-
-  const fetchData = async () => {
-    try {
-      const res = await fetch(`/api/jobs/${jobId}`)
-      if (!res.ok) return
-      const data = await res.json()
-      setJob(data)
-
-      if (!compact) {
-        const leadsRes = await fetch(`/api/jobs/${jobId}/leads`)
-        if (leadsRes.ok) {
-          const leadsData = await leadsRes.json()
-          setLeads(Array.isArray(leadsData) ? leadsData : leadsData.leads || [])
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchData()
-  }, [jobId])
+  const [, setTick] = useState(0)
+  const { canEdit } = useRole()
+  const action = useTaskAction(jobId)
+  const path = "/api/jobs/" + encodeURIComponent(jobId)
+  const detail = useQuery({
+    queryKey: queryKeys.jobs.detail(jobId),
+    queryFn: async ({ signal }) => {
+      const res = await fetch(path, { signal })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error("Could not load task details")
+      const job: JobDetail = await res.json()
+      if (job?.id !== jobId || !job.status) throw new Error("Invalid task response")
+      return job
+    },
+    refetchInterval: query => ["running", "pending"].includes(query.state.data?.status ?? "") ? 2000 : false,
+    retry: false,
+  })
+  const job = detail.data
+  // Keep task controls usable if the separate lead list is slow or unavailable.
+  const leadList = useQuery({
+    queryKey: [...queryKeys.jobs.detail(jobId), "leads", job?.status],
+    enabled: !!job && !compact,
+    queryFn: async ({ signal }): Promise<JobLead[]> => {
+      const response = await fetch(path + "/leads", { signal })
+      if (!response.ok) throw new Error("Could not load this task’s leads")
+      const result = await response.json()
+      const rows = Array.isArray(result) ? result : result?.leads
+      if (!Array.isArray(rows)) throw new Error("Invalid task leads response")
+      return rows
+    },
+    refetchInterval: job?.status === "running" ? 2000 : false,
+    retry: false,
+  })
+  const leads = leadList.data ?? []
 
   // Backfill the activity feed with events that already happened for this job.
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/jobs/${jobId}/events`)
+    setActivity([])
+    fetch(`/api/jobs/${encodeURIComponent(jobId)}/events`)
       .then(r => (r.ok ? r.json() : { events: [] }))
       .then(d => {
         if (cancelled) return
@@ -326,13 +337,6 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
       .catch(() => {})
     return () => { cancelled = true }
   }, [jobId])
-
-  // Auto-refresh while running — polling fallback
-  useEffect(() => {
-    if (!job || job.status !== "running") return
-    const interval = setInterval(fetchData, 2000)
-    return () => clearInterval(interval)
-  }, [job?.status])
 
   // Tick once a second while running so the elapsed timer counts up live.
   useEffect(() => {
@@ -364,14 +368,15 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
                 }].slice(-300)
               })
             }
-            fetchData()
+            void detail.refetch({ cancelRefetch: false })
           }
         } catch { /* ignore */ }
       },
     })
   }, [job?.status, jobId])
 
-  if (loading) {
+  if (detail.isError && !job) return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+  if (detail.isPending) {
     return compact ? (
       <Skeleton className="h-24 w-full rounded-lg" />
     ) : (
@@ -394,14 +399,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
   const StatusIcon = STATUS_ICON[job.status] || Clock
   const isRunning = job.status === "running"
 
-  // Server stores UTC timestamps without 'Z' suffix — force UTC parse
-  const utc = (ts: string) => ts && !ts.endsWith("Z") ? ts + "Z" : ts
-
-  const duration = job.completed_at && job.started_at
-    ? Math.round((new Date(utc(job.completed_at)).getTime() - new Date(utc(job.started_at)).getTime()) / 1000)
-    : job.started_at
-      ? Math.round((Date.now() - new Date(utc(job.started_at)).getTime()) / 1000)
-      : 0
+  const duration = taskDuration(job)
 
   const formatDuration = (s: number) => {
     if (s < 60) return `${s}s`
@@ -431,7 +429,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
         <CardContent className="p-3 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate">{job.query}</div>
+              <Link to={`/agents/${job.id}`} className="block text-sm font-medium truncate" onClick={e => e.stopPropagation()}>{job.query}</Link>
               <div className="flex items-center gap-2 mt-0.5">
                 <StatusIcon className={cn("size-3.5", STATUS_COLORS[job.status], isRunning && "animate-spin")} />
                 <span className="text-xs text-muted-foreground capitalize">{job.status}</span>
@@ -444,7 +442,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0 mt-1">
-              {job.status === "done" && job.leads_found > 0 && (
+              {canEdit && job.status === "done" && job.leads_found > 0 && (
                 <Button type="button" variant="ghost" size="icon-xs" onClick={handleOpenInWorkbook}
                   aria-label="Open in workbook" title="Open in workbook">
                   <Database aria-hidden="true" />
@@ -473,7 +471,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
   const storeStage = job.stages?.find(s => s.stage === "store")
   const qualifiedLeads = leads.filter(lead => lead.score_tier !== "unqualified")
   const unqualifiedLeads = leads.length - qualifiedLeads.length
-  const qualifiedCount = qualityStage?.output_count ?? qualifiedLeads.length
+  const qualifiedCount = qualityStage?.output_count ?? (leadList.data ? qualifiedLeads.length : job.leads_found)
   const legacyQualityMismatch = job.status === "done" && leads.length > 0 && qualifiedCount === 0
 
   const totalStages = (job.stages || []).length || 1
@@ -482,11 +480,11 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
 
   return (
     <div className="space-y-3">
-      {/* ── Header: title + meta + actions all in one block ── */}
-      <div className="flex items-start gap-3">
+      {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
+      <div className="flex flex-wrap items-start gap-3">
         <StatusIcon className={cn("size-5 mt-0.5 shrink-0", STATUS_COLORS[job.status], isRunning && "animate-spin")} />
         <div className="flex-1 min-w-0">
-          <h2 className="text-base font-semibold leading-tight truncate">{job.query}</h2>
+          <h1 className="text-base font-semibold leading-tight [overflow-wrap:anywhere]">{job.query}</h1>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <Badge variant={job.status === "done" ? "default" : job.status === "failed" ? "destructive" : "secondary"} className="text-xs">
               {job.status}
@@ -501,28 +499,22 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
               <span className="text-xs text-muted-foreground">{formatDuration(duration)}</span>
             )}
             <span className="text-xs text-muted-foreground">
-              {new Date(job.created_at).toLocaleString()}
+              {taskCreatedAt(job.created_at)?.toLocaleString() ?? "Time unavailable"}
             </span>
           </div>
         </div>
         {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
+        {canEdit && <fieldset disabled={action.isPending} className="flex flex-wrap items-center gap-1 shrink-0 max-sm:w-full">
           {(job.status === "running" || job.status === "pending") && (
             <Button variant="outline" size="sm" className="h-6 text-xs gap-0.5 px-2 text-destructive hover:text-destructive" onClick={async () => {
-              await fetch(`/api/jobs/${job.id}/cancel`, { method: "POST" })
-              queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-              toast.success("Task cancelled")
-              fetchData()
+              await action.mutateAsync("cancel")
             }}>
               <StopCircle className="size-3" /> Stop
             </Button>
           )}
           {(job.status === "failed" || job.status === "cancelled") && (
             <Button variant="outline" size="sm" className="h-6 text-xs gap-0.5 px-2" onClick={async () => {
-              await fetch(`/api/jobs/${job.id}/retry`, { method: "POST" })
-              queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-              toast.success("Queued for retry")
-              fetchData()
+              await action.mutateAsync("retry")
             }}>
               <RefreshCw className="size-3" /> Retry
             </Button>
@@ -541,25 +533,18 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
               <Database className="size-3" /> Workbook
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5" onClick={async () => {
-            await fetch(`/api/jobs/${job.id}?keep_leads=true`, { method: "DELETE" })
-            queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-            toast.success("Task removed (leads kept)")
-            navigate("/agents")
+          <Button aria-label="Remove task and keep leads" variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5" onClick={async () => {
+            if (await action.mutateAsync("remove")) navigate("/agents")
           }}>
             <FileX2 className="size-3" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5 text-destructive hover:text-destructive" onClick={async () => {
+          <Button aria-label="Delete task and leads" variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5 text-destructive hover:text-destructive" onClick={async () => {
             if (!await confirm({ title: `Delete task “${job.query}”?`, description: "Its leads are deleted too. This cannot be undone.", confirmLabel: "Delete task and leads", destructive: true })) return
-            await fetch(`/api/jobs/${job.id}?keep_leads=false`, { method: "DELETE" })
-            queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all })
-            queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
-            toast.success("Task and leads deleted")
-            navigate("/agents")
+            if (await action.mutateAsync("delete")) navigate("/agents")
           }}>
             <Trash2 className="size-3" />
           </Button>
-        </div>
+        </fieldset>}
       </div>
 
       {/* ── Metrics: inline row ── */}
@@ -629,6 +614,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
       )}
 
       {/* ── Leads Table: compact ── */}
+      {leadList.isError && <div role="alert" className="text-sm">Task leads are unavailable. <Button variant="outline" size="sm" disabled={leadList.isFetching} onClick={() => void leadList.refetch()}>Retry leads</Button></div>}
       {leads.length > 0 && (
         <>
           <Separator />
@@ -653,9 +639,9 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
                     <tr
                       key={lead.id}
                       className="border-t border-border/30 hover:bg-muted/30 cursor-pointer transition-colors"
-                      onClick={() => navigate(`/leads/${lead.id}`)}
+                      onClick={event => { if (!(event.target as Element).closest("a")) navigate(`/leads/${lead.id}`) }}
                     >
-                      <td className="px-2 py-1 font-medium truncate max-w-[160px]">{lead.company}</td>
+                      <td className="px-2 py-1 font-medium truncate max-w-[160px]"><Link className="hover:underline focus-visible:underline" to={`/leads/${lead.id}`}>{lead.company || "View lead"}</Link></td>
                       <td className="px-2 py-1 text-muted-foreground truncate max-w-[180px]">{lead.email || "—"}</td>
                       <td className="px-2 py-1 text-muted-foreground">{lead.city || "—"}</td>
                       <td className="px-2 py-1">

@@ -1,12 +1,14 @@
 import { SectionDisclosure } from "@/components/section-disclosure"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useState, useEffect } from "react"
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/notify"
-import {
-  Activity, Users, TrendingUp, Code, Globe, Newspaper,
-  BarChart3, MessageSquare, RefreshCw, Loader2, Filter,
-  Bell, Check, ExternalLink,
-} from "lucide-react"
+import { useAuth } from "@/lib/auth-context"
+import { useRole } from "@/lib/automation-hooks"
+import type { WatchSignal } from "@/lib/api"
+import { SignalFeed } from "@/components/signal-feed"
+import { ErrorState } from "@/components/states"
+import { Activity, RefreshCw, Loader2, Filter, Bell, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,38 +17,23 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 
-const SIGNAL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  hiring: Users,
-  funding: TrendingUp,
-  tech_change: Code,
-  website_change: Globe,
-  news: Newspaper,
-  growth: BarChart3,
-  social_activity: MessageSquare,
+interface SignalPage {
+  signals: WatchSignal[]
+  counts: { unread: number; total: number }
+  has_more?: boolean
+  next_cursor?: string | null
+  signal_types?: Record<string, string>
 }
 
-const SIGNAL_COLORS: Record<string, string> = {
-  hiring: "text-blue-400 bg-blue-400/10",
-  funding: "text-emerald-400 bg-emerald-400/10",
-  tech_change: "text-purple-400 bg-purple-400/10",
-  website_change: "text-amber-400 bg-amber-400/10",
-  news: "text-rose-400 bg-rose-400/10",
-  growth: "text-sky-400 bg-sky-400/10",
-  social_activity: "text-indigo-400 bg-indigo-400/10",
+const defaultTypes = {
+  hiring: "Hiring", funding: "Funding", tech_change: "Tech Change", website_change: "Website Update",
+  news: "News Mention", growth: "Growth Signal", job_change: "Job Change", social_activity: "Social Activity",
 }
 
-interface Signal {
-  id: string
-  lead_id: number
-  company: string
-  signal_type: string
-  title: string
-  description: string
-  source: string
-  source_url: string
-  weight: number
-  created_at: number
-  read: boolean
+async function request<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch("/api/signals" + path, init)
+  if (!response.ok) throw new Error(response.status === 403 ? "You don’t have permission for this action." : "Signal request failed. Please try again.")
+  return response.json()
 }
 
 interface SignalAnalytics {
@@ -55,7 +42,7 @@ interface SignalAnalytics {
   trend: { date: string; count: number; weight: number }[]
   by_type: { signal_type: string; count: number; weight: number }[]
   by_source: { source: string; count: number }[]
-  top_accounts: { lead_id: number; company: string; count: number; weight: number }[]
+  top_accounts: { lead_id: number | null; company: string; count: number; weight: number }[]
 }
 
 interface SignalSource {
@@ -65,146 +52,170 @@ interface SignalSource {
 }
 
 export default function SignalsPage() {
-  const [signals, setSignals] = useState<Signal[]>([])
-  const [counts, setCounts] = useState<Record<string, number>>({})
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [scanning, setScanning] = useState(false)
+  const { activeWorkspaceId, user } = useAuth()
+  const { canEdit } = useRole()
+  const client = useQueryClient()
+  const canScan = user?.is_admin || user?.role === "admin" || user?.role === "superadmin"
   const [filter, setFilter] = useState("all")
-  const [analytics, setAnalytics] = useState<SignalAnalytics | null>(null)
   const [period, setPeriod] = useState("30")
-  const [sources, setSources] = useState<SignalSource[]>([])
-
-  const fetchSignals = async (cursor?: string) => {
-    if (cursor) setLoadingMore(true)
-    try {
+  const feed = useInfiniteQuery({
+    queryKey: ["signals", activeWorkspaceId, "feed", filter],
+    initialPageParam: undefined as string | number | undefined,
+    queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "50" })
       if (filter !== "all") params.set("signal_type", filter)
-      if (cursor) params.set("cursor", cursor)
-      const res = await fetch(`/api/signals?${params}`)
-      if (!res.ok) throw new Error("Could not load signals")
-      const data = await res.json()
-      const incoming: Signal[] = data.signals || []
-      setSignals(current => cursor
-        ? [...current, ...incoming.filter(signal => !current.some(item => item.id === signal.id))]
-        : incoming)
-      setCounts(data.counts || {})
-      setNextCursor(data.next_cursor || null)
-    } catch { /* ignore */ }
-    setLoading(false)
-    setLoadingMore(false)
-  }
-
-  useEffect(() => { fetchSignals() }, [filter])
-  useEffect(() => {
-    fetch("/api/signals/sources").then(response => response.ok ? response.json() : Promise.reject()).then(data => setSources(data.sources || [])).catch(() => setSources([]))
-  }, [])
-  useEffect(() => {
-    fetch(`/api/signals/analytics?days=${period}`).then(response => response.ok ? response.json() : Promise.reject()).then(setAnalytics).catch(() => {})
-  }, [period, signals.length])
-
-  const runScan = async () => {
-    setScanning(true)
-    try {
-      const res = await fetch("/api/signals/scan", { method: "POST" })
-      const data = await res.json()
-      if (data.status === "started") {
-        toast.success("Signal scan started — checking job boards for new signals…")
-        setTimeout(() => fetchSignals(), 8000)
-      } else {
-        toast.success(`Scan complete: ${data.signals_found ?? 0} signals found`)
-        fetchSignals()
+      if (typeof pageParam === "number") params.set("offset", String(pageParam))
+      else if (pageParam) params.set("cursor", pageParam)
+      const page = await request<SignalPage>("?" + params, { signal })
+      if (!Array.isArray(page?.signals) || page.signals.some(item => !item?.id) || !Number.isFinite(page.counts?.total) || !Number.isFinite(page.counts?.unread)) {
+        throw new Error("Invalid signals response")
       }
-    } catch {
-      toast.error("Scan failed")
-    }
-    setScanning(false)
+      return page
+    },
+    getNextPageParam: (page, pages, _param, params) => {
+      if (!page.signals.length || page.has_more === false) return undefined
+      // A cursor built from a missing timestamp is rejected by the signals API.
+      if (page.next_cursor && page.signals.at(-1)?.created_at != null) {
+        return params.includes(page.next_cursor) ? undefined : page.next_cursor
+      }
+      if (page.has_more) return pages.reduce((count, entry) => count + entry.signals.length, 0)
+      return undefined
+    },
+    retry: false,
+  })
+  const byId = new Map<string, WatchSignal>()
+  for (const page of feed.data?.pages ?? []) {
+    for (const item of page.signals) byId.set(item.id, item)
   }
+  const signals = [...byId.values()]
+  const counts = feed.data?.pages.at(-1)?.counts
+  const types = feed.data?.pages[0].signal_types ?? defaultTypes
+  const unread = signals.filter(item => !item.read).map(item => item.id)
+  const sourcesQuery = useQuery({
+    queryKey: ["signals", activeWorkspaceId, "sources"],
+    queryFn: ({ signal }) => request<{ sources: SignalSource[] }>("/sources", { signal }),
+    retry: false,
+  })
+  const sources = Array.isArray(sourcesQuery.data?.sources) ? sourcesQuery.data.sources : []
+  const trends = useQuery({
+    queryKey: ["signals", activeWorkspaceId, "analytics", period],
+    queryFn: async ({ signal }) => {
+      const data = await request<SignalAnalytics>("/analytics?days=" + period, { signal })
+      if (!data?.summary || ![data.summary.total, data.summary.weighted_score, data.summary.active_accounts].every(Number.isFinite) || !Array.isArray(data.by_type) || !Array.isArray(data.trend) || !Array.isArray(data.top_accounts)) {
+        throw new Error("Invalid signal trends response")
+      }
+      return data
+    },
+    retry: false,
+  })
+  const analytics = trends.data
+  const scan = useMutation({
+    mutationFn: async () => {
+      const data = await request<{ status: string }>("/scan", { method: "POST" })
+      if (data?.status !== "started") throw new Error("Could not confirm the scan started.")
+    },
+    onSuccess: () => toast.success("Signal scan started"),
+    onError: () => toast.error("Could not start the signal scan. Check your access and try again."),
+  })
+  useEffect(() => {
+    if (!scan.isSuccess) return
+    const timer = window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: ["signals", activeWorkspaceId] })
+      void client.invalidateQueries({ queryKey: ["notifications", activeWorkspaceId] })
+    }, 8000)
+    return () => window.clearTimeout(timer)
+  }, [scan.isSuccess, scan.submittedAt, activeWorkspaceId, client])
 
-  const markAllRead = async () => {
-    const unread = signals.filter(s => !s.read).map(s => s.id)
-    if (unread.length === 0) return
-    await fetch("/api/signals/mark-read", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ signal_ids: unread }),
-    })
-    toast.success("All marked as read")
-    fetchSignals()
-  }
-
-  const formatTime = (ts: number) => {
-    const d = new Date(ts * 1000)
-    const now = Date.now()
-    const diff = now - d.getTime()
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`
-    return d.toLocaleDateString()
-  }
+  const markRead = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const data = await request<{ status: string }>("/mark-read", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signal_ids: ids }),
+      })
+      if (data?.status !== "ok") throw new Error("Could not confirm the update.")
+    },
+    onSuccess: async (_, ids) => {
+      toast.success(ids.length === 1 ? "1 signal marked as read" : ids.length + " signals marked as read")
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["signals", activeWorkspaceId, "feed"] }),
+        client.invalidateQueries({ queryKey: ["notifications", activeWorkspaceId] }),
+      ])
+    },
+    onError: () => toast.error("Could not mark signals as read. Try again."),
+  })
 
   return (
-    <div className="flex flex-col">
+    <div className="mx-auto w-full max-w-5xl px-1 sm:px-6 py-3">
       <PageHeader
-        title="Signal Monitor"
+        title="Signals"
         actions={
           <>
-            <Button variant="outline" onClick={markAllRead}>
-              <Check /> Mark all read
-            </Button>
-            <Button onClick={runScan} disabled={scanning}>
-              {scanning ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Scan Now
-            </Button>
+            {canEdit && unread.length > 0 && <Button variant="ghost" aria-label={`Mark read (${unread.length})`} title="Mark loaded signals as read" disabled={!unread.length || markRead.isPending || feed.isFetching}
+              onClick={() => markRead.mutate(unread)}>
+              <Check /> <span className="hidden sm:inline">Mark read</span>
+            </Button>}
+            {canScan && <Button aria-label="Scan Now" onClick={() => scan.mutate()} disabled={scan.isPending}>
+              {scan.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+              Scan
+            </Button>}
           </>
         }
       />
       <div className="flex flex-col gap-3 p-4">
-      {!!sources.length && <SectionDisclosure label="Signal sources"><div className="flex flex-wrap items-center gap-2">{sources.map(source => <Badge key={source.id} variant={source.maturity === "supported" ? "default" : "secondary"} title={source.signal_types.join(", ")}>{source.id.replaceAll("_", " ")} · {source.maturity}</Badge>)}</div></SectionDisclosure>}
+      {!!sources.length && <SectionDisclosure label="Signal sources"><div className="flex flex-wrap items-center gap-2">{sources.map(source => <Badge key={source.id} variant={source.maturity === "supported" ? "default" : "secondary"} title={source.signal_types?.join(", ")}>{source.id.replaceAll("_", " ")} · {source.maturity}</Badge>)}</div></SectionDisclosure>}
 
-      {analytics && <div className="space-y-3">
-        <div className="flex items-center justify-between"><div><h2 className="text-sm font-medium">Signal momentum</h2></div><Select value={period} onValueChange={value => setPeriod(value || "30")}><SelectTrigger aria-label="Signal history period" className="h-8 w-28 text-xs"><SelectValue>{period} days</SelectValue></SelectTrigger><SelectContent><SelectItem value="7">7 days</SelectItem><SelectItem value="30">30 days</SelectItem><SelectItem value="90">90 days</SelectItem></SelectContent></Select></div>
+      <SectionDisclosure label="Signal trends">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><div><h2 className="text-sm font-medium">Momentum</h2></div><Select value={period} onValueChange={value => setPeriod(value || "30")}><SelectTrigger aria-label="Signal history period" className="h-8 w-28 text-xs"><SelectValue>{period} days</SelectValue></SelectTrigger><SelectContent><SelectItem value="7">7 days</SelectItem><SelectItem value="30">30 days</SelectItem><SelectItem value="90">90 days</SelectItem></SelectContent></Select></div>
+        {trends.isError ? (
+          <div role="alert" className="text-sm">Signal trends are unavailable. <Button variant="outline" size="sm" disabled={trends.isFetching} onClick={() => void trends.refetch()}>Retry trends</Button></div>
+        ) : !analytics ? (
+          <p role="status" className="text-xs text-muted-foreground">Loading signal trends…</p>
+        ) : <>
         {(analytics.summary.total > 0 || analytics.summary.momentum_pct !== null || analytics.by_type.length > 0 || analytics.trend.some(day => day.count || day.weight)) && <>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{[
           ["Signals", analytics.summary.total.toLocaleString()], ["Weighted intent", analytics.summary.weighted_score.toLocaleString()], ["Active accounts", analytics.summary.active_accounts.toLocaleString()], ["Momentum", analytics.summary.momentum_pct === null ? "New" : `${analytics.summary.momentum_pct >= 0 ? "+" : ""}${analytics.summary.momentum_pct}%`],
-        ].map(([label, value]) => <Card key={label}><CardContent className="p-3"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></CardContent></Card>)}</div>
+        ].map(([label, value]) => <Card key={label}><CardContent className="p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></CardContent></Card>)}</div>
         <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
           <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Daily weighted intent</CardTitle></CardHeader><CardContent className="h-48 p-2"><ResponsiveContainer width="100%" height="100%"><AreaChart data={analytics.trend}><defs><linearGradient id="signalWeight" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.25}/><stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2}/><XAxis dataKey="date" tickFormatter={value => value.slice(5)} tick={{ fontSize: 10 }} minTickGap={24}/><YAxis tick={{ fontSize: 10 }} width={28}/><Tooltip /><Area type="monotone" dataKey="weight" stroke="var(--muted-foreground)" fill="url(#signalWeight)" /></AreaChart></ResponsiveContainer></CardContent></Card>
           <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Intent by type</CardTitle></CardHeader><CardContent className="h-48 p-2"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.by_type} layout="vertical"><XAxis type="number" hide/><YAxis type="category" dataKey="signal_type" width={85} tick={{ fontSize: 10 }}/><Tooltip /><Bar dataKey="weight" fill="var(--muted-foreground)" fillOpacity={0.45} radius={[0, 3, 3, 0]} /></BarChart></ResponsiveContainer></CardContent></Card>
         </div>
         </>}
-        {!!analytics.top_accounts.length && <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Accounts with rising intent</CardTitle></CardHeader><CardContent className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">{analytics.top_accounts.slice(0, 5).map((account, index) => <a key={account.lead_id} href={`/leads/${account.lead_id}`} className="rounded-md border p-2 hover:bg-muted/50"><p className="truncate text-xs font-medium">{index + 1}. {account.company}</p><p className="mt-1 text-xs text-muted-foreground">{account.count} signals · {account.weight} intent</p></a>)}</CardContent></Card>}
-      </div>}
+        {!analytics.summary.total && <p className="text-xs text-muted-foreground">No signals in this period.</p>}
+        {!!analytics.top_accounts.length && <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Accounts with rising intent</CardTitle></CardHeader><CardContent className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">{analytics.top_accounts.slice(0, 5).map((account, index) => <a key={account.lead_id ?? index} href={account.lead_id ? `/leads/${account.lead_id}` : undefined} className="rounded-md border p-2 hover:bg-muted/50"><p className="truncate text-xs font-medium">{index + 1}. {account.company}</p><p className="mt-1 text-xs text-muted-foreground">{account.count} signals · {account.weight} intent</p></a>)}</CardContent></Card>}
+        </>}
+      </div>
+      </SectionDisclosure>
 
       {/* Stats */}
-      <div className="flex items-center gap-3 text-xs">
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        {counts && <>
         <span className="flex items-center gap-1.5 text-muted-foreground">
           <Bell className="size-3" />
-          <span className="font-medium text-foreground">{counts.unread || 0}</span> unread
+          <span className="font-medium text-foreground">{counts.unread}</span> unread
         </span>
-        <span className="text-muted-foreground">
-          {counts.total || 0} total signals
+        <span className="sr-only">
+          {counts.total} {counts.total === 1 ? "signal" : "signals"}{filter !== "all" && " across all types"}
         </span>
+        </>}
         <div className="ml-auto">
           <Select value={filter} onValueChange={(v) => setFilter(v ?? "all")}>
             <SelectTrigger aria-label="Signal type" className="w-[140px] h-8 text-xs">
               <Filter className="size-3 mr-1" />
-              <SelectValue>{filter==="all"?"All types":filter.replaceAll("_"," ")}</SelectValue>
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="hiring">Hiring</SelectItem>
-              <SelectItem value="funding">Funding</SelectItem>
-              <SelectItem value="tech_change">Tech Change</SelectItem>
-              <SelectItem value="growth">Growth</SelectItem>
-              <SelectItem value="news">News</SelectItem>
+              {Object.entries(types).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
       </div>
 
       {/* Signal Feed */}
-      {loading ? (
+      {feed.isError && !signals.length ? (
+        <ErrorState error={feed.error} onRetry={() => feed.refetch()} />
+      ) : feed.isPending ? (
         <div className="text-sm text-muted-foreground py-8 text-center">Loading signals...</div>
       ) : signals.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -214,71 +225,18 @@ export default function SignalsPage() {
         </div>
       ) : (
         <div className="space-y-1.5">
-          {signals.map(signal => {
-            const Icon = SIGNAL_ICONS[signal.signal_type] || Activity
-            const colorClass = SIGNAL_COLORS[signal.signal_type] || "text-muted-foreground bg-muted"
-            return (
-              <div
-                key={signal.id}
-                className={`flex items-start gap-3 px-3 py-2.5 rounded-lg border transition-colors ${
-                  signal.read ? "opacity-60" : "border-border/50"
-                }`}
-              >
-                <div className={`size-7 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${colorClass}`}>
-                  <Icon className="size-3.5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium">{signal.title}</span>
-                    {!signal.read && (
-                      <span className="size-1.5 rounded-full bg-blue-400 shrink-0" />
-                    )}
-                  </div>
-                  {signal.description && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {signal.description}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                    <span>{signal.company}</span>
-                    <span>{signal.source}</span>
-                    {signal.source_url && (
-                      <a
-                        href={signal.source_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-0.5 hover:underline"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <ExternalLink className="size-2.5" /> Source
-                      </a>
-                    )}
-                    <span className="ml-auto">{formatTime(signal.created_at)}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {Array.from({ length: Math.min(5, Math.ceil(signal.weight / 2)) }).map((_, i) => (
-                    <span
-                      key={i}
-                      className={`size-1 rounded-full ${
-                        i < Math.ceil(signal.weight / 2) ? "bg-amber-400" : "bg-muted"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-          {nextCursor && (
+          <SignalFeed signals={signals} />
+          {feed.isError && <p role="alert" className="text-sm">Could not refresh the signal feed. Showing previously loaded signals.</p>}
+          {(feed.hasNextPage || feed.isError) && (
             <div className="flex justify-center pt-3">
               <Button
                 size="sm"
                 variant="outline"
-                disabled={loadingMore}
-                onClick={() => fetchSignals(nextCursor)}
+                disabled={feed.isFetching || markRead.isPending}
+                onClick={() => feed.isError && !feed.isFetchNextPageError ? void feed.refetch() : void feed.fetchNextPage()}
               >
-                {loadingMore && <Loader2 className="mr-1 size-3 animate-spin" />}
-                Load more signals
+                {feed.isFetching && <Loader2 className="mr-1 size-3 animate-spin" />}
+                {feed.isError ? "Try again" : "Load more signals"}
               </Button>
             </div>
           )}

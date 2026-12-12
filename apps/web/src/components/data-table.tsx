@@ -60,6 +60,8 @@ interface DataTableProps<TData extends RowData> {
   data: TData[]
   searchKey?: string
   searchPlaceholder?: string
+  toolbarActions?: React.ReactNode
+  emptyState?: React.ReactNode
   onRowClick?: (row: TData) => void
   pageSize?: number
   enableVirtualization?: boolean
@@ -76,6 +78,8 @@ export function DataTable<TData extends RowData>({
   data,
   searchKey,
   searchPlaceholder = "Search...",
+  toolbarActions,
+  emptyState,
   onRowClick,
   pageSize = 500,
   enableVirtualization = true,
@@ -126,7 +130,7 @@ export function DataTable<TData extends RowData>({
             <Checkbox
               checked={row.getIsSelected()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
-              aria-label="Select row"
+              aria-label={`Select row ${row.index + 1}`}
               className="translate-y-[2px]"
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             />
@@ -147,7 +151,14 @@ export function DataTable<TData extends RowData>({
     // every row through, matching v8 without a pagination row model.
     manualPagination: enableVirtualization,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onColumnFiltersChange: updater => {
+      setColumnFilters(updater)
+      // Selection belongs to one filter scope. Never enrich hidden rows.
+      if (Object.keys(rowSelection).length) {
+        setRowSelection({})
+        onSelectionChange?.([])
+      }
+    },
     onColumnVisibilityChange: (updater) => {
       setColumnVisibility((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater
@@ -196,13 +207,14 @@ export function DataTable<TData extends RowData>({
   const selectedCount = table.getFilteredSelectedRowModel().rows.length
 
   return (
-    <div className="flex flex-col gap-2 h-full">
+    <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="flex items-center gap-2">
+      <div className="workbench-toolbar !py-3">
         {searchKey && (
-          <div className="relative max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+          <div className="workbench-search max-sm:flex-[1_0_100%]">
+            <Search aria-hidden="true" />
             <Input
+              aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
               value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ""}
               onChange={(event) =>
@@ -212,21 +224,11 @@ export function DataTable<TData extends RowData>({
             />
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          {selectedCount > 0 && (
-            <div className="text-xs font-medium">
-              {selectedCount} selected
-            </div>
-          )}
-          <div className="text-xs text-muted-foreground">
-            {table.getFilteredRowModel().rows.length} rows
-          </div>
+        <div className="flex flex-wrap items-center gap-1 flex-1 max-sm:basis-full">
+          {toolbarActions}
           <DropdownMenu>
-            <DropdownMenuTrigger>
-              <span className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-sm font-medium shadow-xs hover:bg-accent hover:text-accent-foreground transition-colors">
-                <Columns3 className="size-4" />
-                Columns
-              </span>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Columns" title="Columns" />}>
+              <Columns3 aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {table
@@ -315,7 +317,7 @@ export function DataTable<TData extends RowData>({
             ) : (
               <TableRow>
                 <TableCell colSpan={allColumns.length} className="h-24 text-center text-muted-foreground">
-                  No results.
+                  {emptyState ?? "No results."}
                 </TableCell>
               </TableRow>
             )}
@@ -324,15 +326,12 @@ export function DataTable<TData extends RowData>({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between shrink-0 py-1">
+      <div className="flex items-center justify-between shrink-0 py-1 px-[var(--gtm-content-inset)]">
         <div className="text-xs text-muted-foreground">
           {selectedCount > 0 && (
             <>{selectedCount} of{" "}</>
           )}
-          {table.getFilteredRowModel().rows.length} row(s)
-          {enableVirtualization && rows.length > 100 && (
-            <span className="ml-2 text-muted-foreground/60">· virtualized</span>
-          )}
+          {table.getFilteredRowModel().rows.length} {table.getFilteredRowModel().rows.length === 1 ? "row" : "rows"}
         </div>
         {!enableVirtualization && (
           <div className="flex items-center gap-2">

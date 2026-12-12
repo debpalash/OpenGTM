@@ -57,7 +57,7 @@ export function ConditionFieldPicker({
           fields.map((f) => (
             <DropdownMenuItem
               key={f.id}
-              onSelect={() => onInsert(`{${f.name}}`)}
+              onClick={() => onInsert(`{${f.name}}`)}
             >
               {f.name}
             </DropdownMenuItem>

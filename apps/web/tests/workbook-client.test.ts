@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { fetchWorkbookCost, setWorkbookBudget } from "../src/lib/workbook-api"
+import { exportWorkbookCsv, fetchWorkbookCost, setWorkbookBudget } from "../src/lib/workbook-api"
 import { createWorkbook, fetchWorkbooks, fetchRunEstimate, runWorkbook, stopWorkbook } from "../src/lib/workbook-api"
 import { createWorkbookFromTemplate, fetchWorkbookTemplates } from "../src/lib/workbook-templates-api"
 import { fetchWorkbookViews, createWorkbookView, updateWorkbookView, saveWorkbookColumnWidth, saveWorkbookColumnOrder } from "../src/lib/workbook-api"
@@ -31,6 +31,36 @@ test("column deletion requires exact confirmation and validates removal receipt"
 function respond(payload: unknown, status = 200) {
   globalThis.fetch = (async () => Response.json(payload, { status })) as typeof fetch
 }
+
+test("CSV exports retain explicit IDs, saved view and search, and never widen empty selections", async () => {
+  const calls: string[] = []
+  globalThis.fetch = (async url => {
+    calls.push(String(url))
+    return new Response("Name\nAda", { headers: { "Content-Type": "text/csv; charset=utf-8" } })
+  }) as typeof fetch
+  for (const ids of [[], [-2], [0], [1.5], [Number.MAX_SAFE_INTEGER + 1], Array.from({length: 1001}, (_, i) => i + 1)]) {
+    await expect(exportWorkbookCsv("book", null, "", ids)).rejects.toThrow()
+  }
+  expect(calls).toHaveLength(0)
+  await exportWorkbookCsv("book/one", "saved & recent", " Ada + Ben ", [4, 1002])
+  expect(calls[0]).toEndWith("/book%2Fone/export.csv?view_id=saved+%26+recent&search=Ada+%2B+Ben&row_ids=4&row_ids=1002")
+  await exportWorkbookCsv("book")
+  expect(calls[1]).toEndWith("/book/export.csv")
+  respond({ error: "wrong response" })
+  await expect(exportWorkbookCsv("book")).rejects.toThrow("CSV file")
+})
+
+test("run estimates reject malformed column charges before review", async () => {
+  const column = { column: "email", paid_providers: ["lookup"], best_usd: 0.01, worst_usd: 0.02 }
+  const estimate = { rows: 2, best_usd: 0.01, worst_usd: 0.02, breakdown: [column], note: "Catalog" }
+  respond(estimate)
+  expect(await fetchRunEstimate("book")).toEqual(estimate)
+  for (const bad of [null, {}, { ...column, paid_providers: null }, { ...column, unknown_providers: [42] },
+    { ...column, worst_usd: 0 }, { ...column, best_usd: "0.01" }, { ...column, column: " " }]) {
+    respond({ ...estimate, breakdown: [bad] })
+    await expect(fetchRunEstimate("book")).rejects.toThrow("invalid run estimate")
+  }
+})
 
 test("column settings send only changed/expected fields and validate the receipt", async () => {
   const changes = { tools: [], reactive: false, policy: { max_steps: 0, max_cost_usd: 0 } }

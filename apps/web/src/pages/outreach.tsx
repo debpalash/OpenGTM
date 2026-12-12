@@ -12,6 +12,7 @@ import { copyText } from "@/lib/insecure-context"
 //  - Stats grid covers every per-status key; detail has Steps | Sends log |
 //    Suppressions tabs; auto-paused banner + Resume; 400/403 detail surfaced.
 
+import { SectionDisclosure } from "@/components/section-disclosure"
 import { PageHeader } from "@/design-system/patterns/workbench"
 import { useMemo, useState } from "react"
 import { getActiveWorkspace } from "@/lib/auth"
@@ -20,6 +21,7 @@ import { draftScope, draftStore, useConnectivity } from "@/lib/offline"
 import { emailParagraph, plainDraftBody, type LocalDraft } from "@/lib/offline/outreach-drafts"
 import { refreshedLabel } from "@/lib/offline/query-persistence"
 import { SequenceDraftEditor } from "@/features/outreach/sequence-draft-editor"
+import { deliveryError, MAX_DAILY_LIMIT, MAX_DELAY_HOURS, MAX_STEPS, stepError } from "@/features/outreach/sequence-validation"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { fetchSharedRecord } from "@/lib/records"
@@ -29,7 +31,7 @@ import { toast } from "@/lib/notify"
 import {
   Send, Plus, Play, Pause, Trash2, MoreHorizontal, Clock,
   Mail, Users, Loader2, ChevronRight, Zap,
-  XCircle, Timer, Hash, CheckCircle2, AlertCircle, AlertTriangle,
+  XCircle, Timer, CheckCircle2, AlertCircle, AlertTriangle,
   Settings as SettingsIcon, Info, Ban, FileText, ShieldCheck, Copy,
   ExternalLink,
 } from "lucide-react"
@@ -65,7 +67,7 @@ import type {
 } from "@/lib/api"
 import { ApiError } from "@/lib/api"
 
-const OFFLINE_ACTIONS = "Activating, sending and enrolling need a connection. They are available again when you are back online."
+const OFFLINE_ACTIONS = "Activating, sending and enrolling need a connection."
 
 /** The device's unsaved-draft scope for the signed-in account and workspace. */
 function useDraftScope() {
@@ -141,23 +143,20 @@ export default function OutreachPage() {
         title="Outreach"
         actions={
           <>
-          {!draftId && smtpStatus && (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
-                smtpStatus.configured
-                  ? "border-border bg-[var(--gtm-success-surface)] text-[var(--gtm-success)]"
-                  : "border-border bg-[var(--gtm-warning-surface)] text-[var(--gtm-warning)]"
-              }`}
-            >
-              {smtpStatus.configured ? (
-                <CheckCircle2 className="size-3" />
-              ) : (
-                <AlertCircle className="size-3" />
-              )}
-              {smtpStatus.configured ? `SMTP: ${smtpStatus.email}` : "SMTP not configured"}
-            </span>
+          {!draftId && view === "list" && smtpStatus && (
+            smtpStatus.configured ? (
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--gtm-success)]" />
+                <span className="truncate">{smtpStatus.email || "SMTP ready"}</span>
+              </span>
+            ) : (
+              <Link className="flex items-center gap-1.5 py-2 text-xs text-[var(--gtm-warning)] hover:underline" to="/settings?tab=email">
+                <AlertCircle aria-hidden="true" className="size-3.5" />
+                Set up SMTP
+              </Link>
+            )
           )}
-          {!draftId && view === "list" && (
+          {!draftId && view === "list" && rows.length > 0 && (
             <Gate need="admin">
               <Button
                 variant="outline"
@@ -165,7 +164,7 @@ export default function OutreachPage() {
                 title={online ? undefined : "Creating a sequence needs a connection."}
                 onClick={() => { setBrief(undefined); setView("create") }}
               >
-                <Plus /> New Sequence
+                <Plus /> New sequence
               </Button>
             </Gate>
           )}
@@ -174,19 +173,10 @@ export default function OutreachPage() {
       />
       <div className="flex flex-col gap-3 p-4">
       {/* Member banner — enroll-yes / activate-no asymmetry (spec §6) */}
-      {!draftId && !canAdmin && !isOwner && (
+      {!draftId && !roleLoading && !canAdmin && !isOwner && (
         <div className="flex items-start gap-2 rounded-md border border-sky-400/20 bg-sky-400/5 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
           <Info className="mt-0.5 size-3.5 shrink-0" />
-          <span>You can view and enroll leads; activating/sending requires the admin role.</span>
-        </div>
-      )}
-
-      {/* Stats bar */}
-      {!draftId && view === "list" && rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Hash className="size-3" /> {rows.length} sequences
-          </span>
+          <span>You can enroll leads. Only admins can activate or send.</span>
         </div>
       )}
 
@@ -199,12 +189,9 @@ export default function OutreachPage() {
         <div className="space-y-4">
           <GroundedDraftList onOpen={openDraft} />
           <section aria-labelledby="sequences-heading" className="space-y-3">
-            <div>
-              <h2 id="sequences-heading" className="text-sm font-medium">Sequences</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Scheduled email programs with consent and delivery controls.
-              </p>
-            </div>
+            <h2 id="sequences-heading" className={rows.length ? "text-sm font-medium" : "sr-only"}>
+              Sequences{rows.length > 0 && <span className="ml-2 text-muted-foreground">{rows.length}</span>}
+            </h2>
             <SequenceList
               rows={rows}
               unavailable={!online && !sequences.data}
@@ -254,19 +241,14 @@ function GroundedDraftList({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <section aria-labelledby="grounded-drafts-heading" className="space-y-3">
-      <div>
-        <h2 id="grounded-drafts-heading" className="text-sm font-medium">Grounded drafts</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Draft-only messages tied to an exact saved contact and public evidence.
-        </p>
-      </div>
-      <div className="space-y-2">
+      <h2 id="grounded-drafts-heading" className="text-sm font-medium">Drafts <span className="ml-1 text-muted-foreground">{rows.length}</span></h2>
+      <div className="divide-y divide-border">
         {rows.map((draft) => (
           <button
             key={draft.id}
             type="button"
             onClick={() => onOpen(draft.id)}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full cursor-pointer items-center gap-3 px-2 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <FileText aria-hidden="true" className="size-4" />
@@ -274,7 +256,6 @@ function GroundedDraftList({ onOpen }: { onOpen: (id: string) => void }) {
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-sm font-medium">{draft.subject}</span>
-                <Badge variant="secondary" className="text-xs">Draft only</Badge>
               </span>
               <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                 {draft.person_name} · {draft.to_email}
@@ -305,7 +286,7 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
 
   const copyDraft = async () => {
     try {
-      await copyText(`Subject: ${row.subject}\n\n${row.body_text}`)
+      if (!await copyText(`Subject: ${row.subject}\n\n${row.body_text}`)) return toast.error("Could not copy the draft")
       setCopied(true)
       toast.success("Draft copied")
       window.setTimeout(() => setCopied(false), 2000)
@@ -346,9 +327,7 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
               <span className="text-muted-foreground">To</span>
               <span className="min-w-0 break-words font-medium">{row.person_name} &lt;{row.to_email}&gt;</span>
               <span className="text-muted-foreground">Role</span>
-              <span>{row.title || "Partnerships"} at {row.company}</span>
-              <span className="text-muted-foreground">Subject</span>
-              <span className="font-medium">{row.subject}</span>
+              <span>{row.title ? row.title + " at " : ""}{row.company}</span>
             </div>
           </CardHeader>
           <Separator />
@@ -365,7 +344,7 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
               <ShieldCheck aria-hidden="true" className="size-4 text-primary" /> Evidence check
             </CardTitle>
             <p className="text-xs leading-5 text-muted-foreground">
-              {personalized.length} personalized line{personalized.length === 1 ? "" : "s"} backed by {sources.length} saved public source{sources.length === 1 ? "" : "s"}.
+              {personalized.length} personalized {personalized.length === 1 ? "line" : "lines"} · {sources.length} {sources.length === 1 ? "source" : "sources"}
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -450,8 +429,7 @@ function SequenceList({
   if (isLoading) return <Loading rows={4} />
   if (isError) return <ErrorState error={error} onRetry={onRetry} />
   if (unavailable) {
-    return <Empty icon={Mail} title="Sequences are not available offline yet"
-      description="They were not loaded on this device before the connection was lost. They appear here once you are back online." />
+    return <Empty icon={Mail} title="Reconnect to load sequences" />
   }
   if (rows.length === 0) {
     return (
@@ -461,7 +439,7 @@ function SequenceList({
         action={
           <Gate need="admin">
             <Button size="sm" onClick={onCreate} disabled={!online} className="gap-1">
-              <Plus className="size-3.5" /> Create Sequence
+              <Plus className="size-3.5" /> New sequence
             </Button>
           </Gate>
         }
@@ -471,56 +449,40 @@ function SequenceList({
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="divide-y divide-border">
         {rows.map((seq) => (
-          <div
-            key={seq.id}
-            className="group flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/30"
-            onClick={() => onOpen(seq.id)}
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium">{seq.name}</span>
-                <StatusDot status={seq.status} />
-                {unsaved.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
-                {seq.auto_paused && (
-                  <Badge variant="secondary" className="gap-1 text-xs text-amber-400">
-                    <AlertTriangle className="size-2.5" /> auto-paused
-                  </Badge>
-                )}
-              </div>
-              <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Clock className="size-3" /> {seq.steps.length} steps
-                </span>
-                {seq.consent_basis && (
-                  <span className="capitalize">{fmtConsent(seq.consent_basis)}</span>
-                )}
-              </div>
-            </div>
-
+          <div key={seq.id} className="flex items-center gap-2 px-2 hover:bg-muted/40">
+            <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left" onClick={() => onOpen(seq.id)}>
+              <span className="min-w-0 flex-1 basis-52 text-sm font-medium [overflow-wrap:anywhere]">{seq.name}</span>
+              {unsaved.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
+              <span className="text-xs text-muted-foreground">
+                {seq.steps.length} {seq.steps.length === 1 ? "step" : "steps"}
+                {seq.consent_basis && " · " + fmtConsent(seq.consent_basis)}
+              </span>
+              {seq.auto_paused ? (
+                <Badge variant="secondary" className="gap-1 text-xs text-[var(--gtm-warning)]">
+                  <AlertTriangle className="size-3" /> Auto-paused
+                </Badge>
+              ) : <StatusDot status={seq.status} />}
+            </button>
             <DropdownMenu>
-              <DropdownMenuTrigger onClick={(e) => e.stopPropagation()}>
-                <span className="rounded p-1 opacity-0 transition-colors hover:bg-muted group-hover:opacity-100">
-                  <MoreHorizontal className="size-4" />
-                </span>
+              <DropdownMenuTrigger render={
+                <Button variant="ghost" size="icon" aria-label={`Actions for ${seq.name}`} />
+              }>
+                <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onOpen(seq.id) }}>
-                  View details
-                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onOpen(seq.id)}>View details</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive"
                   disabled={!canAdmin || !online}
-                  onClick={(e) => { e.stopPropagation(); setConfirmDelete(seq) }}
+                  onClick={() => setConfirmDelete(seq)}
                 >
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            <ChevronRight className="size-4 text-muted-foreground/30" />
           </div>
         ))}
       </div>
@@ -634,18 +596,11 @@ function SequenceCreator({
   }
 
   const handleCreate = () => {
-    if (steps.some((s) => !s.subject.trim() || !s.body_html.trim())) {
-      return toast.error("All steps need a subject and body")
-    }
+    if (brief && brief.workspace !== getActiveWorkspace()) return toast.error("Open the company in its original workspace")
+    const error = stepError(steps) ?? deliveryError(dailyLimit, windowStart, windowEnd)
+    if (error) return toast.error(error)
     if (!name.trim()) return toast.error("Enter a sequence name")
     if (!brief && !consentBasis) return toast.error("Choose a consent basis")
-    const dl = parseInt(dailyLimit) || 0
-    if (dl <= 0) return toast.error("Daily limit must be greater than 0")
-    const ws = parseInt(windowStart)
-    const we = parseInt(windowEnd)
-    if (!(ws >= 0 && ws < we && we <= 24)) {
-      return toast.error("Send window must satisfy 0 ≤ start < end ≤ 24")
-    }
     create.mutate({
       name: name.trim(),
       description: description.trim(),
@@ -654,9 +609,9 @@ function SequenceCreator({
         ...step,
         body_html: emailParagraph(step.body_html)
       })) : steps,
-      daily_limit: dl,
-      send_window_start: ws,
-      send_window_end: we,
+      daily_limit: Number(dailyLimit),
+      send_window_start: Number(windowStart),
+      send_window_end: Number(windowEnd),
       send_window_tz: tz.trim() || "UTC",
     })
   }
@@ -679,10 +634,12 @@ function SequenceCreator({
                     <Timer className="size-3" />
                     <Input
                       type="number"
+                      min={0}
+                      max={MAX_DELAY_HOURS}
                       aria-label={`Delay hours before step ${idx + 1}`}
                       value={step.delay_hours}
                       onChange={(e) =>
-                        updateStep(idx, "delay_hours", parseInt(e.target.value) || 0)
+                        updateStep(idx, "delay_hours", Number(e.target.value))
                       }
                       className="h-6 w-14 text-center text-xs"
                     />
@@ -710,7 +667,7 @@ function SequenceCreator({
               </Label>
               <Input
                 id={`step-subj-${idx}`}
-                placeholder="e.g. Quick question about {{company}}"
+                placeholder="A question for {{company}}"
                 value={step.subject}
                 onChange={(e) => updateStep(idx, "subject", e.target.value)}
                 className="text-xs"
@@ -722,7 +679,7 @@ function SequenceCreator({
               </Label>
               <Textarea
                 id={`step-body-${idx}`}
-                placeholder={"Hi {{name}},\n\nVariables: {{company}}, {{name}}, {{city}}, {{website}}"}
+                placeholder="Hi {{name}},"
                 value={step.body_html}
                 onChange={(e) => updateStep(idx, "body_html", e.target.value)}
                 className={brief ? "account-draft-body" : "min-h-[100px] font-mono text-xs"}
@@ -732,43 +689,39 @@ function SequenceCreator({
         </Card>
       ))}
 
+      <details className="text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer py-1">Personalization fields</summary>
+        <code className="block py-1">{"{{company}} {{name}} {{city}} {{website}}"}</code>
+      </details>
+
       <Button
         variant="outline"
         size="sm"
         onClick={addStep}
+        disabled={steps.length >= MAX_STEPS}
         className="h-8 w-full gap-1 border-dashed text-xs"
       >
-        <Plus className="size-3" /> Add follow-up step
+        <Plus className="size-3" /> Add follow-up
       </Button>
     </div>
   )
 
-  const settings = (
+  const basics = (
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5 sm:col-span-2">
+        <div className="space-y-1.5">
           <Label htmlFor="seq-name" className="text-xs">Sequence name</Label>
           <Input
             id="seq-name"
-            placeholder="e.g. Cold outreach — SaaS founders"
+            placeholder="SaaS founders"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="text-sm"
           />
         </div>
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="seq-desc" className="text-xs">Description</Label>
-          <Input
-            id="seq-desc"
-            placeholder="Optional internal note"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="text-xs"
-          />
-        </div>
         <div className="space-y-1.5">
           <Label htmlFor="seq-consent" className="text-xs">Consent basis</Label>
           <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
-            <SelectTrigger id="seq-consent" className="h-8 text-xs">
+            <SelectTrigger id="seq-consent" className="w-full">
               <SelectValue placeholder="Choose a consent basis" />
             </SelectTrigger>
             <SelectContent>
@@ -780,19 +733,35 @@ function SequenceCreator({
             </SelectContent>
           </Select>
         </div>
+      </div>
+  )
+
+  const delivery = (
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="seq-desc" className="text-xs">Description</Label>
+          <Input
+            id="seq-desc"
+            placeholder="Optional internal note"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="text-xs"
+          />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="seq-limit" className="text-xs">Daily limit</Label>
           <Input
             id="seq-limit"
             type="number"
             min={1}
+            max={MAX_DAILY_LIMIT}
             value={dailyLimit}
             onChange={(e) => setDailyLimit(e.target.value)}
             className="h-8 text-xs"
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="seq-ws" className="text-xs">Send window start (hr)</Label>
+          <Label htmlFor="seq-ws" className="text-xs">Start hour</Label>
           <Input
             id="seq-ws"
             type="number"
@@ -804,18 +773,18 @@ function SequenceCreator({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="seq-we" className="text-xs">Send window end (hr)</Label>
+          <Label htmlFor="seq-we" className="text-xs">End hour</Label>
           <Input
             id="seq-we"
             type="number"
             min={1}
-            max={24}
+            max={23}
             value={windowEnd}
             onChange={(e) => setWindowEnd(e.target.value)}
             className="h-8 text-xs"
           />
         </div>
-        <div className="space-y-1.5 sm:col-span-2">
+        <div className="space-y-1.5">
           <Label htmlFor="seq-tz" className="text-xs">Timezone</Label>
           <Input
             id="seq-tz"
@@ -829,7 +798,7 @@ function SequenceCreator({
   )
 
   return (
-    <div className={brief ? "account-draft-composer" : "max-w-2xl space-y-3"}>
+    <fieldset disabled={create.isPending} className={brief ? "account-draft-composer min-w-0" : "mx-auto w-full min-w-0 max-w-2xl space-y-4"}>
       {!brief?.companyId && <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>← Back</Button>
         <h2 className="text-sm font-medium">{brief ? "Draft outreach" : "New Sequence"}</h2>
@@ -844,15 +813,26 @@ function SequenceCreator({
           {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
         </div>
       </section>}
-      {brief && messageEditor}
+      {!brief && basics}
+      {messageEditor}
       {brief ? <details className="account-draft-delivery">
         <summary>Sequence settings</summary>
-        {settings}
-      </details> : settings}
-
-      {!brief && <Separator />}
-
-      {!brief && messageEditor}
+        {basics}
+        {delivery}
+      </details> : (
+        <SectionDisclosure label={
+          <span className="flex min-w-0 flex-wrap gap-x-3">
+            Delivery
+            <span className="text-muted-foreground [overflow-wrap:anywhere]">
+              {deliveryError(dailyLimit, windowStart, windowEnd)
+                ? "Check delivery settings"
+                : dailyLimit + "/day · " + windowStart + ":00–" + windowEnd + ":00 " + (tz.trim() || "UTC")}
+            </span>
+          </span>
+        }>
+          {delivery}
+        </SectionDisclosure>
+      )}
 
       <div className="flex items-center gap-2 pt-2">
         <Gate need="admin">
@@ -869,7 +849,7 @@ function SequenceCreator({
       </div>
       {!online && <p className="text-xs text-muted-foreground" role="status">Creating a sequence needs a connection. Keep this page open and save when you are back online.</p>}
       {brief && <p className="text-xs text-muted-foreground">Enroll recipients and start delivery separately after saving.</p>}
-    </div>
+    </fieldset>
   )
 }
 
@@ -976,14 +956,14 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
     <div className="max-w-3xl space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" onClick={onBack} className="h-7 text-xs">
             ← Back
           </Button>
-          <h2 className="text-sm font-medium">{seq.name}</h2>
+          <h2 className="text-sm font-medium [overflow-wrap:anywhere]">{seq.name}</h2>
           <StatusDot status={seq.status} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button size="sm" variant="outline"
             onClick={() => setEditing({ sequence: seq, restored: stored })}>Edit draft</Button>}
           <Gate need="admin">
@@ -1066,17 +1046,26 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {/* SMTP-not-configured hint for activation */}
       <SmtpStartHint force={startSmtpError} />
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
-        {STAT_CARDS.map(({ key, label }) => (
-          <div key={label} className="rounded-lg border px-3 py-2">
-            <div className="flex items-center gap-1.5">
-              <span className="text-lg font-semibold tabular-nums">{statValue(key)}</span>
-            </div>
-            <span className="text-xs text-muted-foreground">{label}</span>
+      {seq.stats && (seq.status !== "draft" || STAT_CARDS.some(({ key }) => statValue(key) > 0)) && (
+        <SectionDisclosure label={
+          <span className="flex flex-wrap gap-x-3">
+            Delivery
+            <span className="text-muted-foreground">{statValue("sent")} sent · {statValue("replied")} replied</span>
+            {!!(statValue("failed") + statValue("bounced")) && (
+              <span className="text-destructive">{statValue("failed")} failed · {statValue("bounced")} bounced</span>
+            )}
+          </span>
+        }>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
+            {STAT_CARDS.map(({ key, label }) => (
+              <div key={label}>
+                <div className="font-semibold tabular-nums">{statValue(key)}</div>
+                <span className="text-xs text-muted-foreground">{label}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </SectionDisclosure>
+      )}
 
       {/* Enroll row */}
       <div className="flex flex-wrap items-center gap-2">
@@ -1155,12 +1144,12 @@ function SmtpStartHint({ force }: { force?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-[var(--gtm-warning-surface)] px-3 py-2 text-xs text-[var(--gtm-warning)]">
       <span className="flex items-center gap-2">
-        <AlertCircle className="size-3.5" /> SMTP is not configured — activating will fail until you set it up.
+        <AlertCircle className="size-3.5" /> Activation requires SMTP.
       </span>
       <Button
         size="sm"
         variant="outline"
-        onClick={() => navigate("/settings")}
+        onClick={() => navigate("/settings?tab=email")}
         className="h-6 gap-1 text-xs"
       >
         <SettingsIcon className="size-3" /> Configure SMTP

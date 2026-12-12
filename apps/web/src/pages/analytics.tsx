@@ -30,19 +30,14 @@ const tt = { contentStyle: { backgroundColor: "var(--color-popover)", border: "1
 const fmt = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n)
 
 // ── Metric Tile (compact KPI) ────────────────────────────────────
-function Metric({ label, value, sub, icon: Icon, delta }: {
+function Metric({ label, value, sub, delta }: {
   label: string; value: string | number; sub?: string; icon: any; delta?: number
 }) {
   return (
-    <div className="rounded-lg bg-card p-3 space-y-1">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">{label}</span>
-        <div className="p-1.5 rounded-lg bg-muted text-muted-foreground">
-          <Icon className="size-3.5" />
-        </div>
-      </div>
+    <div className="min-w-0 py-3 px-4 space-y-1">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-xl font-bold tracking-tight tabular-nums">{value}</span>
+        <span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
         {delta !== undefined && delta !== 0 && (
           <span className={`text-xs font-medium flex items-center gap-0.5 ${delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
             {delta >= 0 ? <ArrowUp className="size-2.5" /> : <ArrowDown className="size-2.5" />}{delta >= 0 ? "+" : ""}{delta}
@@ -139,7 +134,8 @@ export default function AnalyticsPage() {
   const allRequests = [overviewQuery, pipelineQuery, collectionQuery, enrichmentQuery, llmQuery]
   // The current view reads the overview alone, so the legacy sections' failures must not affect it.
   const requests = scope === "current" && hasCurrent ? [overviewQuery] : allRequests
-  const allLoading = requests.every(query => query.data === undefined && !query.isError)
+  // The overview determines the scope. A fast legacy response must not briefly switch the dashboard.
+  const awaitingScope = overview === undefined && !overviewQuery.isError
   const allUnavailable = requests.every(query => query.data === undefined && query.isError)
   const staleCount = requests.filter(query => query.data !== undefined && query.isError).length
   const lastLoaded = analyticsFreshness(requests)
@@ -173,7 +169,7 @@ export default function AnalyticsPage() {
   const qualifiedCount = (pipeline?.statuses?.["qualified"] || 0) + (pipeline?.statuses?.["converted"] || 0)
 
   if (allUnavailable) return <div className="workbench-page"><PageHeader title="Analytics" /><ErrorState title="Analytics is temporarily unavailable" error={requests.find(query => query.isError)?.error} retry={retry} /></div>
-  if (allLoading) return (
+  if (awaitingScope) return (
     <div className="p-3 space-y-3" role="status" aria-label="Loading analytics">
       <PageHeader title="Analytics" />
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
@@ -188,22 +184,21 @@ export default function AnalyticsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="p-3 space-y-3 max-w-[1600px] mx-auto">
+      <div className="px-4 py-5 space-y-4 max-w-6xl mx-auto">
 
-        <PageHeader title="Analytics" actions={<Link to="/overview" className="workbench-text-action">Company & people overview</Link>} />
+        <PageHeader title="Analytics" />
         {staleCount > 0 && <div className="overview-notice" role="alert">The latest refresh failed for {staleCount === 1 ? "one section" : `${staleCount} sections`}. Showing the last successful data, which may be out of date. <button type="button" onClick={retryFailed}>Retry</button></div>}
         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           {hasCurrent && hasLegacy ? (
             <div role="group" aria-label="Analytics scope" className="flex items-center gap-1">
-              <span>Scope:</span>
-              <button type="button" aria-pressed={scope === "current"} onClick={() => setChosenScope("current")} className={`rounded px-2 py-0.5 border ${scope === "current" ? "bg-muted text-foreground font-medium" : ""}`}>Records and workbooks</button>
+              <button type="button" aria-pressed={scope === "current"} onClick={() => setChosenScope("current")} className={`rounded px-2 py-0.5 border ${scope === "current" ? "bg-muted text-foreground font-medium" : ""}`}>Workspace</button>
               <button type="button" aria-pressed={scope === "legacy"} onClick={() => setChosenScope("legacy")} className={`rounded px-2 py-0.5 border ${scope === "legacy" ? "bg-muted text-foreground font-medium" : ""}`}>Legacy leads ({fmt(overview?.legacy?.leads ?? 0)})</button>
             </div>
-          ) : <span>Scope: {scope === "current" ? "records and workbooks" : "legacy leads"}</span>}<span>{lastLoaded === null ? "Not loaded yet" : `Updated ${relativeTime(new Date(lastLoaded).toISOString()).toLowerCase()}`}</span></div>
+          ) : <span>{scope === "legacy" && "Legacy leads"}</span>}<span>{lastLoaded === null ? "Not loaded yet" : `Updated ${relativeTime(new Date(lastLoaded).toISOString()).toLowerCase()}`}</span></div>
 
         {scope === "current" && overview && <CurrentModelView overview={overview} />}
         {scope === "legacy" && <>
-        <details className="analytics-data-tables"><summary>View chart data as tables</summary><div>
+        <details className="analytics-data-tables"><summary>Data tables</summary><div>
           <AnalyticsTable title="Pipeline stages" columns={["Stage","Leads"]} rows={funnelData.map(row=>[row.status,row.count])} query={pipelineQuery}/>
           <AnalyticsTable title="Score tiers" columns={["Tier","Leads"]} rows={tierData.map(row=>[row.name,row.value])} query={overviewQuery}/>
           <AnalyticsTable title="Leads collected by day" columns={["Day","Leads"]} rows={collection?.leads_by_day.map(row=>[row.day,row.count])??[]} query={collectionQuery}/>
@@ -227,7 +222,7 @@ export default function AnalyticsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
 
           {/* Enrichment Coverage Gauges */}
-          <Panel title="Enrichment Coverage" icon={CheckCircle2} className="lg:col-span-3" badge={`${enrichRate}% avg`}>
+          <Panel title="Enrichment Coverage" icon={CheckCircle2} className="lg:col-span-3" badge={overview ? `${enrichRate}% avg` : undefined}>
             <Region query={overviewQuery} label="Enrichment coverage" isEmpty={o => o.total_leads === 0} emptyHint="No leads yet. Coverage appears once leads are collected." loadingHeight="h-40">{(overview) => (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-1">
@@ -256,7 +251,7 @@ export default function AnalyticsPage() {
           </Panel>
 
           {/* Pipeline Funnel */}
-          <Panel title="Pipeline Funnel" icon={Activity} className="lg:col-span-5" badge={`${funnelData.length} stages`}>
+          <Panel title="Pipeline Funnel" icon={Activity} className="lg:col-span-5" badge={pipeline ? `${funnelData.length} stages` : undefined}>
             <Region query={pipelineQuery} label="Pipeline funnel" isEmpty={p => !Object.values(p.statuses).some(v => v > 0)} emptyHint="No leads in the pipeline yet. Stages fill in as leads are collected." loadingHeight="h-40">{() => (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={funnelData} layout="vertical" margin={{ left: 10, right: 10 }}>
@@ -454,20 +449,23 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
     <span>No activity yet</span>
     <Link to="/companies" className="workbench-text-action">Add companies</Link>
   </div>
-  const loaded = { data: overview, isError: false }
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
-        <Metric label="Companies" value={fmt(rec.companies)} icon={Database} sub={`${fmt(rec.companies_needing_domain)} need a domain`} />
-        <Metric label="People" value={fmt(rec.people)} icon={Users} sub={`${fmt(rec.people_with_email)} with email`} />
-        <Metric label="Email coverage" value={`${rec.email_pct}%`} icon={Mail} sub={`${fmt(rec.people_with_email)} of ${fmt(rec.people)} people`} />
-        <Metric label="Verified emails" value={fmt(rec.verified_emails)} icon={Shield} sub={`${rec.verified_pct}% of people`} />
-        <Metric label="Cells filled" value={fmt(act?.cells_filled ?? 0)} icon={CheckCircle2} sub={`${act?.fill_rate_pct ?? 0}% of ${fmt(ran)} run (${act?.window_days ?? 30}d)`} />
-        <Metric label="Provider spend" value={usd(spend?.window_usd ?? 0)} icon={Zap} sub={`${usd(spend?.total_usd ?? 0)} all time`} />
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 bg-card rounded-xl py-2">
+        <Metric label="Companies" value={fmt(rec.companies)} icon={Database} />
+        <Metric label="People" value={fmt(rec.people)} icon={Users} />
+        <Metric label="Verified emails" value={fmt(rec.verified_emails)} icon={Shield} />
+        <Metric label="Cells filled" value={act ? fmt(act.cells_filled) : "—"} icon={CheckCircle2} sub={!act ? "Unavailable" : undefined} />
+        <Metric label="Provider spend" value={spend ? usd(spend.window_usd) : "—"} icon={Zap} sub={!spend ? "Unavailable" : undefined} />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-        <Panel title={`Cells filled per day (${act?.window_days ?? 30}d)`} icon={TrendingUp} className="lg:col-span-8" badge={act ? `${act.workbooks_run} of ${act.workbooks} workbooks run` : undefined}>
-          {ran === 0 ? <Empty hint="No workbook cells written in this window. Run a workbook to fill this." /> : (
+      {act && ran === 0 && overview.providers && !providers.length ? (
+        <div className="overview-notice flex items-center justify-between gap-3">
+          <span>No runs in {act.window_days} days</span>
+          <Link to="/workbooks" className="workbench-text-action">Open workbooks</Link>
+        </div>
+      ) : <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+        <Panel title={`Daily fills · ${act?.window_days ?? 30}d`} icon={TrendingUp} className="lg:col-span-8" >
+          {!act ? <Empty hint="Workbook activity is unavailable." /> : ran === 0 ? <Empty hint="No cells written." /> : (
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={days}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -481,7 +479,7 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
           )}
         </Panel>
         <Panel title="Providers" icon={Zap} className="lg:col-span-4" badge={providers.length ? `${providers.length}` : undefined}>
-          {providers.length === 0 ? <Empty hint="No provider activity in this window." /> : (
+          {!overview.providers ? <Empty hint="Provider activity is unavailable." /> : providers.length === 0 ? <Empty hint="No provider activity." /> : (
             <div className="space-y-1.5">
               {providers.map(p => (
                 <div key={p.provider} className="flex items-center gap-2 text-xs">
@@ -491,14 +489,19 @@ function CurrentModelView({ overview }: { overview: AnalyticsOverview }) {
                   <span className="w-14 text-right tabular-nums">{usd(p.spend_usd)}</span>
                 </div>
               ))}
-              <p className="text-xs text-muted-foreground pt-1">Share is of filled cells. Spend is what the ledger settled.</p>
             </div>
           )}
         </Panel>
-      </div>
-      <details className="analytics-data-tables"><summary>View chart data as tables</summary><div>
-        <AnalyticsTable title="Cells written by day" columns={["Day", "Filled", "No data"]} rows={days.map(d => [d.day, d.filled, d.no_data])} query={loaded} />
-        <AnalyticsTable title="Providers" columns={["Provider", "Cells filled", "Share of filled", "Paid attempts", "Spend (USD)"]} rows={providers.map(p => [p.provider, p.cells_filled, `${p.share_pct}%`, p.paid_attempts, p.spend_usd.toFixed(2)])} query={loaded} />
+      </div>}
+      <details className="analytics-data-tables"><summary>Breakdown and tables</summary><div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Metric label="Companies" value={fmt(rec.companies)} icon={Database} sub={`${fmt(rec.companies_needing_domain)} need a domain`} />
+          <Metric label="Email coverage" value={`${rec.email_pct}%`} icon={Mail} sub={`${fmt(rec.people_with_email)} with email · ${rec.verified_pct}% verified`} />
+          {act && <Metric label="Fill rate" value={`${act.fill_rate_pct}%`} icon={CheckCircle2} sub={`${act.workbooks_run} of ${act.workbooks} workbooks run`} />}
+          {spend && <Metric label="All-time spend" value={usd(spend.total_usd)} icon={Zap} />}
+        </div>
+        <AnalyticsTable title="Cells written by day" columns={["Day", "Filled", "No data"]} rows={days.map(d => [d.day, d.filled, d.no_data])} query={{ data: act, isError: !act }} />
+        <AnalyticsTable title="Providers" columns={["Provider", "Cells filled", "Share of filled", "Paid attempts", "Spend (USD)"]} rows={providers.map(p => [p.provider, p.cells_filled, `${p.share_pct}%`, p.paid_attempts, p.spend_usd.toFixed(2)])} query={{ data: overview.providers, isError: !overview.providers }} />
       </div></details>
     </div>
   )

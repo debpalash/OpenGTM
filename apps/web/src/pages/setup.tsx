@@ -9,8 +9,9 @@ export default function SetupPage() {
   const { user, loading, setupRequired } = useAuth()
   if (loading) {
     return (
-      <div role="status" className="flex min-h-screen items-center justify-center text-muted-foreground">
-        <LoaderCircle className="size-5 animate-spin" aria-label="Loading" />
+      <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-3 text-muted-foreground">
+        <LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+        <span className="text-sm">Loading setup…</span>
       </div>
     )
   }

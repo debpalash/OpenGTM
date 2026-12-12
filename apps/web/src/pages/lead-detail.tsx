@@ -23,6 +23,15 @@ import { useLead, useLeadTimeline, useUpdateLead, useUpdateStatus, useDeleteLead
 import { enrichLead, type EnrichAction } from "@/lib/api"
 import { useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/lib/query-client"
+import { safeExternalURL } from "@/features/records/collection/facts"
+
+function leadLink(value?: string | null) {
+  if (typeof value !== "string") return null
+  const text = value.trim()
+  if (/^https?:\/\//i.test(text)) return safeExternalURL(text)
+  if (!/^(?:\/\/)?[^\s/:?#]+\.[^\s/:?#]+(?::\d+)?(?:[/?#]|$)/.test(text)) return null
+  return safeExternalURL("https://" + text.replace(/^\/\//, ""))
+}
 
 const TIER_COLOR: Record<string, string> = {
   hot: "#ef4444", warm: "#f97316", cold: "#3b82f6", unqualified: "#71717a",
@@ -94,6 +103,7 @@ function PropertyRow({ icon, label, children, provenance }: {
 
 // ── Decision Maker Card ─────────────────────────────────────────
 function DecisionMakerCard({ dm }: { dm: { name?: string; title?: string; linkedin?: string; email?: string } }) {
+  const profile = leadLink(dm.linkedin)
   return (
     <div className="flex items-center gap-2.5 p-2.5 rounded-lg border bg-card hover:bg-muted/30 transition-colors">
       <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -103,8 +113,8 @@ function DecisionMakerCard({ dm }: { dm: { name?: string; title?: string; linked
         <div className="text-sm font-medium truncate">{dm.name || "Unknown"}</div>
         {dm.title && <div className="text-xs text-muted-foreground truncate">{dm.title}</div>}
       </div>
-      {dm.linkedin && (
-        <a href={dm.linkedin} target="_blank" rel="noopener" onClick={e => e.stopPropagation()}
+      {profile && (
+        <a href={profile} target="_blank" rel="noopener noreferrer" aria-label={`Open LinkedIn profile for ${dm.name || "decision maker"}`}
           className="text-muted-foreground hover:text-foreground shrink-0">
           <ExternalLink className="size-3" />
         </a>
@@ -276,6 +286,8 @@ export default function LeadDetailPage() {
   )
 
   const tier = lead.score_tier || "cold"
+  const website = leadLink(lead.website)
+  const linkedin = leadLink(lead.linkedin_url)
   const location = [lead.city, lead.state].filter(Boolean).join(", ")
 
   // Parse decision makers
@@ -297,7 +309,14 @@ export default function LeadDetailPage() {
               <ArrowLeft className="size-4 mr-1" /> Leads
             </Button>
             <Button variant="ghost" size="icon" className="text-destructive/60 hover:text-destructive"
-              onClick={async () => { if (await confirm({ title: `Delete lead “${lead.company}”?`, description: "This cannot be undone.", confirmLabel: "Delete lead", destructive: true })) { deleteLead.mutate(leadId, { onSuccess: () => { toast.success("Deleted"); navigate("/leads") } }) } }}>
+              aria-label="Delete lead" disabled={deleteLead.isPending}
+              onClick={async () => {
+                if (!await confirm({ title: `Delete lead “${lead.company}”?`, description: "This cannot be undone.", confirmLabel: "Delete lead", destructive: true })) return
+                deleteLead.mutate(leadId, {
+                  onSuccess: () => { toast.success("Lead deleted"); navigate("/leads") },
+                  onError: () => toast.error("Could not delete this lead."),
+                })
+              }}>
               <Trash2 className="size-4" />
             </Button>
           </div>
@@ -309,11 +328,11 @@ export default function LeadDetailPage() {
               <div className="flex items-center gap-2 mt-0.5 flex-wrap text-sm text-muted-foreground">
                 {lead.specialization && <span>{lead.specialization}</span>}
                 {location && <><span>·</span><span className="flex items-center gap-0.5"><MapPin className="size-3" />{location}</span></>}
-                {lead.website && (
+                {website && (
                   <><span>·</span>
-                  <a href={lead.website.startsWith("http") ? lead.website : `https://${lead.website}`} target="_blank" rel="noopener"
+                  <a href={website} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-0.5 hover:text-foreground transition-colors">
-                    <Globe className="size-3" />{(() => { try { return new URL(lead.website.startsWith("http") ? lead.website : `https://${lead.website}`).hostname.replace("www.", "") } catch { return lead.website } })()}
+                    <Globe className="size-3" />{new URL(website).hostname.replace(/^www\./, "")}
                   </a></>
                 )}
               </div>
@@ -324,13 +343,19 @@ export default function LeadDetailPage() {
           {/* Quick actions row */}
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline" className={TIER_BG[tier]}>{lead.score} · {tier}</Badge>
-            <Select value={lead.status || "new"} onValueChange={(v) => { const status = v ?? "new"; updateStatus.mutate({ id: leadId, status }); toast.success(`Status → ${status}`) }}>
-              <SelectTrigger className="h-6 w-auto text-xs border-dashed gap-1 px-2"><SelectValue /></SelectTrigger>
+            <Select value={lead.status || "new"} disabled={updateStatus.isPending} onValueChange={status => {
+              if (!status || status === lead.status) return
+              updateStatus.mutate({ id: leadId, status }, {
+                onSuccess: () => toast.success(`Status → ${status}`),
+                onError: () => toast.error("Could not update this lead’s status."),
+              })
+            }}>
+              <SelectTrigger aria-label="Lead status" className="h-6 w-auto text-xs border-dashed gap-1 px-2"><SelectValue /></SelectTrigger>
               <SelectContent>{STATUS_OPTIONS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
             </Select>
             {lead.source && <span className="text-xs text-muted-foreground">via {lead.source}</span>}
             <div className="ml-auto">
-              <Button variant={showEnrich ? "secondary" : "outline"} size="sm" onClick={() => setShowEnrich(!showEnrich)} className="h-7 text-xs gap-1.5">
+              <Button aria-expanded={showEnrich} variant={showEnrich ? "secondary" : "outline"} size="sm" onClick={() => setShowEnrich(!showEnrich)} className="h-7 text-xs gap-1.5">
                 <Sparkles className="size-3" /> {showEnrich ? "Hide" : "Enrich"}
                 {showEnrich ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
               </Button>
@@ -388,7 +413,7 @@ export default function LeadDetailPage() {
                 </PropertyRow>
                 <PropertyRow icon={<Mail className="size-3.5" />} label="Email" provenance={lead.email_provider || undefined}>
                   <EditableCell value={lead.email || ""} onSave={v => saveField("email", v)} placeholder="Add email" />
-                  {lead.email && <a href={`mailto:${lead.email}`} className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
+                  {lead.email && <a href={`mailto:${lead.email}`} aria-label={`Email ${lead.email}`} className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                   {lead.email_confidence && (
                     <Badge variant="secondary" className={
                       lead.email_confidence === "smtp_verified" || lead.email_confidence === "verified" ? "text-[var(--t-color-green9)]" :
@@ -401,7 +426,7 @@ export default function LeadDetailPage() {
                 </PropertyRow>
                 <PropertyRow icon={<Link2 className="size-3.5" />} label="LinkedIn">
                   <EditableCell value={lead.linkedin_url || ""} onSave={v => saveField("linkedin_url", v)} placeholder="Add LinkedIn URL" />
-                  {lead.linkedin_url && <a href={lead.linkedin_url} target="_blank" rel="noopener" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
+                  {linkedin && <a href={linkedin} aria-label="Open LinkedIn profile" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                 </PropertyRow>
                 <PropertyRow icon={<AtSign className="size-3.5" />} label="Twitter">
                   <EditableCell value={lead.twitter_url || ""} onSave={v => saveField("twitter_url", v)} placeholder="Add Twitter" />
@@ -411,7 +436,7 @@ export default function LeadDetailPage() {
                 <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-1 pt-1 pb-1">Company</div>
                 <PropertyRow icon={<Globe className="size-3.5" />} label="Website">
                   <EditableCell value={lead.website || ""} onSave={v => saveField("website", v)} placeholder="Add website" />
-                  {lead.website && <a href={lead.website.startsWith("http") ? lead.website : `https://${lead.website}`} target="_blank" rel="noopener" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
+                  {website && <a href={website} aria-label="Open company website" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /></a>}
                 </PropertyRow>
                 <PropertyRow icon={<MapPin className="size-3.5" />} label="Location">
                   <span className="text-sm">{location || "—"}</span>
@@ -436,9 +461,6 @@ export default function LeadDetailPage() {
 
                 <Separator className="my-2" />
                 <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-1 pt-1 pb-1">Social</div>
-                <PropertyRow icon={<Link2 className="size-3.5" />} label="LinkedIn">
-                  {lead.linkedin_url ? <a href={lead.linkedin_url} target="_blank" rel="noopener" className="text-sm text-blue-400 hover:underline truncate">{lead.linkedin_url}</a> : <span className="text-sm text-muted-foreground/40">—</span>}
-                </PropertyRow>
                 <PropertyRow icon={<Globe className="size-3.5" />} label="Facebook">
                   <EditableCell value={lead.facebook_url || ""} onSave={v => saveField("facebook_url", v)} placeholder="Add Facebook" />
                 </PropertyRow>

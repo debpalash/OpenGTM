@@ -15,6 +15,16 @@
   color: var(--background);
   box-shadow: 0 3px 14px rgb(0 0 0 / 16%);
 }
+.gtm-topbar .quick-chat-launch {
+  position: static;
+  width: 40px;
+  height: 40px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.gtm-topbar .quick-chat-launch svg { width: 18px; height: 18px; }
 .quick-chat-launch:hover { transform: translateY(-1px); }
 .quick-chat-launch svg { width: 21px; height: 21px; }
 .quick-chat-panel {

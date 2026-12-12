@@ -1,6 +1,11 @@
+/* Keep the header shortcut when the checklist is dismissed or on another step. */
+.overview-page:has(.getstarted a[href="/companies?import=1"]) .workbench-header-actions a[href="/companies?import=1"] {
+  display: none;
+}
+
 .overview-page {
   --overview-gutter: clamp(14px, 2.4vw, 36px);
-  --overview-width: 1256px;
+  --overview-width: 1040px;
   background: var(--gtm-canvas);
 }
 .overview-page .workbench-panel {

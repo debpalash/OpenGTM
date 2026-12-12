@@ -192,7 +192,7 @@ export function AudienceControls({
         role="group"
         aria-label="Audience refresh and schedule"
       >
-        <NativeSelect
+        {audience.refresh_enabled && <NativeSelect
           aria-label="Audience refresh interval"
           value={audience.refresh_interval_minutes}
           disabled={!canWrite || !audience.refresh_enabled || phase !== "ready"}
@@ -208,7 +208,7 @@ export function AudienceControls({
           <option value={360}>Every 6 hours</option>
           <option value={1440}>Daily</option>
           <option value={10080}>Weekly</option>
-        </NativeSelect>
+        </NativeSelect>}
         <Button
           variant="outline"
           size="sm"
@@ -246,8 +246,7 @@ export function AudienceControls({
       )}
       {!access.isPending && !access.isError && !canWrite && (
         <p className="destination-muted">
-          View only. Activation write permission is required to refresh or
-          change schedules.
+          View only. Refresh and scheduling require activation access.
         </p>
       )}
       {access.isError && (
@@ -291,14 +290,12 @@ export function AudienceControls({
               <>
                 <p>
                   {change?.kind === "refresh"
-                    ? "Recompute membership from the saved audience filters. Membership changes can automatically queue syncs to the enabled destinations below."
-                    : `Save ${change?.kind === "schedule" && change.refresh_interval_minutes ? "a " + change.refresh_interval_minutes + " minute refresh interval" : "an enabled refresh schedule"}. Scheduled membership changes can automatically queue these destinations.`}
+                    ? "Refresh using saved filters. Changes can trigger automatic syncs."
+                    : `Refresh every ${change?.kind === "schedule" && change.refresh_interval_minutes ? change.refresh_interval_minutes : context.audience.refresh_interval_minutes} minutes. Changes can trigger automatic syncs.`}
                 </p>
                 <p className="destination-muted">
-                  Current snapshot: {context.audience.member_count} member
-                  {context.audience.member_count === 1 ? "" : "s"}. Future
-                  record, filter and destination changes affect what is eligible
-                  when the refresh runs.
+                  {context.audience.member_count} current member{context.audience.member_count === 1 ? "" : "s"}.
+                  Eligibility can change before the refresh runs.
                 </p>
                 <section>
                   <h3 className="font-semibold">
@@ -320,9 +317,7 @@ export function AudienceControls({
                   )}
                 </section>
                 <p className="destination-muted">
-                  A membership receipt confirms the refresh, not external
-                  delivery. Inspect destination run histories for queued,
-                  failed, skipped and successful deliveries.
+                  Check destination run history to confirm delivery.
                 </p>
               </>
             )}

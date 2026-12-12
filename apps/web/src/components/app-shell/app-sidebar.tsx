@@ -49,7 +49,7 @@ export function AppSidebar() {
   const uiScale = useUIScale()
   const [switching, setSwitching] = useState(false)
   const [chatSearch, setChatSearch] = useState("")
-  const [historyOpen, setHistoryOpen] = useState(true)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const disclosure = useAreaDisclosure(pathname)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [newChatDraft, setNewChatDraft] = useState("")
@@ -102,7 +102,7 @@ export function AppSidebar() {
       {/* Workspace switcher (shadcn "team switcher") */}
       <SidebarMenu><SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger title="Switch workspace" disabled={switching} aria-busy={switching}
+          <DropdownMenuTrigger title="Switch workspace" aria-label={iconOnly ? "Switch workspace, " + (activeWorkspace?.name ?? "OpenGTM") : undefined} disabled={switching} aria-busy={switching}
             render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
             <span className="gtm-shell-logo"><img src="/opengtm-mark-v8.svg" alt="" /></span>
             <span className="grid min-w-0 flex-1 text-left leading-tight">
@@ -131,7 +131,7 @@ export function AppSidebar() {
 
       <SidebarMenu className="gap-1.5">
         <SidebarMenuItem>
-          <SidebarMenuButton variant="outline" tooltip="Find anything" className="gtm-shell-search text-muted-foreground"
+          <SidebarMenuButton tooltip="Find anything" aria-label={iconOnly ? "Find anything" : undefined} className="gtm-shell-search text-muted-foreground"
             onClick={() => { closeMobile(); window.dispatchEvent(new Event(OPEN_COMMAND_MENU_EVENT)) }}>
             <Search aria-hidden="true" /><span>Find anything</span>
             <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">{isMac ? "⌘" : "Ctrl"} K</Kbd>
@@ -144,7 +144,7 @@ export function AppSidebar() {
       <nav aria-label="Primary navigation">
         <SidebarGroup><SidebarMenu>
           {NAVIGATION_AREAS.filter(area => area.placement === "top").map(area => area.pages[0]!).map(item => <SidebarMenuItem key={item.to}>
-            <SidebarMenuButton isActive={isNavigationActive(pathname, item.to)} tooltip={item.label}
+            <SidebarMenuButton isActive={isNavigationActive(pathname, item.to)} tooltip={item.label} aria-label={item.label}
               className={item.to === "/chat" ? "gtm-nav-assistant" : undefined}
               render={<NavLink to={item.to} />} onClick={() => { setNewChatOpen(false); closeMobile() }}>
               <item.icon aria-hidden="true" /><span>{item.label}</span>
@@ -154,10 +154,6 @@ export function AppSidebar() {
                 onClick={toggleNewChat} title="New chat">
                 <SquarePen aria-hidden="true" />
               </SidebarMenuAction>
-              <SidebarMenuButton tooltip="New chat" aria-label="New chat"
-                className="mt-1 hidden group-data-[collapsible=icon]:flex!" onClick={toggleNewChat}>
-                <SquarePen aria-hidden="true" /><span>New chat</span>
-              </SidebarMenuButton>
               {newChatOpen && <form id="sidebar-new-chat" onSubmit={openNewChat}
                   className="flex items-center gap-1 px-2 pb-2 pt-1 group-data-[collapsible=icon]:hidden">
                 <SidebarInput ref={newChatInput} aria-label="New chat prompt" placeholder="Ask anything…" required
@@ -216,7 +212,7 @@ export function AppSidebar() {
       </nav>
       <SidebarMenu><SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger title="Account menu" render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
+          <DropdownMenuTrigger title="Account menu" aria-label={iconOnly ? [user?.username, roleLabel(user?.role), "Account menu"].join(", ") : undefined} render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
             <Avatar className="size-8 rounded-lg">
               <AvatarFallback className="rounded-lg bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials(user?.username ?? "")}</AvatarFallback>
             </Avatar>

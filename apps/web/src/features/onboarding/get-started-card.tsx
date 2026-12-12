@@ -117,7 +117,7 @@ export function GetStartedCard() {
                 {expanded && <span className="getstarted-mark" aria-hidden="true">
                   {step.done ? <Check /> : <Circle />}
                 </span>}
-                <div className="getstarted-body">
+                <div className={!expanded && step.actions.length ? "sr-only" : "getstarted-body"}>
                   <strong>{step.title}</strong>
                   <span className="sr-only">{step.done ? " — Done" : " — To do"}</span>
                 </div>

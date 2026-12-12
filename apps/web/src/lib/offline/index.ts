@@ -59,21 +59,15 @@ export function useConnectivity() {
 
 export const recheckConnectivity = () => connectivity.check()
 
-const memoryStorage = (): Storage => {
-  const values = new Map<string, string>()
-  return {
-    get length() { return values.size },
-    clear: () => values.clear(),
-    getItem: (key) => values.get(key) ?? null,
-    key: (index) => [...values.keys()][index] ?? null,
-    removeItem: (key) => { values.delete(key) },
-    setItem: (key, value) => { values.set(key, value) },
-  }
-}
-function deviceStorage(): Storage {
-  try { return window.localStorage } catch { return memoryStorage() }
-}
-export const draftStore = new DraftStore(deviceStorage())
+// Access storage inside DraftStore's guarded operations. A blocked getter must
+// report a failed save so the editor keeps its navigation guard active.
+export const draftStore = new DraftStore({
+  get length() { return window.localStorage.length },
+  getItem: key => window.localStorage.getItem(key),
+  key: index => window.localStorage.key(index),
+  removeItem: key => window.localStorage.removeItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+})
 
 // ── Read cache ────────────────────────────────────────────────────────────
 

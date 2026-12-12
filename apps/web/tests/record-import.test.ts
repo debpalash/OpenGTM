@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import {
   inspectRecordImport,
+  readImportFile,
   recordImportAPI,
   fetchImportReceipt,
   validateImportResult,
@@ -42,6 +43,13 @@ const receipt = {
     { row: 2, status: "rejected", error: "identity conflict" }
   ]
 }
+
+test("file decoding preserves UTF-8 CSV data and rejects damaged or empty inputs", async () => {
+  const csv = 'Name,ID\r\n"Río, Co",00001234\r\n'
+  expect(await readImportFile(new File(["\ufeff", csv], "rows.csv"))).toBe(csv)
+  await expect(readImportFile(new File([new Uint8Array([0xff])], "broken.csv"))).rejects.toThrow("UTF-8")
+  await expect(readImportFile(new File([" \n"], "empty.csv"))).rejects.toThrow("containing records")
+})
 
 test("ambiguous suggestions identify both columns without silently ignoring source values", () => {
   const columns = [
@@ -146,6 +154,8 @@ test("source inspection rejects wrong record kind, duplicate columns and unsafe 
   ).toBe("9007199254740993")
   for (const bad of [
     { ...valid, record_type: "person" },
+    { ...valid, columns: [] },
+    { ...valid, columns: [{ ...valid.columns[0], match: ["matched"] }] },
     { ...valid, columns: [...valid.columns, ...valid.columns] },
     {
       ...valid,

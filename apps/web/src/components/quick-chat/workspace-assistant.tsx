@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom"
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { Building2, Maximize2, MessageCircle, X } from "lucide-react"
@@ -8,7 +9,7 @@ import "./quick-chat.css"
 const ChatPage = lazy(() => import("@/pages/chat"))
 
 /** One mounted assistant owns the draft, transcript, approvals and stream in both views. */
-export function WorkspaceAssistant() {
+export function WorkspaceAssistant({ chatSlot }: { chatSlot: HTMLElement | null }) {
   const location = useLocation()
   const navigate = useNavigate()
   const full = /^\/chat(?:\/|$)/.test(location.pathname)
@@ -115,12 +116,13 @@ export function WorkspaceAssistant() {
     </button>
   )
 
-  return <>
-    <button ref={trigger} hidden={full || open} className="quick-chat-launch" type="button" onClick={() => summon()}
+  const launcher = <button ref={trigger} hidden={full || open} className="quick-chat-launch" type="button" onClick={() => summon()}
       aria-label="Open quick chat" title="Open quick chat" aria-haspopup="dialog" aria-expanded={false} aria-controls="workspace-assistant"
       aria-keyshortcuts={window.openGTMDesktop ? undefined : "Control+Shift+Space Meta+Shift+Space"}>
       <MessageCircle aria-hidden="true" />
     </button>
+  return <>
+    {chatSlot ? createPortal(launcher, chatSlot) : launcher}
     <div ref={panel} id="workspace-assistant" className={full ? "quick-chat-full" : "quick-chat-panel"} hidden={!full && !open}
       role={full ? "region" : "dialog"} aria-label={full ? "Assistant" : "Quick chat"} aria-modal={full ? undefined : false}
       data-open={open && !full ? "" : undefined}

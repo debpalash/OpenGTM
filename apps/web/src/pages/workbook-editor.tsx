@@ -17,6 +17,7 @@ import {
   flexRender, type ColumnDef, type CellContext, type RowSelectionState, type SortingState,
 } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { useQuery } from "@tanstack/react-query"
 import { parseClipboardTable, serializeClipboardTable } from "@/lib/workbook-clipboard"
 import { workbookColumnWindow } from "@/lib/workbook-column-window"
 import { loadedCellProgress, isExecutableColumn } from "@/lib/workbook-progress"
@@ -29,7 +30,7 @@ import {
   useSaveWorkbookColumnSettings,
   useAddWorkbookColumn,
 } from "@/lib/workbook-hooks"
-import type { ColumnConfig, WorkbookLeadRow, EnrichmentOverlay, Provenance, AiColumnPreset, CostInfo, RunCostEstimate, WorkbookView } from "@/lib/workbook-api"
+import type { ColumnConfig, WorkbookLeadRow, EnrichmentOverlay, Provenance, AiColumnPreset, RunCostEstimate, WorkbookView } from "@/lib/workbook-api"
 import { exportWorkbookCsv, fetchAiColumnPresets, fetchRunEstimate, fetchWorkbookCost, generateColumn } from "@/lib/workbook-api"
 import {
   ArrowLeft, Plus, Download, Upload,
@@ -470,29 +471,34 @@ function SortableColumnHeader({ id, w, className, children, ...rest }: {
 function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
   workbookId: string; isRunning: boolean; viewId?: string | null; search?: string; onClick: () => void
 }) {
-  const [cost, setCost] = useState<CostInfo | null>(null)
+  // Share the Budget tab's balance so a saved limit appears immediately.
+  const { data: cost, isError, refetch } = useQuery({
+    queryKey: ["workbook-cost", workbookId], queryFn: () => fetchWorkbookCost(workbookId),
+    retry: false, refetchInterval: isRunning ? 3000 : false,
+  })
   const [est, setEst] = useState<RunCostEstimate | null>(null)
 
+  useEffect(() => { if (!isRunning) void refetch() }, [isRunning, refetch])
   useEffect(() => {
     let alive = true
-    const load = () => fetchWorkbookCost(workbookId).then(c => { if (alive) setCost(c) }).catch(() => {})
-    load()
     setEst(null)
     fetchRunEstimate(workbookId, viewId, search).then(e => { if (alive) setEst(e) }).catch(() => {})
-    // Poll spend live during a run so the number climbs as paid providers charge.
-    const iv = isRunning ? setInterval(load, 3000) : null
-    return () => { alive = false; if (iv) clearInterval(iv) }
+    return () => { alive = false }
   }, [workbookId, isRunning, viewId, search])
 
-  const spent = cost?.budget_spent_usd ?? 0
-  const cap = cost?.budget_max_usd ?? 0
-  const overCap = cap > 0 && spent >= cap
+  if (!cost || isError) return <button type="button" onClick={onClick} aria-label="Open cost settings. Spend unavailable" className="px-2 text-xs text-muted-foreground">Cost —</button>
+  const spent = cost.budget_spent_usd
+  const cap = cost.budget_max_usd
+  const remaining = cost.remaining_usd
+  const overCap = remaining !== null && remaining <= 0
   const title = [
     `Spent: $${spent.toFixed(3)}`,
     cap > 0 ? `Spend limit: $${cap.toFixed(2)}${cost?.ceiling_is_default ? " (default)" : ""}` : "Spend limit: none (unlimited)",
-    overCap ? "Limit reached: paid steps are paused. Open Cost to raise it, or set 0 to remove it." : "",
-    !overCap && cap > 0 && est && est.worst_usd > cap - spent ? "Worst-case estimate exceeds the remaining limit; some paid cells may stop. Raise it in Cost." : "",
-    est ? `Next run est: $${est.best_usd.toFixed(2)}–$${est.worst_usd.toFixed(2)} (${est.rows} rows)` : "",
+    remaining !== null ? `Remaining after reservations and uncertain charges: $${remaining.toFixed(4)}` : "",
+    overCap ? "Limit reached. Open Cost to review the balance." : "",
+    !overCap && remaining !== null && est && est.worst_usd > remaining ? "Worst-case estimate exceeds the remaining limit. Some paid cells may stop." : "",
+    est ? `Next run catalog estimate: $${est.best_usd.toFixed(4)}–$${est.worst_usd.toFixed(4)} (${est.rows} rows)` : "",
+    est && !est.catalog_complete ? "Some prices may be missing. Review the run before starting." : "",
     "Click to change the spend limit",
   ].filter(Boolean).join("\n")
 
@@ -500,11 +506,12 @@ function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
     <button
       onClick={onClick}
       title={title}
+      aria-label={`Open cost settings. ${title}`}
       className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs tabular-nums transition-colors hover:bg-muted ${overCap ? "text-destructive" : "text-muted-foreground"}`}
     >
       <DollarSign className="size-3.5" />
-      <span>{spent.toFixed(3)}</span>
-      {cap > 0 && <span className="opacity-60">/ {cap.toFixed(0)}</span>}
+      <span>{spent === 0 ? "0" : spent.toFixed(3)}</span>
+      {cap > 0 && <span>/ {cap}</span>}
     </button>
   )
 }
@@ -512,8 +519,14 @@ function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
 // ── Main Editor Page ─────────────────────────────────────────────────────
 
 export default function WorkbookEditorPage() {
-  const confirm = useConfirm()
   const { id } = useParams<{ id: string }>()
+  // React Router reuses this route when switching books. Never carry a selection,
+  // view, pending dialog or placeholder rows into a different workbook.
+  return <WorkbookEditor key={id} id={id!} />
+}
+
+function WorkbookEditor({ id }: { id: string }) {
+  const confirm = useConfirm()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [workbookPage, setWorkbookPage] = useState(1)
@@ -524,9 +537,10 @@ export default function WorkbookEditorPage() {
   const deferredGlobalFilter = useDeferredValue(globalFilter)
   const workbookPageSize = 1000
   const cursorMode = !activeViewId
-  const { data, isLoading, isFetching, error, refetch } = useWorkbook(
+  const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useWorkbook(
     id!, workbookPageSize, workbookPage, activeViewId, deferredGlobalFilter, cursorMode, workbookCursor,
   )
+  const scopeChanging = isPlaceholderData || globalFilter !== deferredGlobalFilter
   const [deleteColumnScope, setDeleteColumnScope] = useState<ColumnConfig | null>(null)
   const { mutate: saveColumnWidth } = useSaveWorkbookColumnWidth(id!)
   const settingsSave = useSaveWorkbookColumnSettings(id!)
@@ -564,11 +578,14 @@ export default function WorkbookEditorPage() {
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [csvImportDraft, setCsvImportDraft] = useState<CsvImportDraft | null>(null)
+  const [moreActions, setMoreActions] = useState(false)
   const [showSourcePanel, setShowSourcePanel] = useState(false)
+  const [sourcePanelTab, setSourcePanelTab] = useState<"source" | "cost">("source")
   const [SourceEnginePanel, setSourceEnginePanel] = useState<typeof SourceEnginePanelType | null>(null)
   const [sourcePanelLoading, setSourcePanelLoading] = useState(false)
   const sourcePanelLoadingRef = useRef(false)
-  const openSourcePanel = async () => {
+  const openSourcePanel = async (tab: "source" | "cost") => {
+    setSourcePanelTab(tab)
     if (SourceEnginePanel) {
       setShowSourcePanel(true)
       return
@@ -644,9 +661,10 @@ export default function WorkbookEditorPage() {
     if (bounded === workbookPage) return
     if (cursorMode) {
       if (bounded === workbookPage + 1) {
-        if (!data?.next_cursor) return
+        // Legacy lead-backed pages return has_more but use page numbers only.
+        if (!data?.next_cursor && !data?.has_more) return
         setCursorHistory(history => [...history, workbookCursor])
-        setWorkbookCursor(data.next_cursor)
+        setWorkbookCursor(data.next_cursor ?? null)
       } else if (bounded === workbookPage - 1) {
         const previous = cursorHistory[cursorHistory.length - 1] ?? null
         setCursorHistory(history => history.slice(0, -1))
@@ -657,7 +675,7 @@ export default function WorkbookEditorPage() {
     setActiveCell({ row: 0, column: 2 })
     setSelectionAnchor(null)
     tableContainerRef.current?.scrollTo({ top: 0, behavior: "auto" })
-  }, [cursorHistory, cursorMode, data?.next_cursor, totalPages, workbookCursor, workbookPage])
+  }, [cursorHistory, cursorMode, data?.next_cursor, data?.has_more, totalPages, workbookCursor, workbookPage])
 
   useEffect(() => {
     if (workbookPage > totalPages) {
@@ -717,16 +735,23 @@ export default function WorkbookEditorPage() {
   const views = viewsData?.views ?? []
   const activeView = views.find(v => v.id === activeViewId) ?? null
 
-  const handleSelectView = useCallback((v: WorkbookView | null) => {
-    setActiveViewId(v?.id ?? null)
+  const resetScope = useCallback(() => {
     setWorkbookPage(1)
     setWorkbookCursor(null)
     setCursorHistory([])
     setAllMatchingSelected(false)
     setRowSelection({})
+    setActiveCell({ row: 0, column: 2 })
+    setSelectionAnchor(null)
+    tableContainerRef.current?.scrollTo({ left: 0, top: 0 })
+  }, [])
+
+  const handleSelectView = useCallback((v: WorkbookView | null) => {
+    setActiveViewId(v?.id ?? null)
+    resetScope()
     setSorting(v ? sortToSortingState(v.config?.sort) : [])
     setHiddenColumns(new Set(v?.config?.hidden_columns ?? []))
-  }, [])
+  }, [resetScope])
 
   const viewRows = rows
 
@@ -822,7 +847,8 @@ export default function WorkbookEditorPage() {
               type="checkbox"
               aria-label="Select all rows on this page"
               className="size-3.5 rounded border-border accent-primary cursor-pointer"
-              checked={table.getIsAllRowsSelected()}
+              checked={allMatchingSelected || table.getIsAllRowsSelected()}
+              aria-disabled={allMatchingSelected}
               onChange={table.getToggleAllRowsSelectedHandler()}
             />
           </label>
@@ -834,7 +860,8 @@ export default function WorkbookEditorPage() {
               aria-label={`Select row ${row.original.row_id ?? row.original.lead_id}`}
               tabIndex={-1}
               className="size-3.5 rounded border-border accent-primary cursor-pointer"
-              checked={row.getIsSelected()}
+              checked={allMatchingSelected || row.getIsSelected()}
+              aria-disabled={allMatchingSelected}
               onChange={row.getToggleSelectedHandler()}
             />
           </label>
@@ -852,7 +879,7 @@ export default function WorkbookEditorPage() {
             {row.original.lead_id != null && (
               <a
                 href={`/leads/${row.original.lead_id}`}
-                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground transition-all"
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-foreground transition-all"
                 title="Open lead detail"
                 onClick={e => e.stopPropagation()}
               >
@@ -999,7 +1026,7 @@ export default function WorkbookEditorPage() {
       }),
     ]
     return cols
-  }, [columns, hiddenColumns, getColWidth, updateLeadField, updateWorkbookRow, runCell, cellRunPending, cellRunVariables])
+  }, [columns, hiddenColumns, getColWidth, updateLeadField, updateWorkbookRow, runCell, cellRunPending, cellRunVariables, allMatchingSelected])
 
   // Search and saved-view filters are applied server-side before pagination, so
   // the table registers no filtering feature; `globalFilter` stays page state.
@@ -1008,7 +1035,7 @@ export default function WorkbookEditorPage() {
     data: viewRows,
     columns: tableColumns,
     state: { rowSelection, sorting },
-    onRowSelectionChange: updater => { setAllMatchingSelected(false); setRowSelection(updater) },
+    onRowSelectionChange: updater => { if (!allMatchingSelected && !scopeChanging) setRowSelection(updater) },
     onSortingChange: setSorting,
     getRowId: (row) => row.row_id != null ? `row:${row.row_id}` : `lead:${row.lead_id}`,
   })
@@ -1315,8 +1342,11 @@ export default function WorkbookEditorPage() {
       return
     } else return
 
-    event.preventDefault()
     const columnCount = table.getVisibleLeafColumns().length
+    // Let native Tab leave the grid at its boundaries.
+    if (event.key === "Tab" && ((nextColumn >= columnCount && row === table.getRowModel().rows.length - 1) ||
+      (nextColumn < 0 && row === 0))) return
+    event.preventDefault()
     if (event.key === "Tab" && nextColumn >= columnCount) {
       nextColumn = 0
       nextRow++
@@ -1476,7 +1506,7 @@ export default function WorkbookEditorPage() {
   const connectorActive = connectorRun?.status === "pending" || connectorRun?.status === "running" || connectorRun?.status === "retrying"
   const filterDesc = workbook.filter_criteria
     ? Object.entries(workbook.filter_criteria).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(", ")
-    : "All leads"
+    : ""
 
   return (
     <div className="workbook-editor flex flex-col h-full overflow-hidden">
@@ -1489,7 +1519,7 @@ export default function WorkbookEditorPage() {
       {/* ── Selection Toolbar ─────────────────────────────────────────── */}
       <WorkbookSelectionBar count={selectedCount} visibleCount={table.getSelectedRowModel().rows.length}
         matchingCount={queryTotalRows} allMatching={allMatchingSelected}
-        busy={isFetching || deleteMut.isPending || deleteMatchingMut.isPending}
+        busy={scopeChanging || isFetching || deleteMut.isPending || deleteMatchingMut.isPending}
         exportDisabled={exportingCsv} finalFocus={tableContainerRef}
         onSelectAll={() => { setAllMatchingSelected(true); setRowSelection({}) }}
         onClear={() => { setRowSelection({}); setAllMatchingSelected(false) }}
@@ -1509,17 +1539,11 @@ export default function WorkbookEditorPage() {
         </button>
 
         <div className="workbook-toolbar-heading">
-          <h1 tabIndex={-1} data-page-title className="text-lg font-semibold truncate">{workbook.name}</h1>
-          <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Filter className="size-3" />
-              {filterDesc}
-            </span>
-            <span>·</span>
-            <span>{data?.total_rows ?? 0} leads</span>
-            <span>·</span>
-            <span>{columns.length} columns</span>
-          </div>
+          <h1 tabIndex={-1} data-page-title title={workbook.name} className="text-lg font-semibold truncate">{workbook.name}</h1>
+          {filterDesc && <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Filter aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate" title={filterDesc}>{filterDesc}</span>
+          </div>}
         </div>
 
         {/* Saved views: switcher + filter builder */}
@@ -1533,18 +1557,20 @@ export default function WorkbookEditorPage() {
         />
 
         {/* Search Bar */}
-        <div className="relative">
+        <div className="workbook-search relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
           <input
             type="text"
-            placeholder="Search rows..."
+            aria-label="Search rows"
+            placeholder="Search"
             value={globalFilter}
-            onChange={e => { setGlobalFilter(e.target.value); setWorkbookPage(1); setWorkbookCursor(null); setCursorHistory([]); setAllMatchingSelected(false); setRowSelection({}) }}
-            className="h-8 w-52 pl-8 pr-2 rounded-md border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground"
+            onChange={e => { setGlobalFilter(e.target.value); resetScope() }}
+            className="h-8 w-44 pl-8 pr-6 rounded-md border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground"
           />
           {globalFilter && (
             <button
-              onClick={() => { setGlobalFilter(""); setWorkbookPage(1); setWorkbookCursor(null); setCursorHistory([]); setAllMatchingSelected(false); setRowSelection({}) }}
+              onClick={() => { setGlobalFilter(""); resetScope() }}
+              aria-label="Clear row search"
               className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-muted"
             >
               <X className="size-3 text-muted-foreground" />
@@ -1599,7 +1625,11 @@ export default function WorkbookEditorPage() {
         )}
 
         {/* Actions */}
-        <div className="workbook-toolbar-actions" role="group" aria-label="Workbook actions">
+        <div className="workbook-toolbar-actions" role="group" aria-label="Workbook actions" data-expanded={moreActions}>
+          <Button className="workbook-more" variant="ghost" aria-expanded={moreActions}
+            onClick={() => setMoreActions(value => !value)}>
+            {moreActions ? "Less" : "More"} <ChevronDown aria-hidden="true" />
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -1610,6 +1640,7 @@ export default function WorkbookEditorPage() {
           <Button
             variant="ghost"
             onClick={() => fileInputRef.current?.click()}
+            className="workbook-secondary"
             title="Import a CSV or Clay table export"
           >
             <Upload />
@@ -1619,22 +1650,22 @@ export default function WorkbookEditorPage() {
           <Button
             variant="ghost"
             onClick={handleExport}
-            disabled={exportingCsv}
+            disabled={exportingCsv || scopeChanging}
+            className="workbook-secondary"
             title="Export every row matching the current search and saved view"
           >
             {exportingCsv ? <Loader2 className="animate-spin" /> : <Download />}
             {exportingCsv ? "Exporting…" : "Export"}
           </Button>
 
-          <div className="w-px h-5 bg-border mx-1" />
-
-          <CostChip workbookId={id!} isRunning={isRunning} viewId={activeViewId} search={deferredGlobalFilter} onClick={openSourcePanel} />
+          <CostChip workbookId={id!} isRunning={isRunning} viewId={activeViewId} search={deferredGlobalFilter} onClick={() => openSourcePanel("cost")} />
 
           <Button
             variant="outline"
-            onClick={openSourcePanel}
+            onClick={() => openSourcePanel("source")}
             disabled={sourcePanelLoading}
             aria-busy={sourcePanelLoading}
+            className="workbook-secondary"
             title="Source leads, set a budget, make this workbook living"
           >
             {sourcePanelLoading ? <Loader2 className="animate-spin" /> : <Zap />}
@@ -1642,14 +1673,15 @@ export default function WorkbookEditorPage() {
           </Button>
           {SourceEnginePanel && <SourceEnginePanel
             workbookId={id!}
+            initialTab={sourcePanelTab}
             open={showSourcePanel}
             onOpenChange={setShowSourcePanel}
             onChanged={() => refetch()}
           />}
 
           <WorkbookRunReview key={id} workbookId={id!} initiallyOpen={searchParams.get("review")==="1"} viewId={activeViewId}
-            viewName={activeView?.name || "All rows"} search={deferredGlobalFilter}
-            running={isRunning} busy={isFetching || runMut.isPending || globalFilter !== deferredGlobalFilter}
+            viewName={activeView?.name || (activeViewId ? "Selected view unavailable" : "All rows")} search={deferredGlobalFilter}
+            running={isRunning} busy={isFetching || runMut.isPending || scopeChanging || (!!activeViewId && !activeView)}
             outputColumns={columns.filter(column => column.type === "output").map(column => column.name)}
             columnNames={Object.fromEntries(columns.map(column => [column.id, column.name]))} />
           <WorkbookRunHistory key={`history-${id}`} workbookId={id!} />
@@ -1662,7 +1694,7 @@ export default function WorkbookEditorPage() {
           items={columns.filter(c => !hiddenColumns.has(c.id)).map(c => c.id)}
           strategy={horizontalListSortingStrategy}
         >
-      <div ref={tableContainerRef} tabIndex={-1} aria-label="Workbook grid region" className="flex-1 overflow-auto">
+      <div ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
         <table className="workbook-grid border-collapse text-sm" role="grid" aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={visibleGridColumns.length + 1} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, 40)) }}>
           <caption className="sr-only">{rows.length} rows loaded on this page, {queryTotalRows} matching rows. Use arrow keys between cells and Space to preview a record.</caption>
           <thead className="sticky top-0 z-10 bg-muted">
@@ -2632,7 +2664,7 @@ export default function WorkbookEditorPage() {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1 border-t text-xs text-muted-foreground bg-muted/30 shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <span className="tabular-nums">
-            {queryTotalRows ? `${(displayedWorkbookPage - 1) * workbookPageSize + 1}–${Math.min(displayedWorkbookPage * workbookPageSize, queryTotalRows)}` : "0"} of {queryTotalRows} rows
+            {totalPages > 1 && `${(displayedWorkbookPage - 1) * workbookPageSize + 1}–${Math.min(displayedWorkbookPage * workbookPageSize, queryTotalRows)} of `}{queryTotalRows} {queryTotalRows === 1 ? "row" : "rows"}
             {queryTotalRows !== (data?.total_rows ?? 0) && (
               <span className="text-primary/70"> · {data?.total_rows ?? 0} total{activeView ? ` · view “${activeView.name}”` : ""}</span>
             )}
@@ -2656,8 +2688,7 @@ export default function WorkbookEditorPage() {
               >›</button>
             </span>
           )}
-          <span className="text-border">│</span>
-          <span>{columns.length} columns</span>
+          <span>{columns.length} {columns.length === 1 ? "column" : "columns"}</span>
           {columns.filter(c => c.type === "waterfall" || c.type === "enrichment").length > 0 && (
             <>
               <span className="text-border">│</span>

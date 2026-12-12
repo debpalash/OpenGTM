@@ -51,7 +51,7 @@ function WorkspaceGrants({ workspace }: { workspace: string }) {
     finally { setBusy(false) }
   }
   return <Card><CardHeader><CardTitle>Agent access</CardTitle>
-    <CardDescription>Create a 30-day credential to read accepted Company fields in this workspace.</CardDescription></CardHeader>
+    <CardDescription>Read accepted company fields for 30 days in this workspace.</CardDescription></CardHeader>
     <CardContent className="space-y-4">
       {grants.isPending ? <p role="status">Loading credentials…</p> : grants.isError ?
         <p role="alert">{grants.error.message}</p> : <>

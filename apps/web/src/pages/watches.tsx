@@ -12,11 +12,10 @@
 // in <Gate need="editor"> for proactive disable + tooltip; the reactive 403
 // handler in the mutation hooks remains the backstop. Reads are any member.
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft,
-  ChevronRight,
   MoreHorizontal,
   Pause,
   Play,
@@ -57,6 +56,7 @@ import {
   FeatureDisabledFromError,
   isFeatureDisabledError,
 } from "@/components/feature-disabled"
+import { SectionDisclosure } from "@/components/section-disclosure"
 import { SignalFeed } from "@/components/signal-feed"
 import { StatusDot } from "@/components/status-dot"
 import { Gate, useCanRole } from "@/components/gate"
@@ -82,14 +82,15 @@ import {
   type WatchKind,
 } from "@/lib/api"
 
-const FEATURE = "Intent Watches"
+const FEATURE = "Watches"
 
-const KIND_LABELS: Record<WatchKind, string> = {
+const KIND_LABELS: Record<WatchKind | "job_change", string> = {
   funding: "Funding",
   hiring: "Hiring",
   feed: "Feed",
   company: "Company",
   account_group: "Account group",
+  job_change: "Job change",
 }
 
 const KINDS: CreatableWatchKind[] = ["funding", "hiring", "feed", "company"]
@@ -108,7 +109,12 @@ const SIGNAL_TYPE_LABELS: Record<string, string> = {
 }
 
 function signalTypeLabel(t: string): string {
-  return SIGNAL_TYPE_LABELS[t] ?? t
+  return Object.hasOwn(SIGNAL_TYPE_LABELS, t) ? SIGNAL_TYPE_LABELS[t] : t
+}
+
+function watchKindLabel(kind: WatchKind): string {
+  // The API can also return job-change watches created outside this builder.
+  return Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : kind
 }
 
 /** Relative "next poll" / "last polled" helper for ISO timestamps. */
@@ -121,6 +127,7 @@ function formatRelative(iso: string | null): string | null {
   const mins = Math.round(abs / 60000)
   const hours = Math.round(abs / 3600000)
   const days = Math.round(abs / 86400000)
+  if (mins === 0) return diff > 0 ? "due now" : "just now"
   let rel: string
   if (mins < 60) rel = `${mins}m`
   else if (hours < 24) rel = `${hours}h`
@@ -143,12 +150,14 @@ export default function WatchesPage() {
       : { name: "list" }
   const flags = useFlags()
   const watches = useWatches(
-    undefined,
-    flags.data?.intent_poller_enabled === true && flags.data.pg_lead_store,
+    view.name === "list" && flags.data?.intent_poller_enabled === true && flags.data.pg_lead_store,
   )
 
+  if (flags.isPending) return <Loading rows={4} />
+  if (flags.isError) return <ErrorState error={flags.error} onRetry={() => flags.refetch()} />
+
   // 404 (flag off) → flag-off screen; 409 (PG dep) → dependency screen.
-  if (isFeatureDisabledError(watches.error)) {
+  if (view.name === "list" && !watches.data && isFeatureDisabledError(watches.error)) {
     return <FeatureDisabledFromError error={watches.error} feature={FEATURE} />
   }
   // Proactive flag checks (avoid a flash before the query resolves).
@@ -162,6 +171,7 @@ export default function WatchesPage() {
   if (view.name === "create") {
     return (
       <WatchBuilder
+        key={initialTarget}
         initialTarget={initialTarget}
         onCancel={() => {
           navigate("/watches")
@@ -172,7 +182,7 @@ export default function WatchesPage() {
   }
   if (view.name === "detail") {
     return (
-      <WatchDetail id={view.id} onBack={() => navigate("/watches")} />
+      <WatchDetail key={view.id} id={view.id} onBack={() => navigate("/watches")} />
     )
   }
 
@@ -195,10 +205,9 @@ function PageHeader({
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Radar className="size-4" />
+        <h1 className="text-2xl tracking-tight font-semibold">
           {FEATURE}
-        </h2>
+        </h1>
       </div>
       {action}
     </div>
@@ -215,7 +224,7 @@ function WatchListView({
   onOpen: (id: string) => void
 }) {
   const { allowed: canEdit } = useCanRole("editor")
-  const watches = query.data?.watches ?? []
+  const watches = query.data?.pages.flatMap(page => page.watches) ?? []
 
   const newButton = (
     <Gate need="editor">
@@ -226,21 +235,20 @@ function WatchListView({
   )
 
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-8">
       <PageHeader
-        action={newButton}
+        action={watches.length > 0 ? newButton : null}
       />
       {!canEdit && (
         <p className="text-xs text-muted-foreground">
-          You can view watches and their signals; creating, polling, and editing
-          require the editor or admin role.
+          Read only. Editors can manage watches.
         </p>
       )}
       <Separator />
 
       {query.isLoading ? (
         <Loading rows={4} />
-      ) : query.isError ? (
+      ) : query.isError && !watches.length ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : watches.length === 0 ? (
         <Empty
@@ -253,8 +261,29 @@ function WatchListView({
           {watches.map((w) => (
             <WatchRow key={w.id} watch={w} onOpen={onOpen} />
           ))}
+          <LoadMore query={query} />
         </div>
       )}
+    </div>
+  )
+}
+
+function LoadMore({ query }: { query: ReturnType<typeof useWatches> | ReturnType<typeof useWatchSignals> }) {
+  if (query.isError && !query.isFetchNextPageError) {
+    return (
+      <div role="alert" className="text-sm">
+        Refresh failed. Showing previous results.{" "}
+        <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry refresh</Button>
+      </div>
+    )
+  }
+  if (!query.hasNextPage) return null
+  return (
+    <div className="flex flex-col items-center gap-2 py-2">
+      {query.isFetchNextPageError && <p role="alert" className="text-sm">{apiErrorMessage(query.error)}</p>}
+      <Button variant="outline" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+        {query.isFetchingNextPage ? "Loading…" : query.isFetchNextPageError ? "Retry loading more" : "Load more"}
+      </Button>
     </div>
   )
 }
@@ -277,58 +306,52 @@ function WatchRow({
 
   return (
     <div
-      onClick={() => onOpen(watch.id)}
-      className="group flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs transition-colors hover:bg-muted/50"
+      className="group relative flex items-center gap-3 rounded-lg border px-3 py-2.5 text-xs transition-colors hover:bg-muted/50"
     >
-      <StatusDot status={watch.enabled ? "enabled" : "disabled"} />
-      {/* The row is clickable for pointer users; this button is the keyboard and
-          screen-reader entry point (its click bubbles to the row handler). */}
-      <button type="button" className="min-w-0 flex-1 truncate text-left font-medium">{watch.target}</button>
-      <Badge variant="secondary" className="shrink-0 text-xs">
-        {KIND_LABELS[watch.kind]}
-      </Badge>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {watch.interval}
-      </span>
-      {watch.enabled && nextPoll && (
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {nextPoll}
-        </span>
-      )}
-      {watch.consecutive_failures > 0 && (
-        <span
-          className="flex shrink-0 items-center gap-1 text-xs text-amber-500"
-          title={watch.last_error ?? "Recent poll failures"}
-        >
-          <TriangleAlert className="size-3" />
-          {watch.consecutive_failures} fail
-          {watch.consecutive_failures === 1 ? "" : "s"}
-        </span>
-      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <button type="button" onClick={() => onOpen(watch.id)}
+          className="cursor-pointer text-left text-sm font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0">
+          {watch.target}
+        </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusDot status={watch.enabled ? "enabled" : "disabled"} />
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {watch.interval}
+          </span>
+          {watch.enabled && nextPoll && (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {nextPoll}
+            </span>
+          )}
+          {watch.consecutive_failures > 0 && (
+            <span
+              className="flex shrink-0 items-center gap-1 text-xs text-amber-800 dark:text-amber-300"
+              title={watch.last_error ?? "Recent poll failures"}
+            >
+              <TriangleAlert className="size-3" />
+              {watch.consecutive_failures} fail
+              {watch.consecutive_failures === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Actions for ${watch.target}`}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex size-7 items-center justify-center rounded opacity-0 transition-colors hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+          className="relative inline-flex size-10 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted"
         >
           <MoreHorizontal className="size-4" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpen(watch.id)
-            }}
+            onClick={() => onOpen(watch.id)}
           >
             View details
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!editAllowed || patch.isPending}
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleEnabled()
-            }}
+            onClick={toggleEnabled}
           >
             {watch.enabled ? (
               <>
@@ -344,17 +367,12 @@ function WatchRow({
           <DropdownMenuItem
             className="text-destructive"
             disabled={!editAllowed}
-            onClick={(e) => {
-              e.stopPropagation()
-              setConfirmOpen(true)
-            }}
+            onClick={() => setConfirmOpen(true)}
           >
             <Trash2 className="size-3.5" /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground/30" />
 
       <ConfirmDialog
         open={confirmOpen}
@@ -395,6 +413,7 @@ function WatchBuilder({
   const [target, setTarget] = useState(initialTarget || "")
   const [interval, setInterval] = useState<WatchInterval>("daily")
   const [leadId, setLeadId] = useState("")
+  const [showOptions, setShowOptions] = useState(false)
   const [createWebhook, setCreateWebhook] = useState(false)
   const [webhookUrl, setWebhookUrl] = useState("")
   const [webhookErr, setWebhookErr] = useState<string | null>(null)
@@ -416,14 +435,16 @@ function WatchBuilder({
   }
 
   const targetValid = target.trim().length > 0
-  const leadIdValid = leadId.trim() === "" || /^\d+$/.test(leadId.trim())
+  const leadIdValid = leadId.trim() === "" || (
+    /^\d+$/.test(leadId.trim()) && Number(leadId) > 0 && Number(leadId) <= 2_147_483_647
+  )
   const webhookUrlValid =
     !createWebhook ||
     /^https?:\/\/[^\s@]+$/.test(webhookUrl.trim()) // http/https, no embedded credentials (@)
   const hasTypes = selectedTypes.length > 0
 
   const canSubmit =
-    targetValid && hasTypes && leadIdValid && webhookUrlValid && !create.isPending
+    canEdit && targetValid && hasTypes && leadIdValid && webhookUrlValid && !create.isPending
 
   const submit = () => {
     setWebhookErr(null)
@@ -446,6 +467,7 @@ function WatchBuilder({
       },
       onError: (err) => {
         const e = err as ApiError
+        if (createWebhook || leadId.trim()) setShowOptions(true)
         // 409 automations_disabled_cannot_create_webhook_rule → inline note.
         if (
           e?.status === 409 &&
@@ -470,7 +492,7 @@ function WatchBuilder({
         >
           <ArrowLeft className="size-3.5" /> Back
         </Button>
-        <h2 className="text-base font-semibold">New Watch</h2>
+        <h1 className="text-base font-semibold">New Watch</h1>
       </div>
       <Separator />
 
@@ -534,9 +556,6 @@ function WatchBuilder({
         {/* signal_types — fieldset/legend for AT grouping */}
         <fieldset className="flex flex-col gap-2 rounded-md border p-3">
           <legend className="px-1 text-xs font-medium">Signal types</legend>
-          <p className="text-xs text-muted-foreground">
-            Limited to the types this watch kind can emit.
-          </p>
           <div className="flex flex-wrap gap-3">
             {allowed.map((t) => {
               const id = `sigtype-${t}`
@@ -563,75 +582,88 @@ function WatchBuilder({
           )}
         </fieldset>
 
-        {/* Optional lead_id */}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="watch-lead">
-            Linked lead ID{" "}
-            <span className="font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          <Input
-            id="watch-lead"
-            value={leadId}
-            onChange={(e) => setLeadId(e.target.value)}
-            placeholder="e.g. 1024"
-            inputMode="numeric"
-            className="h-9 max-w-[12rem] text-xs"
-          />
-          {!leadIdValid && (
-            <p className="text-xs text-destructive">
-              Lead ID must be a number.
-            </p>
-          )}
-        </div>
-
-        {/* Webhook rule */}
-        <div className="flex flex-col gap-2 rounded-md border p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col">
-              <Label htmlFor="watch-webhook-switch" className="text-xs">
-                Create webhook rule
-              </Label>
-              <span className="text-xs text-muted-foreground">
-                Forward detected signals to a webhook (requires Automations).
-              </span>
-            </div>
-            <Switch
-              id="watch-webhook-switch"
-              checked={createWebhook}
-              onCheckedChange={(c) => {
-                setCreateWebhook(c)
-                setWebhookErr(null)
-              }}
-            />
-          </div>
-          {createWebhook && (
+        <SectionDisclosure
+          label={leadId || createWebhook
+            ? [leadId && `Lead ${leadId}`, createWebhook && "Webhook"].filter(Boolean).join(" · ")
+            : "Link a lead or forward signals"}
+          open={showOptions}
+          onOpenChange={setShowOptions}
+        >
+          <div className="flex flex-col gap-3">
+            {/* Optional lead_id */}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="watch-webhook-url">Webhook URL</Label>
+              <Label htmlFor="watch-lead">
+                Linked lead ID{" "}
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
               <Input
-                id="watch-webhook-url"
-                value={webhookUrl}
-                onChange={(e) => {
-                  setWebhookUrl(e.target.value)
-                  setWebhookErr(null)
-                }}
-                placeholder="https://example.com/hooks/opengtm"
-                className="h-9 text-xs"
+                id="watch-lead"
+                value={leadId}
+                onChange={(e) => setLeadId(e.target.value)}
+                placeholder="e.g. 1024"
+                inputMode="numeric"
+                className="h-9 max-w-[12rem] text-xs"
               />
-              {!webhookUrlValid && webhookUrl.trim() !== "" && (
+              {!leadIdValid && (
                 <p className="text-xs text-destructive">
-                  Enter a valid http(s) URL without embedded credentials.
+                  Enter a lead ID between 1 and 2147483647.
                 </p>
               )}
-              {webhookErr && (
-                <p className="text-xs text-destructive">{webhookErr}</p>
+            </div>
+
+            {/* Webhook rule */}
+            <div className="flex flex-col gap-2 rounded-md border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <Label htmlFor="watch-webhook-switch" className="text-xs">
+                    Create webhook rule
+                  </Label>
+                  <span className="text-xs text-muted-foreground">
+                    Forward detected signals to a webhook (requires Automations).
+                  </span>
+                </div>
+                <Switch
+                  id="watch-webhook-switch"
+                  checked={createWebhook}
+                  onCheckedChange={(c) => {
+                    setCreateWebhook(c)
+                    setWebhookErr(null)
+                  }}
+                />
+              </div>
+              {createWebhook && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="watch-webhook-url">Webhook URL</Label>
+                  <Input
+                    id="watch-webhook-url"
+                    value={webhookUrl}
+                    onChange={(e) => {
+                      setWebhookUrl(e.target.value)
+                      setWebhookErr(null)
+                    }}
+                    placeholder="https://example.com/hooks/opengtm"
+                    className="h-9 text-xs"
+                  />
+                  {!webhookUrlValid && webhookUrl.trim() !== "" && (
+                    <p className="text-xs text-destructive">
+                      Enter a valid http(s) URL without embedded credentials.
+                    </p>
+                  )}
+                  {webhookErr && (
+                    <p className="text-xs text-destructive">{webhookErr}</p>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        </SectionDisclosure>
 
+        {!showOptions && (!leadIdValid || !webhookUrlValid || webhookErr) && (
+          <p role="alert" className="text-xs text-destructive">{webhookErr || "Check the lead ID and webhook settings."}</p>
+        )}
         {!canEdit && (
-          <p className="text-xs text-amber-500">
-            Creating a watch requires the editor or admin role for this workspace.
+          <p className="text-xs text-amber-800 dark:text-amber-300">
+            Editor access required.
           </p>
         )}
 
@@ -669,32 +701,49 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const del = useDeleteWatch()
   const poll = usePollWatch()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [queued, setQueued] = useState<{ previousPoll: string | null } | null>(null)
 
   const watch = watchQ.data
+  const { refetch: refreshWatch } = watchQ
+  const { refetch: refreshSignals } = signalsQ
+
+  // A successful POST only queues the work. Check the inexpensive watch record
+  // before reloading the feed, which may span many pages.
+  useEffect(() => {
+    if (!queued) return
+    let stopped = false
+    let timer: number
+    const check = async (delay: number) => {
+      const result = await refreshWatch({ cancelRefetch: false })
+      if (stopped) return
+      if (result.isSuccess && result.data.last_polled_at === queued.previousPoll && delay < 16_000) {
+        timer = window.setTimeout(() => void check(delay * 2), delay * 2)
+        return
+      }
+      setQueued(null)
+      void refreshSignals()
+    }
+    timer = window.setTimeout(() => void check(2_000), 2_000)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [queued, refreshWatch, refreshSignals])
 
   const pollNow = () => {
-    if (!watch) return
+    if (!watch || queued || poll.isPending) return
     poll.mutate(id, {
       onSuccess: (data) => {
-        const res = data as { status: string }
-        if (res.status === "already_queued") {
-          toast.info("Poll already queued — results will appear shortly.")
+        if (data?.status !== "queued" && data?.status !== "already_queued") {
+          toast.error("Could not confirm the poll was queued.")
+          return
+        }
+        setQueued({ previousPoll: watch.last_polled_at })
+        if (data.status === "already_queued") {
+          toast.info("Poll already queued.")
         } else {
-          toast.success("Poll queued — results will appear shortly.")
+          toast.success("Poll queued.")
         }
-      },
-      onError: (err) => {
-        const e = err as ApiError
-        if (e?.status === 409 && /watch disabled/i.test(e.detail ?? "")) {
-          toast.error("Watch is disabled — enable it before polling.")
-        } else if (e?.status === 429) {
-          if (/quota/i.test(e.detail ?? "")) {
-            toast.error("Daily poll quota reached — resets tomorrow.")
-          } else {
-            toast.error("Rate limited — try again shortly.")
-          }
-        }
-        // other statuses already surfaced by the shared onError toast
       },
     })
   }
@@ -704,7 +753,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
     patch.mutate({ id, body: { enabled: !watch.enabled } })
   }
 
-  const signals = signalsQ.data?.signals ?? []
+  const signals = signalsQ.data?.pages.flatMap(page => page.signals) ?? []
   const editAllowed = useCanRole("editor").allowed
 
   return (
@@ -730,11 +779,11 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold">{watch.target}</h2>
+            <div className="min-w-0 flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{watch.target}</h1>
                 <Badge variant="secondary" className="text-xs">
-                  {KIND_LABELS[watch.kind]}
+                  {watchKindLabel(watch.kind)}
                 </Badge>
                 <StatusDot status={watch.enabled ? "enabled" : "disabled"} />
               </div>
@@ -749,7 +798,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   </span>
                 )}
                 {watch.consecutive_failures > 0 && (
-                  <span className="flex items-center gap-1 text-amber-500">
+                  <span className="flex items-center gap-1 text-amber-800 dark:text-amber-300">
                     <TriangleAlert className="size-3" />
                     {watch.consecutive_failures} consecutive fail
                     {watch.consecutive_failures === 1 ? "" : "s"}
@@ -763,7 +812,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <Button
                   size="sm"
                   className="h-7 gap-1 text-xs"
-                  disabled={poll.isPending || !watch.enabled}
+                  disabled={poll.isPending || !!queued || patch.isPending || !watch.enabled}
                   onClick={pollNow}
                   title={
                     watch.enabled
@@ -774,7 +823,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   <RefreshCw
                     className={`size-3 ${poll.isPending ? "animate-spin" : ""}`}
                   />
-                  Poll now
+                  {queued ? "Checking…" : "Poll now"}
                 </Button>
               </Gate>
               <Gate need="editor">
@@ -810,9 +859,9 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
 
           {watch.last_error && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-              <span>Last poll error: {watch.last_error}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">Last poll error: {watch.last_error}</span>
             </div>
           )}
 
@@ -828,7 +877,7 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </h3>
             {signalsQ.isLoading ? (
               <Loading rows={3} />
-            ) : signalsQ.isError ? (
+            ) : signalsQ.isError && !signals.length ? (
               <ErrorState
                 error={signalsQ.error}
                 onRetry={() => signalsQ.refetch()}
@@ -838,13 +887,18 @@ function WatchDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 icon={Radar}
                 title="No signals yet"
                 description={
-                  editAllowed
+                  queued ? "Checking for new signals…" : !watch.enabled
+                    ? "This watch is paused."
+                    : editAllowed
                     ? "Run “Poll now” or wait for the next scheduled poll to detect signals."
                     : "No signals have been detected for this watch yet."
                 }
               />
             ) : (
-              <SignalFeed signals={signals} />
+              <>
+                <SignalFeed signals={signals} />
+                <LoadMore query={signalsQ} />
+              </>
             )}
           </div>
 

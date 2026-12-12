@@ -6,12 +6,10 @@ import {
   Building2,
   Check,
   ChevronDown,
-  CircleHelp,
+  MoreHorizontal,
   Clock3,
-  FileSpreadsheet,
   MailCheck,
   RefreshCw,
-  Sparkles,
   Table2,
   Upload,
   Users
@@ -27,6 +25,7 @@ import {
   SectionHeading,
   StatusBadge
 } from "@/design-system/patterns/workbench"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { GetStartedCard } from "@/features/onboarding/get-started-card"
 import { GlobalDemoAction } from "@/features/onboarding/global-demo-action"
 import "./overview.css"
@@ -42,8 +41,7 @@ function executionTone(status: string) {
         : ("neutral" as const)
 }
 export default function OverviewPage() {
-  const { activeWorkspaceId, workspaces } = useAuth()
-  const workspace = workspaces.find((item) => item.id === activeWorkspaceId)
+  const { activeWorkspaceId } = useAuth()
   const query = useQuery({
     queryKey: ["record-overview", activeWorkspaceId],
     queryFn: async ({ signal }) =>
@@ -62,10 +60,9 @@ export default function OverviewPage() {
   return (
     <div className="workbench-page overview-page">
       <PageHeader
-        title="Workspace overview"
+        title="Overview"
         actions={
           <>
-            <GlobalDemoAction />
             <Link
               to="/companies?import=1"
               className={buttonVariants({ variant: "outline" })}
@@ -74,15 +71,20 @@ export default function OverviewPage() {
               <Upload aria-hidden="true" />
               Import
             </Link>
-            <Button
-              onClick={() => void query.refetch()}
-              variant="ghost"
-              size="icon"
-              aria-label="Refresh workspace overview"
-              disabled={query.isFetching}
-            >
-              <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
-            </Button>
+            <Popover>
+              <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Overview options" />}>
+                <MoreHorizontal />
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64">
+                <PopoverTitle className="sr-only">Overview options</PopoverTitle>
+                <Button variant="ghost" onClick={() => void query.refetch()} disabled={query.isFetching}>
+                  <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
+                  Refresh
+                </Button>
+                {data && <span className="text-xs text-center text-muted-foreground">Updated {relativeTime(data.sampled_at).toLowerCase()}</span>}
+                <GlobalDemoAction />
+              </PopoverContent>
+            </Popover>
           </>
         }
       />
@@ -115,13 +117,6 @@ export default function OverviewPage() {
               <button onClick={() => void query.refetch()}>Try again</button>
             </div>
           )}
-          <div className="overview-context">
-            <span>
-              <span className="overview-workspace-dot" />{" "}
-              {workspace?.name || "Workspace overview"}
-            </span>
-            <span>Updated {relativeTime(data.sampled_at).toLowerCase()}</span>
-          </div>
           <div className="overview-metrics">
             {[
               {
@@ -137,20 +132,20 @@ export default function OverviewPage() {
                 to: "/people"
               },
               {
-                label: "Verified work emails",
+                label: "Verified emails",
                 value: data.verified_emails,
                 icon: MailCheck,
                 sub:
                   coverage === null
                     ? undefined
-                    : `${coverage}% of ${number.format(data.people)} people`,
-                to: "/people"
+                    : `${coverage}%`,
+                to: "/analytics"
               },
               {
-                label: "Running workbooks",
+                label: "Running",
                 value: data.running_workbooks,
                 icon: Table2,
-                to: "/workbooks"
+                to: "/workbooks?status=running"
               }
             ].map((metric) => (
               <Link
@@ -173,7 +168,7 @@ export default function OverviewPage() {
             <div className="overview-main">
               <section className="workbench-panel overview-workbooks">
                 <SectionHeading
-                  title="Recent workbooks"
+                  title="Workbooks"
                   action={
                     <Link to="/workbooks" className="workbench-text-action">
                       View all
@@ -194,11 +189,7 @@ export default function OverviewPage() {
                         </span>
                         <div>
                           <strong>{workbook.name}</strong>
-                          <span>
-                            {number.format(workbook.total_rows)} records{" "}
-                            <span aria-hidden="true">·</span>{" "}
-                            {relativeTime(workbook.updated_at)}
-                          </span>
+                          <span title={relativeTime(workbook.updated_at)}>{number.format(workbook.total_rows)} records</span>
                         </div>
                         <StatusBadge tone={executionTone(workbook.status)} dot>
                           {workbook.status === "complete"
@@ -280,8 +271,8 @@ export default function OverviewPage() {
                 </section>
               )}
               {data.imports.length > 0 && (
-                <section className="workbench-panel overview-imports">
-                  <SectionHeading title="Recent imports" />
+                <details className="workbench-panel overview-shortcuts overview-imports">
+                  <summary><h2>Imports</h2><ChevronDown aria-hidden="true" /></summary>
                   <div className="overview-import-list">
                     {data.imports.map((batch, index) => (
                       <div
@@ -308,26 +299,8 @@ export default function OverviewPage() {
                       </div>
                     ))}
                   </div>
-                </section>
+                </details>
               )}
-              <details className="workbench-panel overview-shortcuts">
-                <summary><h2>Workspace tools</h2><ChevronDown aria-hidden="true" /></summary>
-                <Link to="/sources">
-                  <Sparkles aria-hidden="true" />
-                  <span>Data sources</span>
-                  <ArrowUpRight aria-hidden="true" />
-                </Link>
-                <Link to="/templates">
-                  <FileSpreadsheet aria-hidden="true" />
-                  <span>Templates</span>
-                  <ArrowUpRight aria-hidden="true" />
-                </Link>
-                <Link to="/chat">
-                  <CircleHelp aria-hidden="true" />
-                  <span>Assistant</span>
-                  <ArrowUpRight aria-hidden="true" />
-                </Link>
-              </details>
             </aside>
           </div>
         </div>

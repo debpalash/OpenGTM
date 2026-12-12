@@ -21,14 +21,12 @@ import {
 import "./audiences.css"
 import { useState } from "react"
 import {
-  Activity,
   ArrowDownLeft,
   ArrowUpRight,
-  Building2,
-  Send,
-  Users
+  Building2
 } from "lucide-react"
 
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -86,9 +84,11 @@ export default function AudiencesPage() {
   const selected = audiences.data?.find(
     (audience) => audience.id === selectedId
   )
-  const members = useAudienceMembers(selectedId, offset)
-  const events = useAudienceEvents(selectedId)
-  const destinations = useAudienceDestinations(selectedId)
+  // A saved link can point at a deleted audience. Only poll a resolved selection.
+  const resolvedId = selected?.id ?? null
+  const members = useAudienceMembers(resolvedId, offset)
+  const events = useAudienceEvents(resolvedId)
+  const destinations = useAudienceDestinations(resolvedId)
   const destinationTypes = useDestinationTypes()
   const activationAccess = useActivationAccess()
   const canActivate =
@@ -132,7 +132,7 @@ export default function AudiencesPage() {
     <div className="workbench-page audiences-page">
       <PageHeader
         title="Audiences"
-        actions={
+        actions={!!audiences.data?.length &&
           <Button
             variant="outline"
             render={<Link to="/people" />}
@@ -144,13 +144,13 @@ export default function AudiencesPage() {
       />
       <div className={audiences.data?.length ? "audiences-layout" : undefined}>
         {!!audiences.data?.length && <aside className="audiences-list" aria-label="Saved audiences">
-          <label className="gtm-field-label" htmlFor="audience-picker">
+          <label className="sr-only" htmlFor="audience-picker">
             Saved audiences
           </label>
           <select
             id="audience-picker"
             className="audiences-picker"
-            value={selectedId ?? ""}
+            value={resolvedId ?? ""}
             onChange={(event) => setSelectedId(event.target.value)}
           >
             <option value="" disabled>
@@ -173,22 +173,16 @@ export default function AudiencesPage() {
               key={audience.id}
               onClick={() => setSelectedId(audience.id)}
               aria-current={selectedId === audience.id ? "true" : undefined}
-              className={`audiences-list-item w-full rounded-lg border p-3 text-left transition-colors ${selectedId === audience.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}
+              className={`audiences-list-item w-full rounded-lg text-left transition-colors ${selectedId === audience.id ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium">
                   {audience.name}
                 </span>
                 <Badge variant="secondary">
-                  {audience.refreshed_at
-                    ? audience.member_count
-                    : "Not refreshed"}
+                  {audience.refreshed_at ? audience.member_count : <span aria-label="Not refreshed">—</span>}
                 </Badge>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {audienceScope(audience.filters)} · Refreshed{" "}
-                {ago(audience.refreshed_at)}
-              </p>
             </button>
           ))}
         </aside>}
@@ -208,16 +202,21 @@ export default function AudiencesPage() {
               action={audiences.isPending ? undefined : selectedId ? (
                 <Button variant="outline" onClick={() => void audiences.refetch()}>Retry</Button>
               ) : (
-                <Button variant="outline" render={<Link to="/companies" />} nativeButton={false}>
-                  Create from companies
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button render={<Link to="/companies" />} nativeButton={false} aria-label="Create from companies">
+                    From companies
+                  </Button>
+                  <Button variant="outline" render={<Link to="/people" />} nativeButton={false} aria-label="Create from people">
+                    From people
+                  </Button>
+                </div>
               )}
             />
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-semibold">{selected.name}</h2>
                     <StatusBadge
                       tone={
@@ -229,17 +228,15 @@ export default function AudiencesPage() {
                       }
                     >
                       {selected.refresh_health === "healthy"
-                        ? "Refresh healthy"
+                        ? "Healthy"
                         : selected.refresh_health === "degraded"
                           ? "Needs review"
                           : "Not refreshed"}
                     </StatusBadge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {audienceScope(selected.filters)} ·{" "}
-                    {selected.refreshed_at
-                      ? `${selected.member_count} members in the latest snapshot`
-                      : "No membership snapshot yet"}
+                    {audienceScope(selected.filters)}
+                    {selected.refreshed_at && ` · Updated ${ago(selected.refreshed_at)}`}
                   </p>
                   {selected.last_refresh_error && (
                     <p
@@ -269,11 +266,7 @@ export default function AudiencesPage() {
 
               {refreshReceipt?.id === selected.id && (
                 <div role="status" className="audiences-receipt">
-                  <strong>Membership refreshed</strong>
-                  <span>
-                    Last confirmed refresh ·{" "}
-                    {relativeTime(refreshReceipt.refreshed_at)}
-                  </span>
+                  <strong>Refreshed {relativeTime(refreshReceipt.refreshed_at)}</strong>
                   <span>
                     {refreshReceipt.entered} entered · {refreshReceipt.exited}{" "}
                     exited · {refreshReceipt.changed} changed ·{" "}
@@ -287,227 +280,221 @@ export default function AudiencesPage() {
                   retry={() => void accountQuery.refetch()}
                 />
               )}
-              <div className="grid gap-3 xl:grid-cols-[2fr_1fr]">
+              <Tabs key={selected.id} defaultValue="members">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <TabsList variant="line" aria-label="Audience views" className="min-w-0 flex-[1_1_19rem]">
+                    <TabsTrigger value="members">Members {selected.refreshed_at && selected.member_count}</TabsTrigger>
+                    <TabsTrigger value="destinations">Destinations
+                      {(destinations.isError || destinations.data?.some(item => item.last_error)) && (
+                        <span className="text-destructive" aria-label="Needs review">!</span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="activity">Activity</TabsTrigger>
+                    {accountRollup && <TabsTrigger value="accounts">Accounts</TabsTrigger>}
+                  </TabsList>
+                  <DestinationSetup
+                    key={selected.id}
+                    audience={selected}
+                  />
+                </div>
                 {accountRollup && (
-                  <Card className="xl:col-span-2">
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="flex items-center gap-2 text-sm">
-                          <Building2 className="size-4" /> Account rollup
-                        </CardTitle>
-                        <div className="flex flex-wrap gap-2">
-                          <Badge variant="outline">
-                            {accountRollup.summary.account_count} accounts
-                          </Badge>
-                          <Badge variant="outline">
-                            {accountRollup.summary.accounts_with_signals}{" "}
-                            signaling
-                          </Badge>
-                          <Badge variant="outline">
-                            {
-                              accountRollup.summary
-                                .accounts_with_decision_makers
-                            }{" "}
-                            with decision makers
-                          </Badge>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                      {accountRollup.accounts.slice(0, 12).map((account) => (
-                        <div
-                          key={account.key}
-                          className="rounded-md border p-3"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium">
-                                {account.company}
-                              </p>
-                              <p className="truncate text-xs text-muted-foreground">
-                                {account.key}
-                              </p>
-                            </div>
-                            <Badge
-                              variant={
-                                account.signal_weight > 0
-                                  ? "default"
-                                  : "secondary"
-                              }
-                            >
-                              {account.signal_weight} intent
+                  <TabsContent value="accounts">
+                    <Card>
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="flex items-center gap-2 text-sm">
+                            <Building2 className="size-4" /> Account rollup
+                          </CardTitle>
+                          <div className="flex flex-wrap gap-2">
+                            <Badge variant="outline">
+                              {accountRollup.summary.account_count} accounts
+                            </Badge>
+                            <Badge variant="outline">
+                              {accountRollup.summary.accounts_with_signals}{" "}
+                              signaling
+                            </Badge>
+                            <Badge variant="outline">
+                              {
+                                accountRollup.summary
+                                  .accounts_with_decision_makers
+                              }{" "}
+                              with decision makers
                             </Badge>
                           </div>
-                          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                            <div>
-                              <p className="font-semibold">
-                                {account.contacts}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                contacts
-                              </p>
-                            </div>
-                            <div>
-                              <p className="font-semibold">
-                                {account.decision_makers}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                decision makers
-                              </p>
-                            </div>
-                            <div>
-                              <p className="font-semibold">
-                                {account.avg_score}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                avg score
-                              </p>
-                            </div>
-                          </div>
-                          <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
-                            <span>{account.email_coverage_pct}% email</span>
-                            <span>{account.phone_coverage_pct}% phone</span>
-                            <span>{account.signal_count} signals</span>
-                          </div>
-                          <div className="mt-2 flex -space-x-1">
-                            {account.profiles.slice(0, 4).map((profile) => (
-                              <a
-                                key={profile.lead_id}
-                                href={`/leads/${profile.lead_id}`}
-                                title={`${profile.name}${profile.title ? ` · ${profile.title}` : ""}`}
-                                className="grid size-7 place-items-center rounded-full border bg-background text-xs font-medium hover:z-10 hover:border-primary"
+                        </div>
+                      </CardHeader>
+                      <CardContent className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        {accountRollup.accounts.slice(0, 12).map((account) => (
+                          <div
+                            key={account.key}
+                            className="rounded-md border p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium">
+                                  {account.company}
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {account.key}
+                                </p>
+                              </div>
+                              <Badge
+                                variant={
+                                  account.signal_weight > 0
+                                    ? "default"
+                                    : "secondary"
+                                }
                               >
-                                {profile.name
-                                  .split(/\s+/)
-                                  .map((part) => part[0])
-                                  .join("")
-                                  .slice(0, 2)
-                                  .toUpperCase()}
-                              </a>
-                            ))}
+                                {account.signal_weight} intent
+                              </Badge>
+                            </div>
+                            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                              <div>
+                                <p className="font-semibold">
+                                  {account.contacts}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  contacts
+                                </p>
+                              </div>
+                              <div>
+                                <p className="font-semibold">
+                                  {account.decision_makers}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  decision makers
+                                </p>
+                              </div>
+                              <div>
+                                <p className="font-semibold">
+                                  {account.avg_score}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  avg score
+                                </p>
+                              </div>
+                            </div>
+                            <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
+                              <span>{account.email_coverage_pct}% email</span>
+                              <span>{account.phone_coverage_pct}% phone</span>
+                              <span>{account.signal_count} signals</span>
+                            </div>
+                            <div className="mt-2 flex -space-x-1">
+                              {account.profiles.slice(0, 4).map((profile) => (
+                                <a
+                                  key={profile.lead_id}
+                                  href={`/leads/${profile.lead_id}`}
+                                  title={`${profile.name}${profile.title ? ` · ${profile.title}` : ""}`}
+                                  className="grid size-7 place-items-center rounded-full border bg-background text-xs font-medium hover:z-10 hover:border-primary"
+                                >
+                                  {profile.name
+                                    .split(/\s+/)
+                                    .map((part) => part[0])
+                                    .join("")
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                                </a>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                      {!accountRollup.accounts.length && (
-                        <p className="py-3 text-xs text-muted-foreground">
-                          No accounts in this audience yet.
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                )}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <Users className="size-4" /> Current members
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    {members.isLoading && <Skeleton className="h-28 w-full" />}
-                    {members.isError && (
-                      <ErrorState
-                        error={members.error}
-                        retry={() => void members.refetch()}
-                      />
-                    )}
-                    {members.data?.map((member) => (
-                      <AudienceMemberItem member={member} key={member.id} />
-                    ))}
-                    {!members.isLoading &&
-                      !members.isError &&
-                      !members.data?.length && (
-                        <p className="py-8 text-center text-xs text-muted-foreground">
-                          No records on this page. Refresh membership or return
-                          to the first page.
-                        </p>
-                      )}
-                    {!!selected.member_count && (
-                      <div className="audiences-pagination">
-                        <span>
-                          {offset + 1}–
-                          {Math.min(
-                            offset + (members.data?.length ?? 0),
-                            selected.member_count
-                          )}{" "}
-                          of {selected.member_count}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!offset || members.isFetching}
-                          onClick={() => setOffset(Math.max(0, offset - 100))}
-                        >
-                          Previous
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            offset + 100 >= selected.member_count ||
-                            members.isFetching ||
-                            !members.data?.length
-                          }
-                          onClick={() => setOffset(offset + 100)}
-                        >
-                          Next
-                        </Button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <Activity className="size-4" /> Membership activity
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {events.isLoading && <Skeleton className="h-28 w-full" />}
-                    {events.isError && (
-                      <ErrorState
-                        error={events.error}
-                        retry={() => void events.refetch()}
-                      />
-                    )}
-                    {events.data?.map((event) => (
-                      <div
-                        key={event.id}
-                        className="flex gap-2 rounded-md border p-2 text-xs"
-                      >
-                        {event.event_type === "entered" ? (
-                          <ArrowDownLeft className="size-4 shrink-0 text-[var(--gtm-success)]" />
-                        ) : (
-                          <ArrowUpRight className="size-4 shrink-0 text-[var(--gtm-warning)]" />
+                        ))}
+                        {!accountRollup.accounts.length && (
+                          <p className="py-3 text-xs text-muted-foreground">
+                            No accounts in this audience yet.
+                          </p>
                         )}
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">
-                            {audienceSubject(event).name}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {event.event_type} · {ago(event.created_at)}
-                          </p>
-                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                )}
+                <TabsContent value="members" className="divide-y divide-border">
+                  {members.isLoading && <Skeleton className="h-28 w-full" />}
+                  {members.isError && (
+                    <ErrorState
+                      error={members.error}
+                      retry={() => void members.refetch()}
+                    />
+                  )}
+                  {members.data?.map((member) => (
+                    <AudienceMemberItem member={member} key={member.id} />
+                  ))}
+                  {!members.isLoading && !members.data?.length && (!members.isError || offset > 0) && (
+                      <div className="space-y-2 py-8 text-center text-xs text-muted-foreground">
+                        {!members.isError && <p>No records on this page. Refresh membership.</p>}
+                        {offset > 0 && (
+                          <Button size="sm" variant="outline" onClick={() => setOffset(0)}>
+                            First page
+                          </Button>
+                        )}
                       </div>
-                    ))}
-                    {!events.isLoading &&
-                      !events.isError &&
-                      !events.data?.length && (
-                        <p className="py-8 text-center text-xs text-muted-foreground">
-                          Refresh to establish membership history.
-                        </p>
+                    )}
+                  {!!selected.member_count && !!members.data?.length && (
+                    <div className="audiences-pagination">
+                      <span role="status">
+                        {offset + 1}–{offset + members.data.length}
+                        {offset + members.data.length <= selected.member_count && ` of ${selected.member_count}`}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!offset || members.isFetching}
+                        onClick={() => setOffset(Math.max(0, offset - 100))}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          offset + 100 >= selected.member_count ||
+                          members.isFetching ||
+                          !members.data?.length
+                        }
+                        onClick={() => setOffset(offset + 100)}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="activity" className="divide-y divide-border">
+                  {events.isLoading && <Skeleton className="h-28 w-full" />}
+                  {events.isError && (
+                    <ErrorState
+                      error={events.error}
+                      retry={() => void events.refetch()}
+                    />
+                  )}
+                  {events.data?.map((event) => (
+                    <div
+                      key={event.id}
+                      className="flex gap-2 p-3 text-sm"
+                    >
+                      {event.event_type === "entered" ? (
+                        <ArrowDownLeft className="size-4 shrink-0 text-[var(--gtm-success)]" />
+                      ) : (
+                        <ArrowUpRight className="size-4 shrink-0 text-[var(--gtm-warning)]" />
                       )}
-                  </CardContent>
-                </Card>
-              </div>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <Send className="size-4" /> Activation destinations
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">
+                          {audienceSubject(event).name}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {event.event_type} · {ago(event.created_at)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {!events.isLoading &&
+                    !events.isError &&
+                    !events.data?.length && (
+                      <p className="py-8 text-center text-xs text-muted-foreground">
+                        No changes yet.
+                      </p>
+                    )}
+                </TabsContent>
+                <TabsContent value="destinations" className="space-y-3">
+                  {destinations.isLoading && <Skeleton className="h-28 w-full" />}
                   {destinations.isError && (
                     <ErrorState
                       error={destinations.error}
@@ -550,14 +537,9 @@ export default function AudiencesPage() {
                         role="status"
                         className="text-xs text-muted-foreground"
                       >
-                        View only. Activation write permission is required to
-                        change destinations or send records.
+                        View only. Activation access is required to sync.
                       </p>
                     )}
-                  <DestinationSetup
-                    key={`${selected.id}:${params.toString()}`}
-                    audience={selected}
-                  />
                   {destinations.data?.map((destination) => (
                     <DestinationWorkbench
                       key={destination.id}
@@ -577,11 +559,11 @@ export default function AudiencesPage() {
                     !destinations.isError &&
                     !destinations.data?.length && (
                       <p className="py-3 text-center text-xs text-muted-foreground">
-                        Connect a destination to activate this audience.
+                        No destinations yet.
                       </p>
                     )}
-                </CardContent>
-              </Card>
+                </TabsContent>
+              </Tabs>
             </div>
           )}
         </section>

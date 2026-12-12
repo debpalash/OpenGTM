@@ -1,6 +1,6 @@
 import {
   Activity, Archive, BarChart3, BellRing, Bot, Building2, Database, LayoutTemplate, ListFilter,
-  House, Megaphone, MessageSquare, Radar, Search, Send, Settings, Table2, Users, Zap,
+  Compass, House, Megaphone, MessageSquare, Radar, Search, Send, Settings, Table2, Users, Zap,
   type LucideIcon,
 } from "lucide-react"
 
@@ -22,7 +22,7 @@ export const NAVIGATION_AREAS: NavigationArea[] = [
   { id: "assistant", label: "Assistant", icon: MessageSquare, placement: "top", pages: [
     { to: "/chat", key: "h", icon: MessageSquare, label: "Assistant" },
   ] },
-  { id: "find", label: "Find", icon: Search, placement: "main", pages: [
+  { id: "find", label: "Find", icon: Compass, placement: "main", pages: [
     { to: "/search", key: "f", icon: Search, label: "Search" },
     { to: "/sources", key: "r", icon: Database, label: "Data sources" },
     { to: "/signals", key: "i", icon: Activity, label: "Signals" },
