@@ -50,6 +50,8 @@ import { WorkbookViewBar, sortToSortingState } from "@/components/workbook-view-
 import { WorkbookSelectionBar } from "@/components/workbooks/selection-bar"
 import { WorkbookRunReview } from "@/components/workbooks/run-review"
 import { WorkbookRunHistory } from "@/components/workbooks/run-history"
+import { WorkbookGridCell } from "@/components/workbooks/grid-cell"
+import { WorkbookShortcuts } from "@/components/workbooks/grid-shortcuts"
 import { ColumnWidthEditor } from "@/components/workbooks/column-width-editor"
 import { ColumnOrderEditor } from "@/components/workbooks/column-order-editor"
 import { useColumnMovement } from "@/features/workbooks/use-column-movement"
@@ -237,32 +239,20 @@ import { ResearchEvidenceInspector } from "@/components/workbooks/research-evide
 import type { ResearchEvidence } from "@/lib/workbook-api"
 import { useQuickLook, type QuickLookField, type QuickLookPayload } from "@/components/quick-look/quick-look"
 
-function EditableCell({
-  value, displayOverride, status, provider, error, verify, provenance, staleTtlDays, isEditable, onSave,
+function CellContent({
+  value, displayOverride, status, provider, error, verify, provenance, staleTtlDays, isEditable,
   onRerun, rerunning, research, skipped,
 }: {
   value: any; status?: string; provider?: string | null; error?: string | null
   displayOverride?: React.ReactNode
   verify?: string | null; provenance?: Provenance | null; staleTtlDays?: number
-  isEditable: boolean; onSave: (v: string) => void
+  isEditable: boolean
   research?: ResearchEvidence | null
   /** Selected providers that never ran for this result, with the reason. */
   skipped?: { provider: string; reason: string }[] | null
   /** Re-run this cell's enrichment (force). Shown as a hover affordance. */
   onRerun?: () => void; rerunning?: boolean
 }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(String(value ?? ""))
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (editing) inputRef.current?.focus()
-  }, [editing])
-
-  useEffect(() => {
-    setDraft(String(value ?? ""))
-  }, [value])
-
   const displayValue = useMemo(() => {
     if (value == null || value === "") return ""
     const str = typeof value === "string" ? value : JSON.stringify(value)
@@ -283,36 +273,16 @@ function EditableCell({
     return str
   }, [value])
 
-  if (editing && isEditable) {
-    return (
-      <input
-        ref={inputRef}
-        value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onBlur={() => { onSave(draft); setEditing(false) }}
-        onKeyDown={e => {
-          if (e.key === "Enter") { onSave(draft); setEditing(false) }
-          if (e.key === "Escape") {
-            const cell = e.currentTarget.closest<HTMLElement>("[data-grid-row]")
-            setEditing(false)
-            requestAnimationFrame(() => cell?.focus({ preventScroll: true }))
-          }
-        }}
-        className="w-full h-full px-2 py-1 text-sm bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-primary/50 rounded"
-      />
-    )
-  }
-
   // Provenance card replaces the plain title tooltip when present.
   const showProvenance = !!provenance && !!displayValue && status === "complete"
   return (
     <div
       data-editable-cell={isEditable ? "true" : undefined}
       className="relative flex items-center gap-1.5 px-2 py-1 h-full min-h-[32px] max-w-full cursor-default group/cell overflow-hidden"
-      onDoubleClick={() => isEditable && setEditing(true)}
       title={showProvenance ? undefined : [
         error ? `Error: ${error}` : displayValue || (provider ? `via ${provider}` : undefined),
         skipped?.length ? `Skipped: ${skipped.map(s => `${s.provider} (${s.reason})`).join(", ")}` : undefined,
+        isEditable ? "Double-click or press Enter to edit" : undefined,
       ].filter(Boolean).join("\n") || undefined}
     >
       {showProvenance && <ProvenanceCard prov={provenance!} ttlDays={staleTtlDays} />}
@@ -336,7 +306,8 @@ function EditableCell({
           onClick={(e) => {
             e.stopPropagation()
             copyText(displayValue)
-            toast.success("Copied", { duration: 1200 })
+              .then(() => toast.success("Copied", { duration: 1200 }))
+              .catch(() => toast.error("Clipboard access was denied"))
           }}
           className="hidden group-hover/cell:inline-flex p-0.5 rounded hover:bg-muted shrink-0"
           title="Copy"
@@ -410,7 +381,7 @@ function TypedCellValue({ value, fieldName, accountDomain }: { value: string; fi
     )
   }
 
-  return null // fallback to default EditableCell display
+  return null // fallback to default CellContent display
 }
 
 function rowIdentity(row: WorkbookLeadRow) {
@@ -426,16 +397,15 @@ function RecordPreviewButton({ row, condensed, onPreview }: { row: WorkbookLeadR
   // The grid cell is the keyboard stop. Space opens the same preview there.
   return (
     <button type="button" tabIndex={-1} aria-haspopup="dialog"
-      title={`Preview ${name} (Space)`} className="workbook-preview-trigger"
+      aria-label={`Preview ${name}`} title={`Preview ${name} (Space)`} className="workbook-preview-trigger"
       onClick={event => {
         if (event.shiftKey) event.currentTarget.closest("td")?.focus()
         else onPreview()
       }}>
-      <span className="sr-only">Preview</span>
-      <span className={condensed ? "sr-only" : "workbook-record-identity"}>
+      {!condensed && <span className="workbook-record-identity">
         <strong>{name}</strong>
         {detail && detail !== name && <span>{detail}</span>}
-      </span>
+      </span>}
       {condensed
         ? <Eye aria-hidden="true" className="mx-auto size-4 text-muted-foreground" />
         : <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
@@ -519,7 +489,7 @@ function CostChip({ workbookId, isRunning, viewId, search, onClick }: {
     remaining !== null ? `Remaining after reservations and uncertain charges: $${remaining.toFixed(4)}` : "",
     overCap ? "Limit reached. Open Cost to review the balance." : "",
     !overCap && remaining !== null && est && est.worst_usd > remaining ? "Worst-case estimate exceeds the remaining limit. Some paid cells may stop." : "",
-    est ? `Next run catalog estimate: $${est.best_usd.toFixed(4)}–$${est.worst_usd.toFixed(4)} (${est.rows} rows)` : "",
+    est ? `Next run catalog estimate: $${est.best_usd.toFixed(4)}–$${est.worst_usd.toFixed(4)} (${est.rows} ${est.rows === 1 ? "row" : "rows"})` : "",
     est && !est.catalog_complete ? "Some prices may be missing. Review the run before starting." : "",
     "Click to change the spend limit",
   ].filter(Boolean).join("\n")
@@ -583,8 +553,8 @@ function WorkbookEditor({ id }: { id: string }) {
   const renameSubmitting = useRef(false)
   const renameFocus = useRef<{ columnId: string; name: string } | null>(null)
   const settingsSubmitting = useRef(false)
-  const { mutate: updateLeadField } = useUpdateLeadField(id!)
-  const { mutate: updateWorkbookRow } = useUpdateWorkbookRow(id!)
+  const { mutateAsync: updateLeadField } = useUpdateLeadField(id!)
+  const { mutateAsync: updateWorkbookRow } = useUpdateWorkbookRow(id!)
   const bulkUpdateWorkbookRows = useBulkUpdateWorkbookRows(id!)
   const importLeadsMut = useImportLeads(id!)
   const runMut = useRunWorkbook(id!)
@@ -962,25 +932,12 @@ function WorkbookEditor({ id }: { id: string }) {
               const strVal = String(value)
 
               return (
-                <EditableCell
+                <CellContent
                   value={value}
                   displayOverride={strVal && TYPED_FIELDS.has(leadField)
                     ? <TypedCellValue value={strVal} fieldName={leadField} accountDomain={String((row.original.data || row.original.lead).domain || "")} />
                     : undefined}
-                  isEditable={true}
-                  onSave={(v) => {
-                    if (row.original.row_id != null) {
-                      updateWorkbookRow({
-                        rowId: row.original.row_id,
-                        fields: { [leadField]: v },
-                      })
-                    } else if (row.original.lead_id != null) {
-                      updateLeadField({
-                        leadId: row.original.lead_id,
-                        fields: { [leadField]: v },
-                      })
-                    }
-                  }}
+                  isEditable={row.original.row_id != null || row.original.lead_id != null}
                 />
               )
             }
@@ -1023,7 +980,7 @@ function WorkbookEditor({ id }: { id: string }) {
             }
 
             return (
-              <EditableCell
+              <CellContent
                 value={displayValue}
                 status={displayStatus}
                 provider={hasOverlayValue ? overlay.provider : (hasLeadFallback ? "lead" : null)}
@@ -1033,7 +990,6 @@ function WorkbookEditor({ id }: { id: string }) {
                 research={overlay?.research}
                 skipped={Array.isArray(overlay?.skipped_providers) ? overlay.skipped_providers : null}
                 isEditable={false}
-                onSave={() => {}}
                 onRerun={handleRerun}
                 rerunning={isRerunningCell}
               />
@@ -1043,7 +999,7 @@ function WorkbookEditor({ id }: { id: string }) {
       }),
     ]
     return cols
-  }, [columns, hiddenColumns, getColWidth, updateLeadField, updateWorkbookRow, runCell, cellRunPending, cellRunVariables, allMatchingSelected])
+  }, [columns, hiddenColumns, getColWidth, runCell, cellRunPending, cellRunVariables, allMatchingSelected])
 
   // Search and saved-view filters are applied server-side before pagination, so
   // the table registers no filtering feature; `globalFilter` stays page state.
@@ -1072,7 +1028,7 @@ function WorkbookEditor({ id }: { id: string }) {
       a.download = `${workbook.name || "export"}_selected.csv`
       a.click()
       URL.revokeObjectURL(url)
-      toast.success(`Exported ${rowIds.length} selected rows`)
+      toast.success(`Exported ${rowIds.length} selected ${rowIds.length === 1 ? "row" : "rows"}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Selected CSV export failed")
     } finally {
@@ -1084,7 +1040,7 @@ function WorkbookEditor({ id }: { id: string }) {
     const result = scope.kind === "matching"
       ? await deleteMatchingMut.mutateAsync({ expected_count: scope.count, confirmation: `DELETE ${scope.count} ROWS`, view_id: scope.viewId || undefined, search: scope.search.trim() || undefined })
       : await deleteMut.mutateAsync({ rowIds: scope.rowIds, leadIds: [] })
-    toast.success(`Deleted ${result.deleted} rows`)
+    toast.success(`Deleted ${result.deleted} ${result.deleted === 1 ? "row" : "rows"}`)
     setAllMatchingSelected(false)
     setRowSelection({})
   }
@@ -1228,6 +1184,32 @@ function WorkbookEditor({ id }: { id: string }) {
     })
   }, [rowVirtualizer, table, columns, getColWidth, identityColumnWidth, compactGrid])
 
+  function editField(row: WorkbookLeadRow, column?: ColumnConfig) {
+    if (!column || (column.type !== "lead_field" && column.type !== "input")) return
+    const { row_id: rowId, lead_id: leadId } = row
+    if (rowId == null && leadId == null) return
+    const key = column.lead_field || column.id
+    return {
+      label: column.name,
+      value: String((row.data || row.lead)[key] ?? ""),
+      save(value: string) {
+        const fields = { [key]: value }
+        return rowId != null
+          ? updateWorkbookRow({ rowId, fields })
+          : updateLeadField({ leadId: leadId!, fields })
+      },
+    }
+  }
+
+  function stepAfterEdit(row: number, column: number, key: "Enter" | "Tab", reverse: boolean) {
+    const direction = reverse ? -1 : 1
+    setSelectionAnchor(null)
+    if (key === "Enter") return focusGridCell(row + direction, column)
+    const next = column + direction
+    if (next >= visibleGridColumns.length) focusGridCell(row + 1, 0)
+    else focusGridCell(row, next)
+  }
+
   // Quick Look (Space) for the focused grid row: the preview shows the row's
   // visible columns; ←/→ in the preview move the grid's active row with it.
   const quickLook = useQuickLook()
@@ -1295,10 +1277,16 @@ function WorkbookEditor({ id }: { id: string }) {
     const target = event.target as HTMLElement
     // Interactive descendants (including portalled dialogs) own their keys.
     // Grid shortcuts must not suppress button activation or dialog Escape/Tab.
-    const checkboxNavigation=target.matches('input[type="checkbox"]') && ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"].includes(event.key)
+    const checkboxNavigation = target.matches('input[type="checkbox"]') &&
+      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Tab", "Escape"].includes(event.key)
     if (!checkboxNavigation && target.closest("input, textarea, select, button, a, [role=dialog], [contenteditable=true]")) return
 
     const shortcut = event.ctrlKey || event.metaKey
+    if (event.key === "Escape" && selectionAnchor) {
+      event.preventDefault()
+      setSelectionAnchor(null)
+      return
+    }
     if (event.key === " " && !shortcut && !event.shiftKey) {
       event.preventDefault()
       previewRow(row, column)
@@ -1365,14 +1353,16 @@ function WorkbookEditor({ id }: { id: string }) {
     else if (event.key === "ArrowLeft") nextColumn--
     else if (event.key === "ArrowRight") nextColumn++
     else if (event.key === "Tab") nextColumn += event.shiftKey ? -1 : 1
-    else if (event.key === "Home") nextColumn = 0
-    else if (event.key === "End") nextColumn = table.getVisibleLeafColumns().length - 1
-    else if (event.key === "F2") {
-      event.preventDefault()
-      event.currentTarget.querySelector<HTMLElement>("[data-editable-cell]")?.dispatchEvent(
-        new MouseEvent("dblclick", { bubbles: true })
-      )
-      return
+    else if (event.key === "Home") {
+      nextColumn = 0
+      if (shortcut) nextRow = 0
+    } else if (event.key === "End") {
+      nextColumn = table.getVisibleLeafColumns().length - 1
+      if (shortcut) nextRow = table.getRowModel().rows.length - 1
+    } else if (event.key === "PageUp" || event.key === "PageDown") {
+      const height = tableContainerRef.current?.clientHeight ?? 0
+      const pageRows = Math.max(1, Math.floor(height / event.currentTarget.offsetHeight) - 1)
+      nextRow += event.key === "PageUp" ? -pageRows : pageRows
     } else return
 
     const columnCount = table.getVisibleLeafColumns().length
@@ -1573,6 +1563,13 @@ function WorkbookEditor({ id }: { id: string }) {
 
         <div className="workbook-toolbar-heading">
           <h1 tabIndex={-1} data-page-title title={workbook.name} className="text-lg font-semibold truncate">{workbook.name}</h1>
+          {!scopeChanging && rows.length > 0 && (
+            <a href="#workbook-grid" className="gtm-skip-link" onClick={event => {
+              event.preventDefault()
+              setSelectionAnchor(null)
+              focusGridCell(0, 2)
+            }}>Skip to first row</a>
+          )}
           {filterDesc && <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <Filter aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate" title={filterDesc}>{filterDesc}</span>
@@ -1718,6 +1715,7 @@ function WorkbookEditor({ id }: { id: string }) {
             outputColumns={columns.filter(column => column.type === "output").map(column => column.name)}
             columnNames={Object.fromEntries(columns.map(column => [column.id, column.name]))} />
           <WorkbookRunHistory key={`history-${id}`} workbookId={id!} />
+          <WorkbookShortcuts />
         </div>
       </div>
 
@@ -1727,9 +1725,9 @@ function WorkbookEditor({ id }: { id: string }) {
           items={columns.filter(c => !hiddenColumns.has(c.id)).map(c => c.id)}
           strategy={horizontalListSortingStrategy}
         >
-      <div ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
+      <div id="workbook-grid" ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
         <table className="workbook-grid border-collapse text-sm" data-compact={compactGrid} role="grid" aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={visibleGridColumns.length + 1} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, 40)) }}>
-          <caption className="sr-only">{rows.length} rows loaded on this page, {queryTotalRows} matching rows. Use arrow keys between cells and Space to preview a record.</caption>
+          <caption className="sr-only">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded on this page, {queryTotalRows} matching {queryTotalRows === 1 ? "row" : "rows"}. Use arrows to move, Enter to edit an input, and Space to preview. Workbook shortcuts are under More.</caption>
           <thead className="sticky top-0 z-10 bg-muted">
             {table.getHeaderGroups().map(headerGroup => (
               <tr key={headerGroup.id} aria-rowindex={1}>
@@ -2215,8 +2213,11 @@ function WorkbookEditor({ id }: { id: string }) {
                     const colConfig = columns.find(c => c.id === cell.column.id)
                     const w = cell.column.id === "_select" ? 36 : cell.column.id === "_index" ? 50 : cell.column.id === "_identity" ? identityColumnWidth : getColWidth(cell.column.id, colConfig?.width || 180)
                     return (
-                    <td
+                    <WorkbookGridCell
                       key={cell.id}
+                      field={editField(row.original, colConfig)}
+                      lastCell={cellIndex === visibleGridColumns.length - 1 && virtualRow.index === table.getRowModel().rows.length - 1}
+                      onStep={(key, reverse) => stepAfterEdit(virtualRow.index, cellIndex, key, reverse)}
                       data-col-id={cell.column.id}
                       data-grid-row={virtualRow.index}
                       data-grid-column={cellIndex}
@@ -2246,7 +2247,7 @@ function WorkbookEditor({ id }: { id: string }) {
                       {cell.column.id === "_identity"
                         ? <RecordPreviewButton row={row.original} condensed={previewOnly} onPreview={() => previewRow(virtualRow.index, cellIndex)} />
                         : flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
+                    </WorkbookGridCell>
                     )
                   })}
                   <td aria-colindex={visibleGridColumns.length+1} className="border-b p-0" style={{width:Math.max(40,horizontalViewport.width-gridColumnWidths.reduce((sum,width)=>sum+width,0))}} />
@@ -2626,10 +2627,10 @@ function WorkbookEditor({ id }: { id: string }) {
                       onChange={e => updateCol({ reactive: e.target.checked })}
                       className="size-3.5 rounded border-muted-foreground/40 accent-primary"
                     />
-                    Recompute after upstream edits
+                    Recompute after API edits
                   </label>
                   <p id="column-settings-reactive-help" className="text-xs leading-relaxed text-muted-foreground">
-                    Queues this column and its dependents when referenced input values change. Output columns default off to prevent unintended external actions.
+                    Applies to API updates with recompute enabled. Grid edits only save inputs. Review a run to refresh results.
                   </p>
                 </div>
               )}
@@ -2747,7 +2748,7 @@ function WorkbookEditor({ id }: { id: string }) {
               <span className="inline-flex items-center gap-2 text-[var(--gtm-link)]" title={`Page ${connectorRun.pages_fetched} · ${connectorRun.connector}`}>
                 <Loader2 className="size-3 animate-spin" />
                 <span className="capitalize">{connectorRun.connector}</span>
-                <span className="tabular-nums">{connectorRun.fetched_count}/{connectorRun.requested_count} rows</span>
+                <span className="tabular-nums">{connectorRun.fetched_count}/{connectorRun.requested_count} {connectorRun.requested_count === 1 ? "row" : "rows"}</span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
                     <span className="block h-full rounded-full bg-blue-400 transition-all duration-300" style={{ width: `${pct}%` }} />

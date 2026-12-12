@@ -322,13 +322,13 @@ export async function updateLeadField(
   return res.json()
 }
 
-/** Update a self-contained WorkbookRow snapshot (not the leads database). */
+/** Grid writes opt out of reactive runs. Enrichment requires a separate review. */
 export async function updateWorkbookRow(
   workbookId: string,
   rowId: number,
   fields: Record<string, any>,
 ): Promise<{ status: string }> {
-  const res = await fetch(`${API}/api/workbooks/${workbookId}/rows/${rowId}`, {
+  const res = await fetch(`${API}/api/workbooks/${workbookId}/rows/${rowId}?recompute=false`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
@@ -371,7 +371,7 @@ export async function bulkUpdateWorkbookRows(
   workbookId: string,
   updates: Array<{ row_id: number; fields: Record<string, any> }>,
 ): Promise<{ status: string; updated_rows: number; reactive_columns: string[] }> {
-  const res = await fetch(`${API}/api/workbooks/${workbookId}/rows`, {
+  const res = await fetch(`${API}/api/workbooks/${workbookId}/rows?recompute=false`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ updates }),

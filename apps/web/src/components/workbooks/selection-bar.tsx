@@ -32,7 +32,7 @@ export function WorkbookSelectionBar({ count, visibleCount, matchingCount, allMa
 
   return <>
     {selected > 0 && <section aria-label="Selected workbook rows" className="gtm-selection-bar">
-      <p role="status">{allMatching ? `${selected} matching rows selected across all pages. Clear to pick individual rows.` : `${count} rows selected · ${visibleCount} on this page`}</p>
+      <p role="status">{allMatching ? `${selected} matching ${selected === 1 ? "row" : "rows"} selected across all pages. Clear to pick individual rows.` : `${count} ${count === 1 ? "row" : "rows"} selected · ${visibleCount} on this page`}</p>
       {!allMatching && matchingCount > count && <Button variant="ghost" disabled={busy} onClick={onSelectAll}>Select all {matchingCount} matching rows</Button>}
       <Button disabled={busy || exportDisabled} onClick={onExport} startIcon={<Download aria-hidden="true" className="size-4" />}>Export selected</Button>
       <Button ref={trigger} color="danger" disabled={busy} onClick={() => {
@@ -48,7 +48,7 @@ export function WorkbookSelectionBar({ count, visibleCount, matchingCount, allMa
       if (!open) { setScope(null); setError("") }
     }}>
       <AlertDialog.Popup className="gtm-selection-dialog" finalFocus={() => trigger.current?.isConnected ? trigger.current : finalFocus.current}>
-        <AlertDialog.Header><AlertDialog.Title>Delete {deleteCount} workbook rows?</AlertDialog.Title>
+        <AlertDialog.Header><AlertDialog.Title>Delete {deleteCount} workbook {deleteCount === 1 ? "row" : "rows"}?</AlertDialog.Title>
         <AlertDialog.Description>
           {scope?.kind === "matching" ? "This applies to every row matching the current search and saved view, across all pages." : "Only the selected workbook row IDs will be deleted, including selections on other pages."}
           {" "}Original leads are unchanged. This cannot be undone.
@@ -57,7 +57,7 @@ export function WorkbookSelectionBar({ count, visibleCount, matchingCount, allMa
           {scope?.kind === "matching" && <p className="text-sm">Search: {scope.search || "None"} · Saved view: {scope.viewId ? "Current saved view" : "All rows"}</p>}
           {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
         </AlertDialog.Body>}
-        <AlertDialog.Footer><AlertDialog.Close render={<Button disabled={pending} />}>Cancel</AlertDialog.Close><Button color="danger" variant="solid" loading={pending} onClick={() => void remove()}>Delete {deleteCount} rows</Button></AlertDialog.Footer>
+        <AlertDialog.Footer><AlertDialog.Close render={<Button disabled={pending} />}>Cancel</AlertDialog.Close><Button color="danger" variant="solid" loading={pending} onClick={() => void remove()}>Delete {deleteCount} {deleteCount === 1 ? "row" : "rows"}</Button></AlertDialog.Footer>
       </AlertDialog.Popup>
     </AlertDialog.Root>
   </>
