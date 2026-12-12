@@ -11,7 +11,8 @@ What it does, in order:
 1. Opens `/`, follows the redirect to `/setup`, creates the admin with the one-time setup token, and records where
    the product lands.
 2. Loads the sample workbook from the landing page in one click. The first sample company must appear within 60 seconds
-   of opening the app, including automated setup. This measures browser time with scripted input. It then reviews and starts the run (25 rows,
+   of opening the app, including automated setup. This measures browser time with scripted input. It checks the first four
+   preview names against the actual rows and reopens the same workbook from Overview. It then reviews and starts the run (25 rows,
    one run; free providers make **real outbound requests**), and polls the workbook state until the run settles.
 3. Visits every sidebar and admin route (and the sample workbook) in light and dark at 1440 px, then in light mode at 390 px. Per route it records the
    status of every `/api` and `/auth` response, console errors and warnings, uncaught page errors, visible error
@@ -66,9 +67,24 @@ cd ../.. && $DC down -v --remove-orphans             # tear down, volumes includ
 | `OPENGTM_E2E_SKIP_RUN=1` | skip starting the enrichment run (no outbound provider traffic), for a quick route sweep |
 | `OPENGTM_E2E_WATCH=1` | create and pause a watch at 390 px, then reopen the list to check its status. Requires Watches enabled on the test API. |
 | `OPENGTM_E2E_SCALE=1` | run the optional local scale check below after the first-run journey |
+| `OPENGTM_E2E_DEMO=1` | install the separate Global 100 workspace last, open Amazon's brief and save an edited draft. Verify the source, subject, body and draft status through the API. No recipients are enrolled. |
 
-The sample run takes a few minutes; the whole journey about seven. To repeat it, reset the stack first
-(`$DC down -v`, then `up -d`), since the admin and sample workbook persist.
+For a local rehearsal of the [README walkthrough](../../../../README.md#try-one-account-from-research-to-outreach),
+set both `OPENGTM_E2E_DEMO=1` and `OPENGTM_E2E_SKIP_RUN=1`. This writes demo data and a draft to the disposable server.
+The [video test](../tour/README.md) instead uses a fictional account and an in-memory save.
+
+The sample run takes a few minutes. The whole journey takes about seven. Reset the disposable stack
+before repeating the journey (`$DC down -v`, then `up -d`) because the admin and sample workbook persist.
+
+## Optional public registry check
+
+From `apps/backend-go`, run the following separately when live provider access is appropriate.
+It sends only the fixed name Microsoft Corporation to GLEIF and verifies the legal name, LEI format and zero reported cost.
+It needs no credentials or customer records.
+
+```sh
+OPENGTM_LIVE_GLEIF=1 go test -count=1 -run '^TestLiveGLEIFCompany$' ./internal/providers/firmo
+```
 
 ## Local scale check
 
