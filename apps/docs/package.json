@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/llms-full.mjs && astro build",
+    "build:demo": "bun ../demo/build.mjs",
     "llms": "node scripts/llms-full.mjs",
     "preview": "astro preview",
     "lint": "astro check",

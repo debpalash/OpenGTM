@@ -17,6 +17,8 @@ import { CompanyMark } from "../company-mark"
 import { RecordCompleteness } from "./completeness"
 import "./collection.css"
 
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true"
+
 export function RecordTable({
   kind,
   records,
@@ -55,7 +57,7 @@ export function RecordTable({
         </caption>
         <thead>
           <tr>
-            <th scope="col" className="records-check">
+            {!publicDemo && <th scope="col" className="records-check">
               <label className="gtm-checkbox-target">
                 <input
                   type="checkbox"
@@ -69,7 +71,7 @@ export function RecordTable({
                   onChange={(event) => onTogglePage(event.target.checked)}
                 />
               </label>
-            </th>
+            </th>}
             {columns.map((column) => (
               <th
                 key={column.id}
@@ -86,7 +88,7 @@ export function RecordTable({
         <tbody>
           {records.map((record) => (
             <tr key={record.id} data-selected={selected.has(record.id)}>
-              <td className="records-check">
+              {!publicDemo && <td className="records-check">
                 <label className="gtm-checkbox-target">
                   <input
                     type="checkbox"
@@ -95,7 +97,7 @@ export function RecordTable({
                     onChange={() => onToggle(record.id)}
                   />
                 </label>
-              </td>
+              </td>}
               {columns.map((column) => {
                 const content = (
                   <RecordCell
@@ -152,6 +154,8 @@ function RecordCell({
           <ArrowUpRight aria-hidden="true" />
         </button>
       )
+    case "rank":
+      return <span className="records-secondary">{displayField(fields.rank)}</span>
     case "domain": {
       const website = safeExternalURL(factText(fields.website))
       if (website) return (

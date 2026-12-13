@@ -1,3 +1,6 @@
+.records-table .records-identity:first-child {
+  left: 0;
+}
 .record-columns-dialog {
   width: min(440px, calc(100vw - 24px));
   max-width: min(440px, calc(100vw - 24px));

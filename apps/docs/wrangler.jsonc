@@ -21,14 +21,24 @@
   "env": {
     "demo": {
       "name": "opengtm-demo",
+      "main": "../demo/worker.mjs",
       "workers_dev": true,
+      "preview_urls": false,
       "routes": [],
       "observability": { "enabled": false },
       "assets": {
-        "directory": "./dist",
-        "not_found_handling": "404-page",
-        "html_handling": "auto-trailing-slash"
-      }
+        "directory": "../demo/dist",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/auth/*", "/api/*", "/demo/*"]
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "VISITORS", "class_name": "Visitor" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Visitor"] }],
+      "ratelimits": [
+        { "name": "STARTS", "namespace_id": "42001", "simple": { "limit": 5, "period": 60 } },
+        { "name": "REQUESTS", "namespace_id": "42002", "simple": { "limit": 120, "period": 60 } }
+      ]
     }
   }
 }

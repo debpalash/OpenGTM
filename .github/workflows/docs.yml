@@ -32,9 +32,17 @@ jobs:
       - name: Install
         working-directory: apps/docs
         run: bun install --frozen-lockfile
-      - name: Build
+      - name: Build docs
+        if: inputs.environment == 'production'
         working-directory: apps/docs
-        run: bun --bun run build  # bun runtime: avoids astro's node version floor on the runner
+        run: bun --bun run build
+      - name: Build and test the limited application demo
+        if: inputs.environment == 'demo'
+        working-directory: apps/docs
+        run: |
+          bun install --cwd ../web --frozen-lockfile
+          node --test ../demo/*.test.mjs
+          bun run build:demo
       - name: Check Cloudflare credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -66,7 +74,11 @@ jobs:
             echo "::error::Expected a workers.dev URL for opengtm-demo"
             exit 1
           fi
-          url="${SITE%/}/try/?account=amazon.com"
-          curl --fail --silent --show-error --retry 3 "$url" -o "$RUNNER_TEMP/demo.html"
-          grep -q 'id="explorer"' "$RUNNER_TEMP/demo.html"
+          url="${SITE%/}/"
+          if [[ "$TARGET" == production ]]; then
+            url+="try/?account=amazon.com"
+            curl --fail --silent --show-error --retry 3 "$url" | grep 'id="explorer"' > /dev/null
+          else
+            node apps/demo/check.mjs "$url"
+          fi
           echo "Try the [OpenGTM demo]($url)" >> "$GITHUB_STEP_SUMMARY"

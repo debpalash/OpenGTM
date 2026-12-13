@@ -74,6 +74,8 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true"
+
 // TanStack Table v9 only exposes APIs for explicitly registered features.
 // The full built-in sort registry keeps v8's `"auto"` sortFn resolution.
 const workbookTableFeatures = tableFeatures({
@@ -280,6 +282,7 @@ function CellContent({
     >
       {showProvenance && <ProvenanceCard prov={provenance!} ttlDays={staleTtlDays} />}
       <CellStatus status={status} error={error} />
+      {publicDemo && research && <ResearchEvidenceInspector evidence={research} />}
       {email ? (
         <span className="min-w-0 flex-1">
           {email.kind === "address" && (
@@ -294,7 +297,7 @@ function CellContent({
           {displayOverride ?? displayValue}
         </span>
       )}
-      {research && <ResearchEvidenceInspector evidence={research} />}
+      {!publicDemo && research && <ResearchEvidenceInspector evidence={research} />}
       {onRerun && (
         <button
           onClick={(e) => { e.stopPropagation(); if (!rerunning) onRerun() }}
@@ -437,7 +440,7 @@ function SortableColumnHeader({ id, w, className, children, ...rest }: {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id })
+  } = useSortable({ id, disabled: publicDemo })
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -587,10 +590,27 @@ export default function WorkbookEditorPage() {
   const { id } = useParams<{ id: string }>()
   // React Router reuses this route when switching books. Never carry a selection,
   // view, pending dialog or placeholder rows into a different workbook.
-  return <WorkbookEditor key={id} id={id!} />
+  if (publicDemo) return <WorkbookEditor id="global-100" />
+  return <LiveWorkbookEditor key={id} id={id!} />
 }
 
-function WorkbookEditor({ id }: { id: string }) {
+// The snapshot grid needs neither provider discovery nor live column presets.
+function LiveWorkbookEditor({ id }: { id: string }) {
+  const { data: providersData } = useProviders()
+  const { data: viewsData } = useWorkbookViews(id)
+  const [aiPresets, setAiPresets] = useState<AiColumnPreset[]>([])
+  useEffect(() => { fetchAiColumnPresets().then(d => setAiPresets(d.presets || [])).catch(() => {}) }, [])
+  return <WorkbookEditor id={id} availableProviders={providersData?.providers} views={viewsData?.views} aiPresets={aiPresets} />
+}
+
+type WorkbookEditorProps = {
+  id: string
+  availableProviders?: { name: string; maturity: string; capabilities: string[] }[]
+  views?: WorkbookView[]
+  aiPresets?: AiColumnPreset[]
+}
+
+function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [] }: WorkbookEditorProps) {
   const confirm = useConfirm()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -600,8 +620,8 @@ function WorkbookEditor({ id }: { id: string }) {
   const [workbookCursor, setWorkbookCursor] = useState<string | null>(null)
   const [cursorHistory, setCursorHistory] = useState<Array<string | null>>([])
   const deferredGlobalFilter = useDeferredValue(globalFilter)
-  const workbookPageSize = 1000
-  const cursorMode = !activeViewId
+  const workbookPageSize = publicDemo ? 25 : 1000
+  const cursorMode = !publicDemo && !activeViewId
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useWorkbook(
     id!, workbookPageSize, workbookPage, activeViewId, deferredGlobalFilter, cursorMode, workbookCursor,
   )
@@ -634,12 +654,11 @@ function WorkbookEditor({ id }: { id: string }) {
   const deleteMut = useDeleteWorkbookRows(id!)
   const deleteMatchingMut = useDeleteMatchingWorkbookRows(id!)
   const { mutate: runCell, isPending: cellRunPending, variables: cellRunVariables } = useRunCell(id!)
-  const { data: viewsData } = useWorkbookViews(id!)
-  const { data: connectorRunsData } = useConnectorRuns(data?.workbook ? id : undefined)
+  const liveWorkbookId = !publicDemo && data?.workbook ? id : undefined
+  const { data: connectorRunsData } = useConnectorRuns(liveWorkbookId)
   // Only open the live socket once the workbook has actually loaded — a 404/403
   // workbook should never spawn a doomed WebSocket that just 403s in a loop.
-  const { connected } = useWorkbookSocket(data?.workbook ? id : undefined)
-  const { data: providersData } = useProviders()
+  const { connected } = useWorkbookSocket(liveWorkbookId)
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [csvImportDraft, setCsvImportDraft] = useState<CsvImportDraft | null>(null)
@@ -670,8 +689,6 @@ function WorkbookEditor({ id }: { id: string }) {
     }
   }
   const [showColPicker, setShowColPicker] = useState(false)
-  const [aiPresets, setAiPresets] = useState<AiColumnPreset[]>([])
-  useEffect(() => { fetchAiColumnPresets().then(d => setAiPresets(d.presets || [])).catch(() => {}) }, [])
   const [newColName, setNewColName] = useState("")
   const [newColType, setNewColType] = useState<"lead_field" | "ai_formula" | "waterfall" | "enrichment" | "output" | "research" | "http" | "formula">("lead_field")
   const [newColHttpUrl, setNewColHttpUrl] = useState("")
@@ -717,7 +734,6 @@ function WorkbookEditor({ id }: { id: string }) {
   const reviewCell = useRef<{ index: number; column: string } | null>(null)
   const [activeCell, setActiveCell] = useState({ row: 0, column: 2 })
   const [selectionAnchor, setSelectionAnchor] = useState<{ row: number; column: number } | null>(null)
-  const availableProviders = providersData?.providers ?? []
   const queryTotalRows = data?.query_total_rows ?? data?.total_rows ?? 0
   const totalPages = Math.max(1, Math.ceil(queryTotalRows / workbookPageSize))
   const displayedWorkbookPage = data?.page ?? workbookPage
@@ -798,7 +814,6 @@ function WorkbookEditor({ id }: { id: string }) {
   }, [columns, renamingColId])
 
   // ── Saved views: backend applies filters/sort before pagination ──
-  const views = viewsData?.views ?? []
   const activeView = views.find(v => v.id === activeViewId) ?? null
 
   const resetScope = useCallback(() => {
@@ -941,11 +956,11 @@ function WorkbookEditor({ id }: { id: string }) {
       // Row number column
       {
         id: "_index",
-        header: "#",
+        header: publicDemo ? "Rank" : "#",
         cell: ({ row }) => (
           <div className="flex items-center gap-1 px-1.5">
             <span className="text-xs text-muted-foreground tabular-nums">
-              {row.index + 1}
+              {publicDemo ? row.original.data?.rank : row.index + 1}
             </span>
             {row.original.lead_id != null && (
               <a
@@ -960,7 +975,7 @@ function WorkbookEditor({ id }: { id: string }) {
           </div>
         ),
       },
-      { id: "_identity", header: "Record" },
+      { id: "_identity", header: publicDemo ? "Company" : "Record" },
       // Dynamic columns from workbook config
       ...columns.filter(col => !hiddenColumns.has(col.id)).map((col) => {
         const meta = COL_TYPE_META[col.type] || COL_TYPE_META.lead_field
@@ -981,25 +996,25 @@ function WorkbookEditor({ id }: { id: string }) {
                 className={`workbook-column-head flex items-center gap-1 px-2 h-full select-none ${meta.headerBg}`}
                 data-narrow={getColWidth(col.id, col.width || 180) < 112}
                 title={col.name}
-                onContextMenu={(e) => {
+                onContextMenu={publicDemo ? undefined : (e) => {
                   e.preventDefault()
                   setCtxMenu({ x: e.clientX, y: e.clientY, colId: col.id })
                 }}
               >
-                <ColumnDragHandle name={col.name} />
+                {!publicDemo && <ColumnDragHandle name={col.name} />}
                 <button type="button" onClick={column.getToggleSortingHandler()} aria-label={`Sort ${col.name}${sort === "asc" ? ", ascending" : sort === "desc" ? ", descending" : ""}`} className="workbook-column-sort">
                 <Icon aria-hidden="true" className={`size-3 ${meta.color} shrink-0`} />
                 <span className="truncate text-xs font-medium flex-1">{col.name}</span>
                 {sort === "asc" && <ArrowUp className="size-3 text-primary shrink-0" />}
                 {sort === "desc" && <ArrowDown className="size-3 text-primary shrink-0" />}
                 </button>
-                <button type="button" data-column-settings-trigger aria-label={`Configure ${col.name} column`}
+                {!publicDemo && <button type="button" data-column-settings-trigger aria-label={`Configure ${col.name} column`}
                   className="shrink-0 size-8 inline-flex items-center justify-center rounded hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   onPointerDown={event => event.stopPropagation()}
                   onKeyDown={event => event.stopPropagation()}
                   onClick={event => { event.stopPropagation(); configTrigger.current = event.currentTarget; setConfigPanelColId(col.id) }}>
                   <Settings aria-hidden="true" className="size-3" />
-                </button>
+                </button>}
               </div>
             )
           },
@@ -1018,7 +1033,7 @@ function WorkbookEditor({ id }: { id: string }) {
                   displayOverride={strVal && TYPED_FIELDS.has(leadField)
                     ? <TypedCellValue value={strVal} fieldName={leadField} accountDomain={String((row.original.data || row.original.lead).domain || "")} />
                     : undefined}
-                  isEditable={row.original.row_id != null || row.original.lead_id != null}
+                  isEditable={!publicDemo && (row.original.row_id != null || row.original.lead_id != null)}
                 />
               )
             }
@@ -1072,7 +1087,7 @@ function WorkbookEditor({ id }: { id: string }) {
                 research={overlay?.research}
                 skipped={Array.isArray(overlay?.skipped_providers) ? overlay.skipped_providers : null}
                 isEditable={false}
-                onRerun={handleRerun}
+                onRerun={publicDemo ? undefined : handleRerun}
                 rerunning={isRerunningCell}
               />
             )
@@ -1231,6 +1246,7 @@ function WorkbookEditor({ id }: { id: string }) {
   const identityColumnWidth = previewOnly ? 72 : compactGrid ? 160 : 240
   const gridColumnWidths = visibleGridColumns.map(column => column.id === "_select" ? 36 : column.id === "_index" ? 50 : column.id === "_identity" ? identityColumnWidth : getColWidth(column.id, columns.find(config => config.id === column.id)?.width || 180))
   const columnWindow = workbookColumnWindow(gridColumnWidths, horizontalViewport.left, horizontalViewport.width, [0, 1, 2, activeCell.column])
+  const gridColumnCount = visibleGridColumns.length + (publicDemo ? 0 : 1)
 
   const focusGridCell = useCallback((row: number, column: number) => {
     const rowCount = table.getRowModel().rows.length
@@ -1342,7 +1358,7 @@ function WorkbookEditor({ id }: { id: string }) {
     const row = table.getRowModel().rows[rowIndex]?.original
     const columnId = table.getVisibleLeafColumns()[columnIndex]?.id
     if (!row || !columnId || columnId === "_select") return ""
-    if (columnId === "_index") return String(rowIndex + 1)
+    if (columnId === "_index") return String(publicDemo ? row.data?.rank : rowIndex + 1)
     if (columnId === "_identity") return rowIdentity(row).name
     const config = columns.find(column => column.id === columnId)
     if (!config) return ""
@@ -1388,7 +1404,7 @@ function WorkbookEditor({ id }: { id: string }) {
         .catch(() => toast.error("Clipboard access was denied"))
       return
     }
-    if (shortcut && event.key.toLowerCase() === "d") {
+    if (!publicDemo && shortcut && event.key.toLowerCase() === "d") {
       event.preventDefault()
       if (range.bottom <= range.top) {
         toast.error("Select at least two rows to fill down")
@@ -1424,6 +1440,8 @@ function WorkbookEditor({ id }: { id: string }) {
       return
     }
 
+    // Let Tab reach the evidence dialog trigger inside a read-only research cell.
+    if (publicDemo && event.key === "Tab" && !event.shiftKey && event.currentTarget.querySelector('button[aria-haspopup="dialog"]:not([tabindex="-1"])')) return
     let nextRow = row
     let nextColumn = column
     if (event.key === "ArrowUp") nextRow--
@@ -1590,9 +1608,9 @@ function WorkbookEditor({ id }: { id: string }) {
               <RefreshCw /> Retry
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={() => navigate("/workbooks")}>
+          {!publicDemo && <Button variant="ghost" size="sm" onClick={() => navigate("/workbooks")}>
             <ArrowLeft /> Back to workbooks
-          </Button>
+          </Button>}
         </div>
       </div>
     )
@@ -1629,15 +1647,16 @@ function WorkbookEditor({ id }: { id: string }) {
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       <div className="workbook-toolbar">
-        <button
+        {!publicDemo && <button
           onClick={() => navigate("/workbooks")}
           aria-label="Back to workbooks" className="size-8 inline-flex items-center justify-center rounded-md hover:bg-muted transition-colors"
         >
           <ArrowLeft className="size-4" />
-        </button>
+        </button>}
 
         <div className="workbook-toolbar-heading">
           <h1 tabIndex={-1} data-page-title title={workbook.name} className="text-lg font-semibold truncate">{workbook.name}</h1>
+          {publicDemo && <p className="text-xs text-muted-foreground">Read-only · {workbook.description} Sorts apply to this page.</p>}
           {!scopeChanging && rows.length > 0 && (
             <a href="#workbook-grid" className="gtm-skip-link" onClick={event => {
               event.preventDefault()
@@ -1652,14 +1671,14 @@ function WorkbookEditor({ id }: { id: string }) {
         </div>
 
         {/* Saved views: switcher + filter builder */}
-        <WorkbookViewBar
+        {!publicDemo && <WorkbookViewBar
           workbookId={id!}
           columns={columns}
           activeViewId={activeViewId}
           onSelectView={handleSelectView}
           sorting={sorting}
           hiddenColumns={hiddenColumns}
-        />
+        />}
 
         {/* Search Bar */}
         <div className="workbook-search relative">
@@ -1667,6 +1686,7 @@ function WorkbookEditor({ id }: { id: string }) {
           <input
             type="text"
             aria-label="Search rows"
+            maxLength={publicDemo ? 200 : undefined}
             placeholder="Search"
             value={globalFilter}
             onChange={e => { setGlobalFilter(e.target.value); resetScope() }}
@@ -1731,6 +1751,7 @@ function WorkbookEditor({ id }: { id: string }) {
 
         {/* Actions */}
         <div className="workbook-toolbar-actions" role="group" aria-label="Workbook actions" data-expanded={moreActions}>
+          {!publicDemo && <>
           <Button className="workbook-more" variant="ghost" aria-expanded={moreActions}
             onClick={() => setMoreActions(value => !value)}>
             {moreActions ? "Less" : "More"} <ChevronDown aria-hidden="true" />
@@ -1751,18 +1772,20 @@ function WorkbookEditor({ id }: { id: string }) {
             <Upload />
             Import
           </Button>
+          </>}
 
           <Button
             variant="ghost"
             onClick={handleExport}
-            disabled={exportingCsv || scopeChanging}
-            className="workbook-secondary"
-            title="Export every row matching the current search and saved view"
+            disabled={exportingCsv || scopeChanging || (publicDemo && !queryTotalRows)}
+            className={publicDemo ? undefined : "workbook-secondary"}
+            title={publicDemo ? "Export every row matching the current search" : "Export every row matching the current search and saved view"}
           >
             {exportingCsv ? <Loader2 className="animate-spin" /> : <Download />}
-            {exportingCsv ? "Exporting…" : "Export"}
+            {exportingCsv ? "Exporting…" : publicDemo ? "Export CSV" : "Export"}
           </Button>
 
+          {!publicDemo && <>
           {emailColumns.length > 0 && <Dialog.Root>
             <Dialog.Trigger render={<DesignButton className="workbook-secondary" disabled={emailReviewBusy}
               startIcon={<MailCheck aria-hidden="true" className="size-4" />} />}>Email quality</Dialog.Trigger>
@@ -1812,6 +1835,7 @@ function WorkbookEditor({ id }: { id: string }) {
             columnNames={Object.fromEntries(columns.map(column => [column.id, column.name]))} />
           <WorkbookRunHistory key={`history-${id}`} workbookId={id!} />
           <WorkbookShortcuts />
+          </>}
         </div>
       </div>
 
@@ -1822,8 +1846,8 @@ function WorkbookEditor({ id }: { id: string }) {
           strategy={horizontalListSortingStrategy}
         >
       <div id="workbook-grid" ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
-        <table className="workbook-grid border-collapse text-sm" data-compact={compactGrid} role="grid" aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={visibleGridColumns.length + 1} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, 40)) }}>
-          <caption className="sr-only">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded on this page, {queryTotalRows} matching {queryTotalRows === 1 ? "row" : "rows"}. Use arrows to move, Enter to edit an input, and Space to preview. Workbook shortcuts are under More.</caption>
+        <table className="workbook-grid border-collapse text-sm" data-compact={compactGrid} role="grid" aria-readonly={publicDemo || undefined} aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={gridColumnCount} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, publicDemo ? 0 : 40)) }}>
+          <caption className="sr-only">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded on this page, {queryTotalRows} matching {queryTotalRows === 1 ? "row" : "rows"}. {publicDemo ? "Use arrows to move and Space to preview a company." : "Use arrows to move, Enter to edit an input, and Space to preview. Workbook shortcuts are under More."}</caption>
           <thead className="sticky top-0 z-10 bg-muted">
             {table.getHeaderGroups().map(headerGroup => (
               <tr key={headerGroup.id} aria-rowindex={1}>
@@ -1860,7 +1884,7 @@ function WorkbookEditor({ id }: { id: string }) {
                       {colConfig && (colConfig.type === 'enrichment' || colConfig.type === 'waterfall' || colConfig.type === 'ai_formula') && (
                         <ColumnProgressBar rows={rows} colId={header.id} />
                       )}
-                      <div
+                      {!publicDemo && <div
                         role="separator"
                         tabIndex={0}
                         aria-label={`Resize ${colConfig?.name || header.id} column`}
@@ -1874,12 +1898,12 @@ function WorkbookEditor({ id }: { id: string }) {
                         onPointerDown={e => e.stopPropagation()}
                         onMouseDown={(e) => { e.stopPropagation(); handleResizeStart(header.id, e) }}
                         className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-primary/40 active:bg-primary/60 focus-visible:bg-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 transition-colors z-[5]"
-                      />
+                      />}
                     </SortableColumnHeader>
                   )
                 })}
                 {/* Add Column Button + Picker */}
-                <th scope="col" aria-colindex={visibleGridColumns.length + 1} className="border-b relative" style={{width:Math.max(40,horizontalViewport.width-gridColumnWidths.reduce((sum,width)=>sum+width,0))}}>
+                {!publicDemo && <th scope="col" aria-colindex={visibleGridColumns.length + 1} className="border-b relative" style={{width:Math.max(40,horizontalViewport.width-gridColumnWidths.reduce((sum,width)=>sum+width,0))}}>
                   <button
                     onClick={() => setShowColPicker(!showColPicker)}
                     className="size-8 inline-flex items-center justify-center rounded hover:bg-muted-foreground/10 transition-colors"
@@ -2282,7 +2306,7 @@ function WorkbookEditor({ id }: { id: string }) {
                     </Dialog.Popup>
                     </Dialog.Root>
                   )}
-                </th>
+                </th>}
               </tr>
             ))}
           </thead>
@@ -2290,7 +2314,7 @@ function WorkbookEditor({ id }: { id: string }) {
           <tbody>
             {/* Virtual padding top */}
             {getVirtualItems().length > 0 && getVirtualItems()[0].start > 0 && (
-              <tr aria-hidden="true"><td colSpan={visibleGridColumns.length + 1} style={{ height: getVirtualItems()[0].start }} /></tr>
+              <tr aria-hidden="true"><td colSpan={gridColumnCount} style={{ height: getVirtualItems()[0].start }} /></tr>
             )}
 
             {getVirtualItems().map(virtualRow => {
@@ -2311,7 +2335,7 @@ function WorkbookEditor({ id }: { id: string }) {
                     return (
                     <WorkbookGridCell
                       key={cell.id}
-                      field={editField(row.original, colConfig)}
+                      field={publicDemo ? undefined : editField(row.original, colConfig)}
                       lastCell={cellIndex === visibleGridColumns.length - 1 && virtualRow.index === table.getRowModel().rows.length - 1}
                       onStep={(key, reverse) => stepAfterEdit(virtualRow.index, cellIndex, key, reverse)}
                       data-col-id={cell.column.id}
@@ -2330,7 +2354,7 @@ function WorkbookEditor({ id }: { id: string }) {
                         setActiveCell(current=>current.row===virtualRow.index&&current.column===cellIndex?current:{row:virtualRow.index,column:cellIndex})
                       }}
                       onKeyDown={event => handleGridKeyDown(event, virtualRow.index, cellIndex)}
-                      onPaste={event => handleGridPaste(event, virtualRow.index, cellIndex)}
+                      onPaste={publicDemo ? undefined : event => handleGridPaste(event, virtualRow.index, cellIndex)}
                       className={`border-b border-r last:border-r-0 h-9 p-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset ${
                         selectionAnchor && virtualRow.index >= Math.min(selectionAnchor.row, activeCell.row)
                           && virtualRow.index <= Math.max(selectionAnchor.row, activeCell.row)
@@ -2346,7 +2370,7 @@ function WorkbookEditor({ id }: { id: string }) {
                     </WorkbookGridCell>
                     )
                   })}
-                  <td aria-colindex={visibleGridColumns.length+1} className="border-b p-0" style={{width:Math.max(40,horizontalViewport.width-gridColumnWidths.reduce((sum,width)=>sum+width,0))}} />
+                  {!publicDemo && <td aria-colindex={visibleGridColumns.length+1} className="border-b p-0" style={{width:Math.max(40,horizontalViewport.width-gridColumnWidths.reduce((sum,width)=>sum+width,0))}} />}
                 </tr>
               )
             })}
@@ -2354,7 +2378,7 @@ function WorkbookEditor({ id }: { id: string }) {
             {/* Virtual padding bottom */}
             {getVirtualItems().length > 0 && (
               <tr aria-hidden="true">
-                <td colSpan={visibleGridColumns.length + 1} style={{
+                <td colSpan={gridColumnCount} style={{
                   height: getTotalSize() - (getVirtualItems()[getVirtualItems().length - 1]?.end ?? 0),
                 }} />
               </tr>
@@ -2374,7 +2398,7 @@ function WorkbookEditor({ id }: { id: string }) {
               }}>{globalFilter ? "Clear search" : "Show all rows"}</Button>
             </> : <>
               <p role="status" className="text-sm">{filterDesc ? "No rows match this filter" : "This workbook is empty"}</p>
-              <Button onClick={() => fileInputRef.current?.click()}><Upload /> Import CSV</Button>
+              {!publicDemo && <Button onClick={() => fileInputRef.current?.click()}><Upload /> Import CSV</Button>}
             </>}
           </div>
         )}
@@ -2784,14 +2808,14 @@ function WorkbookEditor({ id }: { id: string }) {
       )}
 
       {/* ── Activity Drawer (slides up from status bar) ─────────────── */}
-      <ActivityDrawer
+      {!publicDemo && <ActivityDrawer
         key={id}
         rows={rows}
         columns={columns}
         connected={connected}
         isOpen={activityOpen}
         onToggle={() => { setActivityOpen(!activityOpen); if (activityOpen) activityTriggerRef.current?.focus() }}
-      />
+      />}
 
       {/* ── Status Bar ───────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1 border-t text-xs text-muted-foreground bg-muted/30 shrink-0">
@@ -2874,7 +2898,7 @@ function WorkbookEditor({ id }: { id: string }) {
             )
           })()}
           {/* Activity drawer toggle — inline in status bar */}
-          {columns.some(c => isExecutableColumn(c.type)) && (
+          {!publicDemo && columns.some(c => isExecutableColumn(c.type)) && (
             <button
               className="activity-drawer-trigger"
               ref={activityTriggerRef}
