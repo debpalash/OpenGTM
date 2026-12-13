@@ -5,7 +5,16 @@ export interface RecordColumn {
   label: string
   shown: boolean
 }
-const COMPANY: RecordColumn[] = [
+const COMPANY: RecordColumn[] = import.meta.env.VITE_PUBLIC_DEMO === "true" ? [
+  { id: "identity", label: "Company", shown: true },
+  { id: "rank", label: "Global rank", shown: true },
+  { id: "domain", label: "Domain", shown: true },
+  { id: "description", label: "Description", shown: true },
+  { id: "industry", label: "Industry", shown: true },
+  { id: "location", label: "Location", shown: false },
+  { id: "employees", label: "Employee count", shown: false },
+  { id: "completeness", label: "Data completeness", shown: false }
+] : [
   { id: "identity", label: "Company", shown: true },
   { id: "domain", label: "Domain", shown: true },
   { id: "description", label: "Description", shown: true },

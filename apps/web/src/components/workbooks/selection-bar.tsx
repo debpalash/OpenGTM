@@ -35,11 +35,11 @@ export function WorkbookSelectionBar({ count, visibleCount, matchingCount, allMa
       <p role="status">{allMatching ? `${selected} matching ${selected === 1 ? "row" : "rows"} selected across all pages. Clear to pick individual rows.` : `${count} ${count === 1 ? "row" : "rows"} selected · ${visibleCount} on this page`}</p>
       {!allMatching && matchingCount > count && <Button variant="ghost" disabled={busy} onClick={onSelectAll}>Select all {matchingCount} matching rows</Button>}
       <Button disabled={busy || exportDisabled} onClick={onExport} startIcon={<Download aria-hidden="true" className="size-4" />}>Export selected</Button>
-      <Button ref={trigger} color="danger" disabled={busy} onClick={() => {
+      {import.meta.env.VITE_PUBLIC_DEMO !== "true" && <Button ref={trigger} color="danger" disabled={busy} onClick={() => {
         setError("")
         try { setScope(getDeleteScope()) }
         catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid selection") }
-      }} startIcon={<Trash2 aria-hidden="true" className="size-4" />}>Delete selected</Button>
+      }} startIcon={<Trash2 aria-hidden="true" className="size-4" />}>Delete selected</Button>}
       <Button variant="ghost" disabled={busy} onClick={() => { setError(""); onClear() }} startIcon={<X aria-hidden="true" className="size-4" />}>Clear selection</Button>
       {error && !scope && <p role="alert" className="text-destructive">{error}</p>}
     </section>}

@@ -68,6 +68,7 @@ import type {
 import { ApiError } from "@/lib/api"
 
 const OFFLINE_ACTIONS = "Activating, sending and enrolling need a connection."
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true"
 
 /** The device's unsaved-draft scope for the signed-in account and workspace. */
 function useDraftScope() {
@@ -91,23 +92,25 @@ type AccountBrief = {
 }
 
 export default function OutreachPage() {
-  const candidate = useLocation().state?.brief as AccountBrief | undefined
+  const location = useLocation()
+  const candidate = publicDemo ? undefined : location.state?.brief as AccountBrief | undefined
   const [brief,setBrief] = useState(() => candidate?.workspace === getActiveWorkspace() && typeof candidate?.draft === "string" && typeof candidate.name === "string" ? candidate : undefined)
   const [view, setView] = useState<"list" | "create" | "detail">(brief ? "create" : "list")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const draftId = searchParams.get("draft")
+  const draftId = publicDemo ? null : searchParams.get("draft")
   const companyId = searchParams.get("company")
   const workspace = getActiveWorkspace()
 
   const sequences = useSequences()
-  const smtp = useSmtpStatus()
   const { isOwner, canAdmin: confirmedAdmin, isLoading: roleLoading } = useRole()
   const { allowed: canAdmin } = useCanRole("admin")
   const { online } = useConnectivity()
 
   const rows = sequences.data?.sequences ?? []
-  const smtpStatus = smtp.data
+  const readOnly = publicDemo && !!sequences.data && "saves_remaining" in sequences.data && sequences.data.saves_remaining === 0
+  const full = publicDemo && rows.length >= 5
+  const limitMessage = readOnly ? "All 25 saves used. You can still read your drafts." : "Five drafts saved. Open a draft to edit it."
 
   const openDetail = (id: string) => {
     setSelectedId(id)
@@ -126,7 +129,10 @@ export default function OutreachPage() {
     return <div className="flex flex-col">
       <PageHeader title="Draft outreach" />
       <div className="account-draft-workspace">
-        {sameWorkspace && roleLoading ? <Loading rows={2} />
+        {full || readOnly ? <div className="space-y-2">
+          <p>{limitMessage}</p>
+          <Button variant="outline" onClick={back}>Back to outreach</Button>
+        </div> : sameWorkspace && roleLoading ? <Loading rows={2} />
           : sameWorkspace && confirmedAdmin ? <CompanySequenceCreator key={workspace + ":" + companyId} workspace={workspace} id={companyId}
             onCancel={back} onCreated={id => { back(); openDetail(id) }} />
           : <div className="space-y-2"><p role="alert">{sameWorkspace
@@ -143,20 +149,8 @@ export default function OutreachPage() {
         title="Outreach"
         actions={
           <>
-          {!draftId && view === "list" && smtpStatus && (
-            smtpStatus.configured ? (
-              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--gtm-success)]" />
-                <span className="truncate">{smtpStatus.email || "SMTP ready"}</span>
-              </span>
-            ) : (
-              <Link className="flex items-center gap-1.5 rounded-md py-2 text-xs text-[var(--gtm-warning)] hover:underline pointer-coarse:min-h-11" to="/settings?tab=email">
-                <AlertCircle aria-hidden="true" className="size-3.5" />
-                Set up SMTP
-              </Link>
-            )
-          )}
-          {!draftId && view === "list" && rows.length > 0 && (
+          {!publicDemo && !draftId && view === "list" && <SmtpIndicator />}
+          {!draftId && view === "list" && rows.length > 0 && !full && !readOnly && (
             <Gate need="admin">
               <Button
                 variant="outline"
@@ -187,7 +181,9 @@ export default function OutreachPage() {
         />
       ) : view === "list" ? (
         <div className="space-y-4">
-          <GroundedDraftList onOpen={openDraft} />
+          {publicDemo ? <p className="text-sm text-muted-foreground">
+            {full || readOnly ? limitMessage : "Save up to five drafts for this session."} No recipients or sending.
+          </p> : <GroundedDraftList onOpen={openDraft} />}
           <section aria-labelledby="sequences-heading" className="space-y-3">
             <h2 id="sequences-heading" className={rows.length ? "text-sm font-medium" : "sr-only"}>
               Sequences{rows.length > 0 && <span className="ml-2 text-muted-foreground">{rows.length}</span>}
@@ -217,6 +213,7 @@ export default function OutreachPage() {
       {!draftId && view === "detail" && selectedId && (
         <SequenceDetailView
           id={selectedId}
+          readOnly={readOnly}
           onBack={() => {
             setView("list")
             setSelectedId(null)
@@ -225,6 +222,22 @@ export default function OutreachPage() {
       )}
       </div>
     </div>
+  )
+}
+
+function SmtpIndicator() {
+  const { data } = useSmtpStatus()
+  if (!data) return null
+  return data.configured ? (
+    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--gtm-success)]" />
+      <span className="truncate">{data.email || "SMTP ready"}</span>
+    </span>
+  ) : (
+    <Link className="flex items-center gap-1.5 rounded-md py-2 text-xs text-[var(--gtm-warning)] hover:underline pointer-coarse:min-h-11" to="/settings?tab=email">
+      <AlertCircle aria-hidden="true" className="size-3.5" />
+      Set up SMTP
+    </Link>
   )
 }
 
@@ -417,7 +430,7 @@ function SequenceList({
   const { allowed: canAdmin } = useCanRole("admin")
   const { online } = useConnectivity()
   const scope = useDraftScope()
-  const unsaved = new Set(draftStore.list(scope).map((draft) => draft.sequenceId))
+  const unsaved = publicDemo ? null : new Set(draftStore.list(scope).map((draft) => draft.sequenceId))
   const [confirmDelete, setConfirmDelete] = useState<Sequence | null>(null)
   const del = useDeleteSequence({
     onSuccess: () => {
@@ -454,7 +467,7 @@ function SequenceList({
           <div key={seq.id} className="flex items-center gap-2 px-2 hover:bg-muted/40">
             <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left" onClick={() => onOpen(seq.id)}>
               <span className="min-w-0 flex-1 basis-52 text-sm font-medium [overflow-wrap:anywhere]">{seq.name}</span>
-              {unsaved.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
+              {unsaved?.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
               <span className="text-xs text-muted-foreground">
                 {seq.steps.length} {seq.steps.length === 1 ? "step" : "steps"}
                 {seq.consent_basis && " · " + fmtConsent(seq.consent_basis)}
@@ -465,7 +478,7 @@ function SequenceList({
                 </Badge>
               ) : <StatusDot status={seq.status} />}
             </button>
-            <DropdownMenu>
+            {!publicDemo && <DropdownMenu>
               <DropdownMenuTrigger render={
                 <Button variant="ghost" size="icon" aria-label={`Actions for ${seq.name}`} />
               }>
@@ -482,7 +495,7 @@ function SequenceList({
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu>}
           </div>
         ))}
       </div>
@@ -521,9 +534,10 @@ function CompanySequenceCreator({ workspace, id, onCancel, onCreated }: {
     <Button variant="outline" onClick={onCancel}>Back to outreach</Button>
   </div>
   const fields = company.data.fields
-  const name = factText(fields.name) || factText(fields.domain)
+  const companyName = factText(fields.name) || factText(fields.domain)
+  const name = publicDemo ? companyName.replace(/\.(?=\w)/g, " ") : companyName
   const savedDraft = factText(fields.outreach_draft)
-  const source = safeExternalURL(factText(savedDraft ? fields.research_source_url : fields.source_url)) || ""
+  const source = publicDemo ? "" : safeExternalURL(factText(savedDraft ? fields.research_source_url : fields.source_url)) || ""
   const brief = { workspace, companyId: id, name: name || "Company", savedDraft: !!savedDraft, source,
     checkedAt: savedDraft ? factText(fields.research_checked_at) : "",
     draft: savedDraft || `Hi {{name}},\n\nWho would be the right person${name ? " at " + name : " on your team"} for a short introduction?` }
@@ -531,15 +545,16 @@ function CompanySequenceCreator({ workspace, id, onCancel, onCreated }: {
 }
 
 function SequenceCreator({
-  onCreated, onCancel: close, brief: initialBrief,
+  onCreated, onCancel: close, brief: initialBrief, existing,
 }: {
   brief?: AccountBrief
+  existing?: Sequence
   onCreated: (id: string) => void
   onCancel: () => void
 }) {
   // Keep provenance paired with the text the operator started editing.
   const [brief] = useState(initialBrief)
-  const [name, setName] = useState(brief ? brief.name + " introduction" : "")
+  const [name, setName] = useState(existing?.name ?? (brief ? brief.name + " introduction" : ""))
   const [description, setDescription] = useState(brief?.companyId
     ? [`Company record: ${brief.name} (${brief.companyId})`, brief.source].filter(Boolean).join(" · ") : brief?.source || "")
   const [consentBasis, setConsentBasis] = useState(brief ? "" : "existing_customer")
@@ -548,7 +563,7 @@ function SequenceCreator({
   const [windowEnd, setWindowEnd] = useState("17")
   const [tz, setTz] = useState("UTC")
   const { online } = useConnectivity()
-  const [steps, setSteps] = useState<SeqStep[]>([
+  const [steps, setSteps] = useState<SeqStep[]>(existing?.steps ?? [
     { step_number: 0, subject: brief ? "Introduction to " + brief.name : "", body_html: brief?.draft || "", delay_hours: 0 },
   ])
 
@@ -560,9 +575,17 @@ function SequenceCreator({
       onCreated(id)
     },
   })
+  const update = useUpdateSequence({
+    onSuccess: () => {
+      releaseDraft()
+      toast.success("Draft updated")
+      close()
+    },
+  })
+  const pending = create.isPending || update.isPending
   const revision = JSON.stringify([name, description, steps, consentBasis, dailyLimit, windowStart, windowEnd, tz])
   const [initialRevision] = useState(revision)
-  const releaseDraft = useLeaveGuard({ dirty: initialRevision !== revision, busy: create.isPending })
+  const releaseDraft = useLeaveGuard({ dirty: initialRevision !== revision, busy: pending })
   const { request } = useLeaveConfirmation()
   const onCancel = async () => {
     if (await request("Discard draft changes")) {
@@ -591,7 +614,7 @@ function SequenceCreator({
   const removeStep = (idx: number) => {
     if (steps.length <= 1) return
     setSteps((prev) =>
-      prev.filter((_, i) => i !== idx).map((s, i) => ({ ...s, step_number: i })),
+      prev.filter((_, i) => i !== idx).map((s, i) => ({ ...s, step_number: i, delay_hours: publicDemo && !i ? 0 : s.delay_hours })),
     )
   }
 
@@ -600,6 +623,12 @@ function SequenceCreator({
     const error = stepError(steps) ?? deliveryError(dailyLimit, windowStart, windowEnd)
     if (error) return toast.error(error)
     if (!name.trim()) return toast.error("Enter a sequence name")
+    if (publicDemo) {
+      const body = { name: name.trim(), consent_basis: "", steps }
+      if (existing) update.mutate({ id: existing.id, body })
+      else create.mutate(body)
+      return
+    }
     if (!brief && !consentBasis) return toast.error("Choose a consent basis")
     create.mutate({
       name: name.trim(),
@@ -667,6 +696,7 @@ function SequenceCreator({
               </Label>
               <Input
                 id={`step-subj-${idx}`}
+                maxLength={publicDemo ? 160 : undefined}
                 placeholder="A question for {{company}}"
                 value={step.subject}
                 onChange={(e) => updateStep(idx, "subject", e.target.value)}
@@ -679,6 +709,7 @@ function SequenceCreator({
               </Label>
               <Textarea
                 id={`step-body-${idx}`}
+                maxLength={publicDemo ? 1900 : undefined}
                 placeholder="Hi {{name}},"
                 value={step.body_html}
                 onChange={(e) => updateStep(idx, "body_html", e.target.value)}
@@ -689,16 +720,16 @@ function SequenceCreator({
         </Card>
       ))}
 
-      <details className="text-xs text-muted-foreground">
+      {!publicDemo && <details className="text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer py-1">Personalization fields</summary>
         <code className="block py-1">{"{{company}} {{name}} {{city}} {{website}}"}</code>
-      </details>
+      </details>}
 
       <Button
         variant="outline"
         size="sm"
         onClick={addStep}
-        disabled={steps.length >= MAX_STEPS}
+        disabled={steps.length >= (publicDemo ? 5 : MAX_STEPS)}
         className="h-8 w-full gap-1 border-dashed text-xs"
       >
         <Plus className="size-3" /> Add follow-up
@@ -712,13 +743,16 @@ function SequenceCreator({
           <Label htmlFor="seq-name" className="text-xs">Sequence name</Label>
           <Input
             id="seq-name"
+            maxLength={publicDemo ? 120 : undefined}
             placeholder="SaaS founders"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="text-sm"
           />
         </div>
-        <div className="space-y-1.5">
+        {publicDemo ? <p className="self-end text-xs text-muted-foreground">
+          Plain text only. No links, email addresses or HTML. Nothing will be sent.
+        </p> : <div className="space-y-1.5">
           <Label htmlFor="seq-consent" className="text-xs">Consent basis</Label>
           <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
             <SelectTrigger id="seq-consent" className="w-full">
@@ -732,7 +766,7 @@ function SequenceCreator({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </div>}
       </div>
   )
 
@@ -798,10 +832,10 @@ function SequenceCreator({
   )
 
   return (
-    <fieldset disabled={create.isPending} className={brief ? "account-draft-composer min-w-0" : "mx-auto w-full min-w-0 max-w-2xl space-y-4"}>
+    <fieldset disabled={pending} className={brief ? "account-draft-composer min-w-0" : "mx-auto w-full min-w-0 max-w-2xl space-y-4"}>
       {!brief?.companyId && <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>← Back</Button>
-        <h2 className="text-sm font-medium">{brief ? "Draft outreach" : "New sequence"}</h2>
+        <h2 className="text-sm font-medium">{existing ? "Edit draft" : brief ? "Draft outreach" : "New sequence"}</h2>
       </div>}
 
       {brief?.companyId && <section aria-label="Draft source" className="account-draft-source">
@@ -813,9 +847,9 @@ function SequenceCreator({
           {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
         </div>
       </section>}
-      {!brief && basics}
+      {(!brief || publicDemo) && basics}
       {messageEditor}
-      {brief ? <details className="account-draft-delivery">
+      {publicDemo ? null : brief ? <details className="account-draft-delivery">
         <summary>Sequence settings</summary>
         {basics}
         {delivery}
@@ -836,19 +870,19 @@ function SequenceCreator({
 
       <div className="flex items-center gap-2 pt-2">
         <Gate need="admin">
-          <Button onClick={handleCreate} disabled={create.isPending || !online} className="gap-1">
-            {create.isPending ? (
+          <Button onClick={handleCreate} disabled={pending || !online || (!!existing && initialRevision === revision)} className="gap-1">
+            {pending ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
               <Zap className="size-3.5" />
             )}
-            {brief ? "Save draft sequence" : "Create sequence"}
+            {existing ? "Save changes" : brief || publicDemo ? "Save draft sequence" : "Create sequence"}
           </Button>
         </Gate>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
       {!online && <p className="text-xs text-muted-foreground" role="status">Keep this page open. Reconnect to save.</p>}
-      {brief && <p className="text-xs text-muted-foreground">Saving won’t enroll leads or send email.</p>}
+      {brief && !publicDemo && <p className="text-xs text-muted-foreground">Saving won’t enroll leads or send email.</p>}
     </fieldset>
   )
 }
@@ -869,7 +903,7 @@ const STAT_CARDS: { key: keyof SeqStats | "total"; label: string }[] = [
   { key: "completed", label: "Completed" },
 ]
 
-function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) {
+function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () => void; readOnly: boolean }) {
   const seqQuery = useSequence(id)
   const listed = useSequences().data?.sequences.find((row) => row.id === id)
   const { canAdmin } = useRole()
@@ -919,6 +953,8 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   // An open editor holds edits in progress. It stays mounted while the
   // sequence loads again, as it does when the connection returns after the
   // editor was opened from the list's copy.
+  if (publicDemo && editing && canAdmin) return <SequenceCreator existing={editing.sequence}
+    onCreated={() => setEditing(null)} onCancel={() => setEditing(null)} />
   if (editing && canAdmin) return <SequenceDraftEditor sequence={editing.sequence} restored={editing.restored} scope={scope}
     onClose={() => { setEditing(null); if (online) void seqQuery.refetch() }}
     onSaved={() => { setEditing(null); void seqQuery.refetch() }} />
@@ -941,6 +977,17 @@ function SequenceDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       <Button variant="outline" onClick={onBack}>Back to outreach</Button>
     </div>
   }
+
+  if (publicDemo) return <div className="max-w-3xl space-y-3 [overflow-wrap:anywhere]">
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" onClick={onBack}>← Back</Button>
+      <h2 className="text-sm font-medium">{seq.name}</h2>
+      <StatusDot status={seq.status} />
+      {canAdmin && !readOnly && <Button size="sm" variant="outline"
+        onClick={() => setEditing({ sequence: seq, restored: null })}>Edit draft</Button>}
+    </div>
+    <StepsView steps={seq.steps} />
+  </div>
 
   const stats = seq.stats ?? ({} as SeqStats)
   const isActive = seq.status === "active"

@@ -69,6 +69,8 @@ import {
 } from "@/lib/records"
 import "./record-inspector.css"
 
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true"
+
 interface Observation {
   id: number
   record_type: string
@@ -117,7 +119,9 @@ function SourceEvidence({ observation, record }: { observation: Observation; rec
   } else if (field === "website_observation" && value && typeof value === "object") {
     source = value.source_url
   } else if (observation.source === "import:global-100-2026") {
-    if (field.startsWith("why_now")) source = facts.why_now_source_url
+    if (publicDemo && field === "domain_check") source = value?.rdap_source_url || value?.dns_lookup_url
+    else if (publicDemo && field === "next_action") return null
+    else if (field.startsWith("why_now")) source = facts.why_now_source_url
     else if (field.startsWith("website_")) source = facts.website
     else if (["research_checked_at","description","target_roles","outreach_draft","fit_hypothesis","business_units"].includes(field)) source = facts.research_source_url
     else source = facts.source_url
@@ -380,13 +384,13 @@ export function RecordEditor({
                 : displayField(record?.company?.name) ||
                   "Independent person, connected history"}
             </SheetDescription>
-            {readOnly && (
+            {readOnly && !publicDemo && (
               <p className="record-access-note" role="status">
                 View only. Editing shared facts requires an editor or admin
                 role.{editing && dirty ? " Your draft is kept." : ""}
               </p>
             )}
-            {record && (
+            {record && !publicDemo && (
               <div className="record-inspector-meta">
                 {kind === "company" && !editing && (
                   <Button size="sm" variant="outline" onClick={() => {
@@ -464,7 +468,7 @@ export function RecordEditor({
               className="record-inspector-tablist"
             >
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              {kind === "company" && record && (
+              {!publicDemo && kind === "company" && record && (
                 <TabsTrigger value="people">People</TabsTrigger>
               )}
               {kind === "person" && record && (
@@ -473,7 +477,7 @@ export function RecordEditor({
               {record && (
                 <>
                   <TabsTrigger value="sources">Sources</TabsTrigger>
-                  <TabsTrigger value="history">Activity</TabsTrigger>
+                  {!publicDemo && <TabsTrigger value="history">Activity</TabsTrigger>}
                 </>
               )}
             </TabsList>
@@ -500,15 +504,17 @@ export function RecordEditor({
                   <>
                     <div className="record-inspector-section-heading">
                       <h2>{kind === "company" ? "Account" : "Accepted facts"}</h2>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={readOnly}
-                        onClick={startEditing}
-                      >
-                        <Pencil />
-                        Edit record
-                      </Button>
+                      {!publicDemo && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={readOnly}
+                          onClick={startEditing}
+                        >
+                          <Pencil />
+                          Edit record
+                        </Button>
+                      )}
                     </div>
                     {kind === "company" && <CompanyProfile record={record} readOnly={readOnly} onChanged={() => { onRetry?.(); onSaved() }} onPeople={() => setTab("people")} />}
                     <details open={kind === "person" || undefined}><summary>Record fields</summary>
@@ -783,8 +789,9 @@ export function RecordEditor({
                   <h2>Where your facts come from</h2>
                 </div>
                 <p className="record-tab-description">
-                  Review a source observation before making it an accepted
-                  value.
+                  {publicDemo
+                    ? "These facts were imported from the Global 100 snapshot."
+                    : "Review a source observation before making it an accepted value."}
                 </p>
                 {history.isPending ? (
                   <p role="status">Loading field sources…</p>
@@ -812,7 +819,7 @@ export function RecordEditor({
                                 observation.accepted ? "positive" : "neutral"
                               }
                             >
-                              {observation.accepted
+                              {publicDemo ? "Imported" : observation.accepted
                                 ? "Accepted then"
                                 : "Observed"}
                             </StatusBadge>
@@ -826,7 +833,7 @@ export function RecordEditor({
                               {relativeTime(observation.observed_at)}
                             </span>
                             <SourceEvidence observation={observation} record={record} />
-                            {observation.field !== "website_observation" && observation.record_type === kind &&
+                            {!publicDemo && observation.field !== "website_observation" && observation.record_type === kind &&
                               observation.field !== "current_employment" && (
                                 <Button
                                   size="sm"

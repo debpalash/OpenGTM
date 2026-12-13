@@ -63,6 +63,12 @@ import {
   type RecordWorkflow
 } from "@/lib/records"
 
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true"
+const pageSize = publicDemo ? 25 : 100
+const sortOptions = publicDemo
+  ? { rank: "Global rank", name: "Name A–Z", employees: "Most employees" }
+  : { name: "Name A–Z", updated: "Recently updated", score: "Highest score" }
+
 export default function RecordsPage({ kind }: { kind: RecordKind }) {
   const columns = useColumnLayout(kind)
   const navigate = useNavigate()
@@ -82,18 +88,17 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       else next.delete("offset")
       return next
     })
-  const filter = [
-    "all",
-    "qualified",
-    kind === "person" ? "needs_email" : "needs_domain"
-  ].includes(params.get("filter") || "all")
-    ? params.get("filter") || "all"
-    : "all"
-  const sort = ["name", "updated", "score"].includes(
-    params.get("sort") || "name"
-  )
-    ? params.get("sort") || "name"
-    : "name"
+  const filterOptions = publicDemo
+    ? { all: "All", brief: "With outreach brief", website_unavailable: "Website unavailable" }
+    : {
+        all: "All",
+        qualified: "High & potential fit",
+        ...(kind === "person" ? { needs_email: "Needs work email" } : { needs_domain: "Needs domain" })
+      }
+  const requestedFilter = params.get("filter") || ""
+  const filter = Object.hasOwn(filterOptions, requestedFilter) ? requestedFilter : "all"
+  const requestedSort = params.get("sort") || ""
+  const sort = Object.hasOwn(sortOptions, requestedSort) ? requestedSort : publicDemo ? "rank" : "name"
   const [density, setDensity] = useState(() => {
     try {
       const saved = localStorage.getItem("opengtm-record-density")
@@ -163,16 +168,16 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       fetchRecordPage(
         kind,
         {
-          limit: 100,
+          limit: pageSize,
           offset,
           search: deferred,
           filter,
           sort,
-          direction: sort === "name" ? "asc" : "desc"
+          direction: sort === "name" || sort === "rank" ? "asc" : "desc"
         },
         signal
       ),
-    refetchInterval: 20_000
+    refetchInterval: publicDemo ? false : 20_000
   })
   const access = useQuery({
     queryKey: ["record-access", workspace],
@@ -185,8 +190,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
       ),
     staleTime: 30000
   })
-  const canWrite = access.data?.can_write === true
+  const canWrite = !publicDemo && access.data?.can_write === true
   const workflow = useQuery({
+    enabled: !publicDemo,
     queryKey: ["record-workflow", workspace, kind],
     queryFn: ({ signal }) =>
       recordAPI<RecordWorkflow>(
@@ -363,6 +369,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               type="search"
               aria-label={`Search ${plural.toLowerCase()}`}
               placeholder="Search"
+              maxLength={publicDemo ? 256 : undefined}
               value={searchInput.value}
               onChange={(event) => updateSearch(event.target.value)}
             />
@@ -375,11 +382,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               <ListFilter aria-hidden="true" /><SelectValue />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false} align="start">
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="qualified">High & potential fit</SelectItem>
-              <SelectItem value={kind === "person" ? "needs_email" : "needs_domain"}>
-                {kind === "person" ? "Needs work email" : "Needs domain"}
-              </SelectItem>
+              {Object.entries(filterOptions).map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>}
@@ -394,9 +399,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup aria-label="Sort records" value={sort} onValueChange={value => setView("sort", String(value))}>
-                  <DropdownMenuRadioItem value="name">Name A–Z</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="updated">Recently updated</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="score">Highest score</DropdownMenuRadioItem>
+                  {Object.entries(sortOptions).map(([value, label]) => (
+                    <DropdownMenuRadioItem key={value} value={value}>{label}</DropdownMenuRadioItem>
+                  ))}
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup aria-label="Table density" value={density} onValueChange={value => changeDensity(String(value))}>
@@ -412,7 +417,14 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                 : "Loading records…"}
             </span>
           </div>}
-          <div className="records-actions">
+          {publicDemo ? (
+            <div className="records-actions">
+              <Button variant="outline" title="Export all companies" disabled={busy} onClick={() => void exportCSV()}>
+                <Download aria-hidden="true" />
+                Export CSV
+              </Button>
+            </div>
+          ) : <div className="records-actions">
             <Button variant="ghost" aria-label="Import records" title="Import CSV or Clay export" disabled={!canWrite} onClick={() => setImportOpen(true)}>
               <Upload aria-hidden="true" />
               Import
@@ -469,7 +481,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </div>}
         </div>
       </div>
       {columns.temporary && <p role="status" className="record-column-preference-notice">Column preferences only apply until reload.</p>}
@@ -555,6 +567,8 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               Could not check editing access.{" "}
               <button onClick={() => void access.refetch()}>Try again</button>
             </>
+          ) : publicDemo ? (
+            "Read-only snapshot. Open a company to review sources and draft outreach."
           ) : (
             "View only. Ask an admin for editing access."
           )}
@@ -616,7 +630,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
           />
         )}
       </div>
-      {(offset > 0 || (query.data?.total ?? 0) > 100) && <footer className="records-footer">
+      {(offset > 0 || (query.data?.total ?? 0) > pageSize) && <footer className="records-footer">
         <span>
           {query.data && rows.length > 0
             ? `${offset + 1}–${offset + rows.length} of ${query.data.total.toLocaleString()}`
@@ -627,7 +641,7 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
             size="sm"
             variant="outline"
             disabled={offset === 0 || query.isFetching}
-            onClick={() => setOffset(Math.max(0, offset - 100))}
+            onClick={() => setOffset(Math.max(0, offset - pageSize))}
           >
             Previous
           </Button>
@@ -636,10 +650,10 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
             variant="outline"
             disabled={
               !query.data ||
-              offset + 100 >= query.data.total ||
+              offset + pageSize >= query.data.total ||
               query.isFetching
             }
-            onClick={() => setOffset(offset + 100)}
+            onClick={() => setOffset(offset + pageSize)}
           >
             Next
             <ArrowRight />
