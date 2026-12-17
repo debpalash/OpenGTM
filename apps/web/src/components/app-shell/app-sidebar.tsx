@@ -3,7 +3,7 @@ import { roleLabel } from "@/lib/role-label"
 import { useConfirm } from "@/components/dialog-provider"
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import {
-  ArrowUp, Building2, Check, ChevronRight, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon,
+  ArrowUp, Building2, Gauge, Check, ChevronRight, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon,
   MoreHorizontal, Search, SquarePen, Sun, Trash2,
 } from "lucide-react"
 import { toast } from "@/lib/notify"
@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Kbd } from "@/components/ui/kbd"
-import { useConversations, useJobs } from "@/lib/hooks"
+import { useConversations, useJobs, useLLMUsage } from "@/lib/hooks"
 import { useAuth } from "@/lib/auth-context"
 import { useTheme, type ThemePreference } from "@/design-system/theme/use-theme"
 import { useUIScale, type UIScalePreference } from "@/design-system/theme/use-ui-scale"
@@ -34,6 +34,17 @@ import { connection } from "@/lib/native-connection"
 const RECENT_LIMIT = 8
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 const initials = (name: string) => name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(part => part[0]!.toUpperCase()).join("") || "?"
+
+function UsageSummary() {
+  const { data: usage } = useLLMUsage()
+  if (!usage) return <p className="px-2.5 py-2 text-sm text-muted-foreground">Usage unavailable</p>
+  return <dl className="grid gap-2 px-2.5 py-2 text-sm">
+    <div className="flex justify-between gap-6"><dt>Today</dt>
+      <dd className="tabular-nums text-muted-foreground">{usage.today_calls.toLocaleString()} calls · {usage.today_tokens.toLocaleString()} tokens</dd></div>
+    {usage.providers?.map(provider => <div key={provider.provider} className="flex justify-between gap-6"><dt>{provider.provider}</dt>
+      <dd className="tabular-nums text-muted-foreground">{provider.calls} / {provider.daily_limit}</dd></div>)}
+  </dl>
+}
 
 export function AppSidebar() {
   const confirm = useConfirm()
@@ -252,6 +263,12 @@ export function AppSidebar() {
                   <DropdownMenuRadioItem value="90">Compact · 90%</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="110">Large · 110%</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><Gauge aria-hidden="true" />AI usage</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="gtm-account-menu min-w-56" sideOffset={6}>
+                <UsageSummary />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />

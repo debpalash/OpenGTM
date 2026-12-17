@@ -43,8 +43,21 @@
 [data-collapsible="icon"] [data-slot="sidebar-content"] nav > [data-sidebar="group"]:first-child { margin-bottom:14px; }
 .gtm-rail-dot { position:absolute; right:5px; top:6px; width:5px; height:5px; border-radius:50%; background:var(--gtm-rail-accent); }
 
-/* Toolbar */
-.gtm-topbar { border-color: var(--sidebar-border) !important; }
+/* Top bar: title, page actions, then tools. On phones the actions come last and
+ * drop to a second row only when they do not fit beside the title. */
+.gtm-topbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 0 8px;
+  min-height: var(--gtm-toolbar-height);
+  padding-inline: 16px;
+}
+.gtm-topbar > [data-sidebar="trigger"] { flex: none; }
+.gtm-title-slot { flex: 1; min-width: 0; }
+.gtm-actions-slot:empty { display: none; }
+.gtm-topbar-tools { display: flex; align-items: center; gap: 2px; flex: none; }
 .gtm-topbar-chip {
   display: inline-flex;
   align-items: center;
@@ -89,7 +102,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 4px;
-  border: 2px solid var(--background);
+  border: 2px solid var(--gtm-surface);
   border-radius: 999px;
   background: var(--muted);
   color: var(--muted-foreground);
@@ -100,12 +113,6 @@
 }
 .gtm-notification-count[data-severity="critical"] { background: #e11d48; color: #fff; }
 .gtm-notification-count[data-severity="urgent"] { background: #b45309; color: #fff; }
-/* On the chat home the toolbar takes the sky's top colour: one continuous sky. */
-.gtm-launch[data-sky] .gtm-topbar {
-  background: var(--gtm-sky-top);
-  border-color: transparent !important;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
 
 /* Workbench shell: quiet chrome, predictable targets, one navigation rhythm.
  * No CSS zoom: sizes are real pixels from tokens.css, and the user's UI scale
@@ -114,7 +121,17 @@
   height: 100dvh;
 }
 .gtm-dashboard #main-content {
+  --background: var(--gtm-surface);
   height: calc(100dvh - var(--gtm-safe-block));
+}
+/* Desktop: the work area is one sheet laid on the sidebar's canvas. */
+@media (min-width: 768px) {
+  .gtm-dashboard #main-content {
+    height: calc(100dvh - var(--gtm-safe-block) - 16px);
+    margin: 8px 8px 8px 0;
+    border-radius: var(--gtm-radius-window);
+    box-shadow: var(--gtm-shadow-card);
+  }
 }
 .gtm-dashboard [data-slot="sidebar-wrapper"] {
   min-height: calc(100dvh - var(--gtm-safe-block));
@@ -169,21 +186,18 @@
 [data-slot="sidebar-header"] { padding:12px 12px 8px; }
 [data-slot="sidebar-footer"] { padding:8px; }
 .gtm-breadcrumb { display:flex; align-items:center; min-width:0; gap:10px; font-size:.875rem; }
-.gtm-workspace-name { color:var(--muted-foreground); font-size:.8125rem; }
-.gtm-current-page { font-weight:550; white-space:nowrap; }
-.gtm-current-page::before { content:""; display:inline-block; height:12px; margin-right:10px; vertical-align:middle; border-left:1px solid var(--muted-foreground); opacity:.4; }
-/* Content headings provide the title. Collections use the toolbar to save a row. */
-.gtm-launch:has(.gtm-page-enter h1:not(.sr-only)) .gtm-current-page,
+/* Shown only to people with more than one workspace. */
+.gtm-workspace-name { color:var(--muted-foreground); max-width:20ch; }
+.gtm-workspace-name::after { content:"/"; margin-left:8px; opacity:.5; }
+/* Stands in until the page fills the title slot, and for pages with their own h1. */
+.gtm-current-page { font-size:var(--gtm-page-title-size); font-weight:600; white-space:nowrap; }
+.gtm-topbar:has(.gtm-title-slot > *) .gtm-current-page,
 .gtm-launch[data-sky] .gtm-current-page { display:none; }
-/* Keep the page title when space is shared with the labeled rail. People
-   switching between workspaces still need to see which one is active. */
-.gtm-launch:not(:has(.gtm-page-enter h1:not(.sr-only)),[data-sky]) .gtm-workspace-name[data-single=true],
-.gtm-workspace-name[data-single=true] + .gtm-current-page::before { display:none; }
-.gtm-topbar { padding-inline:16px; background:transparent; min-height:var(--gtm-toolbar-height); gap:6px; }
 @media(max-width:767px) {
-  .gtm-topbar { padding-inline: 10px; gap: 2px; }
-  .gtm-launch:not(:has(.gtm-page-enter h1:not(.sr-only)),[data-sky]) .gtm-workspace-name,
-  .gtm-current-page::before { display:none; }
+  .gtm-topbar { padding:4px 8px; gap:0 4px; }
+  .gtm-workspace-name { display:none; }
+  .gtm-title-slot:not(:empty) { flex:1 1 max-content; max-width:calc(100% - 144px); }
+  .gtm-actions-slot { order:1; max-width:100%; padding-inline:4px; }
 }
 
 /* Space around controls, with theme choices sharing one quiet row. */

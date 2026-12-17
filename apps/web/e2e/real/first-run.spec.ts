@@ -391,7 +391,7 @@ async function journey(page: Page) {
     await action("save a draft from a Global 100 research brief", async () => {
       // Install the separate, local demo last. Never enroll a contact or activate a sequence.
       await page.goto("/overview")
-      await page.getByRole("button", { name: "Demo and Overview options" }).click()
+      await page.getByRole("button", { name: "Overview options" }).click()
       await page.getByRole("button", { name: "Install Global 100 demo" }).click()
       await expect(page).toHaveURL(/\/companies$/, { timeout: 30_000 })
       await page.getByRole("searchbox", { name: "Search companies" }).fill("Amazon")

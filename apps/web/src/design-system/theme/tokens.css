@@ -29,12 +29,14 @@
   --gtm-space-12: 48px;
   /* Scale: body 14px, secondary 13px, nothing under 12px. Controls 32px
      (28px small), table rows 36px, targets never under 24px. */
-  --gtm-toolbar-height: 44px;
-  --gtm-content-inset: clamp(1rem, 1.8vw, 2rem);
+  --gtm-toolbar-height: 52px;
+  --gtm-content-inset: 24px;
+  --gtm-reading-width: 880px;
+  --gtm-wide-width: 1120px;
   --gtm-target-min: 24px;
   --gtm-sidebar-row: 32px;
   --gtm-page-header-height: 52px;
-  --gtm-page-title-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.625rem);
+  --gtm-page-title-size: 1rem;
   --gtm-sidebar-width: 15rem;
   --gtm-sidebar-width-icon: 3.5rem;
   --gtm-inspector-width: clamp(26rem, 36vw, 35rem);
@@ -63,16 +65,17 @@
   --gtm-material-blur: none;
 }
 
-/* Surfaces are separated by tone, never by a line. Four neutral steps:
-   canvas (page and sidebar) < surface (cards) < well (tiles, table heads)
-   < raised (menus, dialogs). Border tokens are transparent on purpose; do not
+/* Surfaces are separated by tone, never by a line. The app is one surface sheet
+   on the canvas (sidebar). Sections sit flat on the sheet; well marks inputs,
+   tiles and table heads; raised is for menus and dialogs. Border tokens are transparent on purpose; do not
    reintroduce a visible border colour. Colour is reserved for links, focus
    and status; the primary action is high-contrast neutral. */
 :root,
 .light {
   --gtm-canvas: #f4f5f8;
   --gtm-surface: #ffffff;
-  --gtm-well: #edeef3;
+  --gtm-well: #f1f2f5;
+  --gtm-tile: #f7f7f9;
   --gtm-raised: #ffffff;
   --gtm-text-primary: #17171a;
   --gtm-text-secondary: #5c5c66;
@@ -85,6 +88,7 @@
   --gtm-link: #2f55d4;
   --gtm-focus-ring: #2f55d4;
   --gtm-selection: rgb(23 23 26 / 0.07);
+  --gtm-hover: rgb(23 23 26 / 0.04);
   /* Hairlines only where cells must line up (the workbook grid). */
   --gtm-grid-line: rgb(23 23 26 / 0.07);
   --gtm-chart-purple: #7150ba;
@@ -111,6 +115,7 @@
   --gtm-canvas: #101115;
   --gtm-surface: #191a20;
   --gtm-well: #22242c;
+  --gtm-tile: #1f2128;
   --gtm-raised: #2b2d36;
   --gtm-text-primary: #ededf0;
   --gtm-text-secondary: #a1a1ab;
@@ -123,6 +128,7 @@
   --gtm-link: #a9bcff;
   --gtm-focus-ring: #a9bcff;
   --gtm-selection: rgb(237 237 240 / 0.08);
+  --gtm-hover: rgb(237 237 240 / 0.05);
   --gtm-grid-line: rgb(237 237 240 / 0.07);
   --gtm-chart-purple: #c4afff;
   --gtm-chart-teal: #7dd4db;
@@ -208,4 +214,8 @@
   --sidebar-accent-foreground: var(--t-font-color-primary);
   --sidebar-border: transparent;
   --sidebar-ring: var(--gtm-focus-ring);
+}
+
+@media (max-width: 767px) {
+  :root { --gtm-content-inset: 16px; }
 }

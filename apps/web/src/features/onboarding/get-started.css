@@ -1,9 +1,7 @@
 /* Workspace setup */
 .getstarted {
-  border: 0;
-  border-radius: 10px;
-  box-shadow: none;
-  background: var(--gtm-surface);
+  border-radius: var(--gtm-radius-card);
+  background: var(--gtm-tile);
   padding: 12px 16px;
   display: flex;
   flex-direction: column;
@@ -117,11 +115,6 @@
     justify-content: flex-start;
   }
 }
-.overview-page > .getstarted {
-  width: min(calc(100% - 2 * var(--overview-gutter)), calc(var(--overview-width) - 2 * var(--overview-gutter)));
-  margin: 0 auto;
-}
-
 @container (min-width: 780px) {
   .getstarted[data-expanded=false][data-first-run=false] {
     display: grid;
@@ -137,10 +130,6 @@
   .getstarted[data-expanded=false] .getstarted-error { grid-column: 1 / -1; }
 }
 
-/* Dismissing the guide restores the empty dashboard. */
-.getstarted[data-first-run=true] ~ .overview-content {
-  display: none;
-}
 .getstarted[data-first-run=true][data-expanded=false] {
   padding: clamp(14px, 2.4vw, 24px);
 }
@@ -181,7 +170,7 @@
   font-size: .8125rem;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--gtm-canvas);
+  background: var(--gtm-surface);
 }
 .getstarted-brief > div {
   display: flex;
@@ -207,7 +196,7 @@
   border-collapse: separate;
   border-spacing: 0;
   margin-block: 8px;
-  background: var(--gtm-canvas);
+  background: var(--gtm-surface);
   text-align: left;
   font-size: .8125rem;
 }

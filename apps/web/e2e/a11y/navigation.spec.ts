@@ -58,12 +58,13 @@ test("the compact rail opens labeled destinations with the keyboard", async ({ p
   await nav.getByRole("button", { name: "Records" }).press("Enter")
   await page.getByRole("menuitem", { name: "Companies" }).press("Enter")
   await expect(page).toHaveURL(/\/companies$/)
-  await expect(page.locator(".gtm-current-page")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Companies" })).toBeVisible()
   await page.getByRole("button", { name: "Admin", exact: true }).click()
   await page.getByRole("menuitem", { name: "Settings" }).click()
   await expect(page).toHaveURL(/\/settings$/)
-  await page.getByRole("button", { name: /view usage/i }).click()
-  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.getByRole("button", { name: /account menu/i }).click()
+  await page.getByRole("menuitem", { name: "AI usage" }).click()
+  await expect(page.getByText(/calls · .* tokens/)).toBeVisible()
 })
 
 test("sidebar works when storage is unavailable and on a phone", async ({ page }) => {
