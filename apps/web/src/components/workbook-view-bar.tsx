@@ -225,14 +225,14 @@ export function WorkbookViewBar({
     <div className="flex min-w-0 max-w-full items-center gap-1">
       {/* ── View switcher ── */}
       <DropdownMenu>
-        <DropdownMenuTrigger ref={viewTrigger} className="inline-flex min-w-0 h-8 items-center gap-1.5 px-2.5 rounded-md border bg-background text-sm font-medium hover:bg-accent transition-colors max-w-52">
+        <DropdownMenuTrigger ref={viewTrigger} className="inline-flex min-w-0 h-8 items-center gap-1.5 px-2.5 rounded-md text-sm font-medium hover:bg-accent transition-colors max-w-52">
           <Layers3 className="size-3.5 text-muted-foreground shrink-0" />
           <span className="truncate">{activeView ? activeView.name : activeViewId ? "Selected view unavailable" : "All rows"}</span>
           <ChevronDown className="size-3 text-muted-foreground shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="text-xs uppercase tracking-wide text-muted-foreground">Views</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">Views</DropdownMenuLabel>
             {viewQuery.isPending && <p role="status" className="px-2 py-2 text-sm">Loading saved views…</p>}
             {viewQuery.isError && <p role="alert" className="px-2 py-2 text-sm">Could not load saved views.</p>}
             {viewQuery.isError && <DropdownMenuItem disabled={viewQuery.isFetching} onClick={() => void viewQuery.refetch()}>Retry saved views</DropdownMenuItem>}
@@ -280,7 +280,7 @@ export function WorkbookViewBar({
             {filterCount > 0 ? `${filterCount} filter${filterCount > 1 ? "s" : ""}` : "Filter"}
           </Dialog.Trigger>
           <Dialog.Popup size="lg" style={{ width: "min(640px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 32px)" }}>
-            <Dialog.Header><Dialog.Title>View filters</Dialog.Title><Dialog.Description>“{activeView.name}”: match all conditions.</Dialog.Description></Dialog.Header>
+            <Dialog.Header><Dialog.Title>View filters</Dialog.Title><Dialog.Description>Rows in “{activeView.name}” match all conditions.</Dialog.Description></Dialog.Header>
             <Dialog.Body className="space-y-3 overflow-y-auto min-h-0">
             {filterError && <p role="alert" className="text-sm">{filterError}</p>}
             {draftFilters.length === 0 && (

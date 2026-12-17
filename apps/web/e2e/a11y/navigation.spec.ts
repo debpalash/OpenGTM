@@ -63,7 +63,7 @@ test("the compact rail opens labeled destinations with the keyboard", async ({ p
   await page.getByRole("menuitem", { name: "Settings" }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await page.getByRole("button", { name: /account menu/i }).click()
-  await page.getByRole("menuitem", { name: "AI usage" }).click()
+  await page.getByRole("menuitem", { name: "AI usage" }).press("ArrowRight")
   await expect(page.getByText(/calls · .* tokens/)).toBeVisible()
 })
 

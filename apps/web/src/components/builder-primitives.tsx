@@ -1,14 +1,14 @@
-// Light, shared builder primitives for the Automations rule builder slice
-// (spec §4). Kept intentionally minimal — the full RuleBuilder lives in the
-// Automations page (next phase). These give the slice agents reusable, a11y-ready
-// pieces so the builder stays consistent:
+// Shared pieces for the engage builders (the rule builder and the sequence
+// composer). Flat on the page sheet: no cards, one quiet line of controls.
 //
-//   * ConditionFieldPicker — "insert field ▾" dropdown + operator legend.
-//   * ActionRow            — one ordered action row with up/down/remove controls
+//   * Disclosure           — one folded group of rare options; the summary shows current values.
+//   * InsertMenu           — "Insert ▾" menu that hands one token to the field it belongs to.
+//   * ConditionFieldPicker — InsertMenu over the scoped workbook columns.
+//   * ActionRow            — one ordered action with up/down/remove controls
 //                            (arrow-button reorder, fully keyboard accessible).
 
 import type { ReactNode } from "react"
-import { ChevronDown, ChevronUp, Plus, X } from "lucide-react"
+import { ChevronDown, ChevronUp, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -16,14 +16,80 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import "@/pages/outreach-composer.css"
 
 /** Operator legend shown beneath a condition input (backend-evaluated). */
 export const CONDITION_OPERATORS = "==  !=  <  <=  >  >=  and  or"
 
+/** A keyboard-accessible fold. Keeps its fields mounted, so form state survives. */
+export function Disclosure({
+  label,
+  summary,
+  children,
+}: {
+  label: ReactNode
+  /** The current values, shown beside the label while folded. */
+  summary?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <details className="engage-disclosure">
+      <summary>
+        {label}
+        {summary && <span className="engage-muted">{summary}</span>}
+        <ChevronDown aria-hidden="true" className="engage-chevron" />
+      </summary>
+      <div className="engage-disclosure-body">{children}</div>
+    </details>
+  )
+}
+
+/** A short menu of tokens to splice into the field next to it. */
+export function InsertMenu({
+  label = "Insert",
+  tokens,
+  onInsert,
+  disabled,
+  empty = "Nothing to insert",
+}: {
+  label?: string
+  tokens: { value: string; label: string }[]
+  onInsert: (token: string) => void
+  disabled?: boolean
+  empty?: string
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={disabled || tokens.length === 0}
+          />
+        }
+      >
+        {label}
+        <ChevronDown aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-64 overflow-y-auto">
+        {tokens.length === 0 ? (
+          <DropdownMenuItem disabled>{empty}</DropdownMenuItem>
+        ) : (
+          tokens.map((t) => (
+            <DropdownMenuItem key={t.value} onClick={() => onInsert(t.value)}>
+              {t.label}
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 /**
- * "Insert field ▾" dropdown populated with column names from the scoped
- * workbooks. Calls `onInsert(token)` with the field token to splice into the
- * condition string. Pair it with a static operator legend (CONDITION_OPERATORS).
+ * "Insert field ▾" populated with column names from the scoped workbooks.
+ * Calls `onInsert(token)` with the field token to splice into the condition.
  */
 export function ConditionFieldPicker({
   fields,
@@ -35,44 +101,21 @@ export function ConditionFieldPicker({
   disabled?: boolean
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1 text-xs"
-            disabled={disabled || fields.length === 0}
-          />
-        }
-      >
-        <Plus className="size-3" /> insert field
-        <ChevronDown className="size-3" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-64 overflow-y-auto">
-        {fields.length === 0 ? (
-          <DropdownMenuItem disabled>No scoped columns</DropdownMenuItem>
-        ) : (
-          fields.map((f) => (
-            <DropdownMenuItem
-              key={f.id}
-              onClick={() => onInsert(`{${f.name}}`)}
-            >
-              {f.name}
-            </DropdownMenuItem>
-          ))
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <InsertMenu
+      label="Insert field"
+      disabled={disabled}
+      empty="No scoped columns"
+      tokens={fields.map((f) => ({ value: `{${f.name}}`, label: f.name }))}
+      onInsert={onInsert}
+    />
   )
 }
 
 /**
- * One ordered action row with keyboard-accessible reorder + remove controls.
- * Arrow buttons (not drag) are the canonical a11y pattern (spec §8): they carry
- * aria-labels and disable at the list ends. The per-type config form is passed
- * as `children`.
+ * One ordered action with keyboard-accessible reorder + remove controls.
+ * Arrow buttons (not drag) are the canonical a11y pattern: they carry
+ * aria-labels and disable at the list ends. A lone action has nothing to
+ * reorder, so only Remove shows. The per-type config form is `children`.
  */
 export function ActionRow({
   index,
@@ -93,50 +136,49 @@ export function ActionRow({
 }) {
   const n = index + 1
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-3 md:flex-row md:items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium">
-          <span className="text-muted-foreground">{n}.</span>
+    <div className="engage-action">
+      <div className="engage-action-head">
+        <div className="engage-grow">
+          <span className="engage-index">{n}</span>
           {label}
         </div>
-        {children}
-      </div>
-      <div className="flex items-center gap-1 self-start">
+        {total > 1 && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Move action ${n} up`}
+              aria-disabled={index === 0}
+              disabled={index === 0}
+              onClick={onMoveUp}
+            >
+              <ChevronUp />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Move action ${n} down`}
+              aria-disabled={index === total - 1}
+              disabled={index === total - 1}
+              onClick={onMoveDown}
+            >
+              <ChevronDown />
+            </Button>
+          </>
+        )}
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="size-7"
-          aria-label={`Move action ${n} up`}
-          aria-disabled={index === 0}
-          disabled={index === 0}
-          onClick={onMoveUp}
-        >
-          <ChevronUp className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label={`Move action ${n} down`}
-          aria-disabled={index === total - 1}
-          disabled={index === total - 1}
-          onClick={onMoveDown}
-        >
-          <ChevronDown className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7 text-destructive"
           aria-label={`Remove action ${n}`}
           onClick={onRemove}
         >
-          <X className="size-3.5" />
+          <X />
         </Button>
       </div>
+      {children}
     </div>
   )
 }

@@ -13,42 +13,16 @@
 }
 .record-import-steps {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 24px 20px;
-  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  padding: 0 24px 8px;
 }
 .record-import-steps li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 0.75rem;
   color: var(--muted-foreground);
 }
-.record-import-steps li > span {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--muted);
-  border: 1px solid var(--border);
-}
-.record-import-steps svg {
-  width: 16px;
-  height: 16px;
-}
 .record-import-steps [aria-current] {
-  color: var(--gtm-link);
+  color: var(--foreground);
   font-weight: 600;
-}
-.record-import-steps [aria-current] > span {
-  background: var(--gtm-accent);
-  color: var(--gtm-accent-foreground);
-  border-color: transparent;
-}
-.record-import-steps [data-complete="true"] {
-  color: var(--gtm-success);
 }
 .record-import-body {
   padding: 24px;
@@ -62,7 +36,7 @@
   gap: 12px;
   border: 1px dashed var(--gtm-border-control);
   border-radius: 12px;
-  padding: 28px 20px;
+  padding: 24px 20px;
   cursor: pointer;
   text-align: center;
 }
@@ -73,11 +47,6 @@
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-.record-import-dropzone > svg {
-  width: 32px;
-  height: 32px;
-  color: var(--gtm-link);
-}
 .record-import-dropzone strong {
   font-size: 0.875rem;
   word-break: break-word;
@@ -87,10 +56,7 @@
   color: var(--muted-foreground);
 }
 .record-import-dropzone > span:last-of-type {
-  border: 1px solid var(--gtm-border-control);
-  border-radius: 6px;
-  padding: 8px 12px;
-  color: var(--foreground);
+  color: var(--gtm-link);
 }
 .record-import-field {
   display: flex;
@@ -130,24 +96,10 @@
   align-items: center;
   gap: 12px;
 }
-.record-import-result-title > svg {
-  width: 28px;
-  height: 28px;
-  color: var(--gtm-success);
-  flex: none;
-}
 .record-import-totals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-top: 24px;
-}
-.record-import-totals > div {
-  padding: 16px;
-}
-.record-import-totals > div + div {
-  border-left: 1px solid var(--border);
+  margin-top: 16px;
 }
 .record-import-totals dt {
   font-size: 0.75rem;
@@ -176,18 +128,12 @@
 .record-import-errors {
   max-height: 160px;
   overflow: auto;
-  margin: 16px 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px;
+  margin: 8px 0 16px;
   font-size: 0.75rem;
   color: var(--gtm-danger);
   line-height: 1.8;
 }
 .record-import-recovery {
-  border: 1px solid var(--border);
-  padding: 16px;
-  border-radius: 8px;
   margin-bottom: 20px;
   font-size: 0.8125rem;
 }
@@ -202,7 +148,6 @@
   align-items: center;
   gap: 16px;
   padding: 16px 24px;
-  border-top: 1px solid var(--border);
 }
 .record-import-footer > span {
   display: flex;

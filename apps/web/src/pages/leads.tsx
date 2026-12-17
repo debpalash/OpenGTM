@@ -4,9 +4,10 @@ import { useNavigate } from "react-router-dom"
 import { toast } from "@/lib/notify"
 import {
   ArrowUpDown, Mail, MoreHorizontal,
-  Plus, Download, RefreshCw, Globe, Flame,
-  SlidersHorizontal, Bookmark, X, GitMerge, Loader2, Sparkles, Star,
+  Download, RefreshCw, Globe, Flame,
+  Bookmark, X, GitMerge, Loader2, Sparkles, Star,
 } from "lucide-react"
+import { PageHeader } from "@/design-system/patterns/workbench"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -33,23 +34,16 @@ import {
 } from "@/lib/api"
 import { EditableCell } from "@/components/editable-cell"
 
-const TIER_COLORS: Record<string, string> = {
-  hot:          "text-red-400",
-  warm:         "text-amber-400",
-  cold:         "text-blue-400",
-  unqualified:  "text-zinc-500",
-}
-
 const STATUS_DOT: Record<string, string> = {
-  new:        "bg-blue-400",
   contacted:  "bg-amber-400",
   qualified:  "bg-emerald-400",
   lost:       "bg-red-400",
 }
 
+/** A plain number; the tier is a tooltip, not a colour. */
 function ScoreBadge({ score, tier }: { score: number; tier: string }) {
   return (
-    <span className={`text-xs font-semibold tabular-nums ${TIER_COLORS[tier] || TIER_COLORS.cold}`}>
+    <span className="text-xs tabular-nums" title={tier ? `Tier: ${tier}` : undefined}>
       {score}
     </span>
   )
@@ -165,16 +159,8 @@ export default function LeadsPage() {
         </Button>
       ),
       cell: ({ row }) => {
-        const website = row.original.website
-        let domain: string | undefined
-        if (website) {
-          try { domain = new URL(website.startsWith('http') ? website : `https://${website}`).hostname.replace('www.', '') } catch {}
-        }
         return (
-          <div className="max-w-[200px] flex items-center gap-1.5 truncate">
-            {domain && (
-              <Globe aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            )}
+          <div className="max-w-[200px] truncate">
             <div className="min-w-0 truncate">
               <EditableCell
                 value={row.original.company}
@@ -241,7 +227,7 @@ export default function LeadsPage() {
         const s = row.original.status || "new"
         return (
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className={`size-1.5 rounded-full ${STATUS_DOT[s] || STATUS_DOT.new}`} />
+            {STATUS_DOT[s] && <span aria-hidden="true" className={`size-1.5 rounded-full ${STATUS_DOT[s]}`} />}
             {s}
           </span>
         )
@@ -300,7 +286,7 @@ export default function LeadsPage() {
       header: "LinkedIn",
       cell: ({ row }) => row.original.linkedin_url ? (
         <a href={row.original.linkedin_url} target="_blank" rel="noopener noreferrer"
-           className="text-sky-500 hover:text-sky-400 text-xs" onClick={(e) => e.stopPropagation()}>in</a>
+           className="text-xs text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>in</a>
       ) : <span className="text-xs text-muted-foreground">—</span>,
       size: 60,
     },
@@ -322,6 +308,7 @@ export default function LeadsPage() {
     },
     {
       id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${row.original.company}`} />}
@@ -423,6 +410,36 @@ export default function LeadsPage() {
     finally { setMergingId(null) }
   }
 
+  const headerActions = (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="More lead actions" title="More lead actions" />}>
+          <MoreHorizontal aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem disabled={searching} onClick={openDedup}><GitMerge /> Find duplicates</DropdownMenuItem>
+          <DropdownMenuItem disabled={searching} onClick={() => void refetch()}><RefreshCw /> Refresh leads</DropdownMenuItem>
+          <DropdownMenuItem disabled={searching} onClick={() => void downloadLeadsCSV({ ...filters, scope: "list" }).catch(() => toast.error("Couldn’t export leads"))}>
+            <Download /> Export leads as CSV
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Popover open={collectOpen} onOpenChange={setCollectOpen}>
+        <PopoverTrigger render={<Button />}>
+          Collect
+        </PopoverTrigger>
+        <PopoverContent align="end" aria-label="Collect leads">
+          <Input placeholder="Search for leads" aria-label="Collect leads" value={collectQuery}
+            disabled={collect.isPending} onChange={event => setCollectQuery(event.target.value)}
+            onKeyDown={event => event.key === "Enter" && !event.nativeEvent.isComposing && handleCollect()} />
+          <Button onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()}>
+            {collect.isPending ? "Starting…" : "Start collection"}
+          </Button>
+        </PopoverContent>
+      </Popover>
+    </>
+  )
+
   const toolbar = (
     <>
       {/* Advanced filters */}
@@ -430,7 +447,6 @@ export default function LeadsPage() {
         <PopoverTrigger
           render={<Button variant="outline" className="max-sm:px-2" />}
         >
-          <SlidersHorizontal className="size-3" />
           Filters
           {activeFilterCount > 0 && (
             <span className="ml-0.5 rounded-full bg-primary/15 text-primary px-1.5 text-xs font-medium">{activeFilterCount}</span>
@@ -474,7 +490,7 @@ export default function LeadsPage() {
           )}
           <label className="block">Status
             <Select value={f.status || "all"} onValueChange={(v) => setFilter("status", v === "all" ? "" : (v ?? ""))}>
-              <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
+              <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Any" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Any</SelectItem>
                 {(filterOptions?.statuses ?? ["new","contacted","qualified","negotiating","converted","dead"]).map(s => (
@@ -487,7 +503,7 @@ export default function LeadsPage() {
           {filterOptions?.sources && (
             <label className="block">Source
               <Select value={f.source || "all"} onValueChange={(v) => setFilter("source", v === "all" ? "" : (v ?? ""))}>
-                <SelectTrigger className="h-7 mt-0.5"><SelectValue placeholder="Any" /></SelectTrigger>
+                <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Any" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Any</SelectItem>
                   {filterOptions.sources.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -499,17 +515,17 @@ export default function LeadsPage() {
           <div className="flex gap-2">
             <label className="flex-1">Score ≥
               <Input type="number" min={0} max={100} value={f.scoreMin}
-                     onChange={e => setFilter("scoreMin", e.target.value)} className="h-7 mt-0.5" />
+                     onChange={e => setFilter("scoreMin", e.target.value)} className="mt-1" />
             </label>
             <label className="flex-1">Score ≤
               <Input type="number" min={0} max={100} value={f.scoreMax}
-                     onChange={e => setFilter("scoreMax", e.target.value)} className="h-7 mt-0.5" />
+                     onChange={e => setFilter("scoreMax", e.target.value)} className="mt-1" />
             </label>
           </div>
 
           <label className="block">Email
             <Select value={f.hasEmail || "any"} onValueChange={(v) => setFilter("hasEmail", v === "any" ? "" : (v ?? ""))}>
-              <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="any">Any</SelectItem>
                 <SelectItem value="true">Has email</SelectItem>
@@ -520,7 +536,7 @@ export default function LeadsPage() {
 
           <label className="block">Phone
             <Select value={f.hasPhone || "any"} onValueChange={(v) => setFilter("hasPhone", v === "any" ? "" : (v ?? ""))}>
-              <SelectTrigger className="h-7 mt-0.5"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="any">Any</SelectItem>
                 <SelectItem value="true">Has phone</SelectItem>
@@ -559,37 +575,12 @@ export default function LeadsPage() {
           ))}
         </PopoverContent>
       </Popover>
-      <Popover open={collectOpen} onOpenChange={setCollectOpen}>
-        <PopoverTrigger render={<Button className="ml-auto max-sm:px-2" />}>
-          <Plus aria-hidden="true" /> Collect
-        </PopoverTrigger>
-        <PopoverContent align="end" aria-label="Collect leads">
-          <Input placeholder="Search for leads" aria-label="Collect leads" value={collectQuery}
-            disabled={collect.isPending} onChange={event => setCollectQuery(event.target.value)}
-            onKeyDown={event => event.key === "Enter" && !event.nativeEvent.isComposing && handleCollect()} />
-          <Button onClick={handleCollect} disabled={collect.isPending || !collectQuery.trim()}>
-            {collect.isPending ? "Starting…" : "Start collection"}
-          </Button>
-        </PopoverContent>
-      </Popover>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="More lead actions" title="More lead actions" />}>
-          <MoreHorizontal aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem disabled={searching} onClick={openDedup}><GitMerge /> Find duplicates</DropdownMenuItem>
-          <DropdownMenuItem disabled={searching} onClick={() => void refetch()}><RefreshCw /> Refresh leads</DropdownMenuItem>
-          <DropdownMenuItem disabled={searching} onClick={() => void downloadLeadsCSV({ ...filters, scope: "list" }).catch(() => toast.error("Couldn’t export leads"))}>
-            <Download /> Export leads as CSV
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </>
   )
 
   return (
     <div className="workbench-page h-full overflow-hidden">
-      <h1 className="sr-only" tabIndex={-1} data-page-title>Legacy data</h1>
+      <PageHeader title="Legacy data" actions={headerActions} />
       {isError && <p role="alert" className="px-3 py-2 text-sm">Could not refresh leads. <Button variant="outline" onClick={() => void refetch()}>Retry</Button></p>}
       <DataTable
         columns={columns}

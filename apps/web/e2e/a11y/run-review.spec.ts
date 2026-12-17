@@ -20,7 +20,7 @@ test("run review shows what each column will cost", async ({ page }) => {
       }),
     }))
   await page.goto(`/workbooks/${workbookId}?review=1`)
-  const dialog = page.getByRole("dialog", { name: "Review workbook run" })
+  const dialog = page.getByRole("dialog", { name: "Review run" })
   const table = dialog.getByRole("table", { name: "What will run on 3 rows" })
   await expect(table).toBeVisible()
   await expect(table.getByRole("row", { name: /Domain apollo, hunter \$0\.03–\$0\.09/ })).toBeVisible()

@@ -14,24 +14,25 @@
 //   * RunDetail: useRun (polls while running) + action_results table.
 
 import { useEffect, useMemo, useState } from "react"
-import {
-  AlertTriangle,
-  ArrowLeft,
-  MoreHorizontal,
-  Pause,
-  Play,
-  Plus,
-  Trash2,
-  Zap,
-} from "lucide-react"
+import { MoreHorizontal, Pause, Play, Plus, Trash2 } from "lucide-react"
 import { BoolMark } from "@/components/semantic-icons"
-import { PageHeader } from "@/design-system/patterns/workbench"
+import {
+  List,
+  ListRow,
+  PageContent,
+  PageHeader,
+  SectionHeading,
+  Stats,
+  StatusBadge,
+  ViewState,
+} from "@/design-system/patterns/workbench"
 import { toast } from "@/lib/notify"
 
 import {
   ConditionFieldPicker,
   CONDITION_OPERATORS,
   ActionRow,
+  Disclosure,
 } from "@/components/builder-primitives"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import {
@@ -39,12 +40,10 @@ import {
   FeatureDisabledFromError,
   isFeatureDisabledError,
 } from "@/components/feature-disabled"
-import { Empty, ErrorState, Loading } from "@/components/states"
-import { StatusDot } from "@/components/status-dot"
+import { ErrorState, Loading } from "@/components/states"
 import { Gate, useCanRole } from "@/components/gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -62,16 +61,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 
 import {
@@ -220,22 +210,22 @@ export default function AutomationsPage() {
   }
 
   // list
+  const create = () => setView({ name: "create" })
   return (
-    <div className="flex flex-col">
-      <PageHeader title="Automations" actions={
-        !!triggers.data?.length && (
-          <Gate need="admin">
-            <Button
-              size="sm"
-              className="h-7 gap-1 text-xs"
-              onClick={() => setView({ name: "create" })}
-            >
-              <Plus className="size-3" /> New rule
-            </Button>
-          </Gate>
-        )
-      } />
-      <div className="p-4">
+    <div className="workbench-page">
+      <PageHeader
+        title="Automations"
+        actions={
+          !!triggers.data?.length && (
+            <Gate need="admin">
+              <Button onClick={create}>
+                <Plus /> New rule
+              </Button>
+            </Gate>
+          )
+        }
+      />
+      <PageContent>
         {flags.isError && !flags.data ? (
           <ErrorState error={flags.error} onRetry={() => flags.refetch()} />
         ) : flags.isPending || triggers.isLoading ? (
@@ -243,17 +233,12 @@ export default function AutomationsPage() {
         ) : triggers.isError ? (
           <ErrorState error={triggers.error} onRetry={() => triggers.refetch()} />
         ) : !triggers.data || triggers.data.length === 0 ? (
-          <Empty
-            icon={Zap}
+          <ViewState
             title="No rules yet"
             action={
               <Gate need="admin">
-                <Button
-                  size="sm"
-                  className="h-7 gap-1 text-xs"
-                  onClick={() => setView({ name: "create" })}
-                >
-                  <Plus className="size-3" /> New rule
+                <Button onClick={create}>
+                  <Plus /> New rule
                 </Button>
               </Gate>
             }
@@ -264,7 +249,7 @@ export default function AutomationsPage() {
             onOpen={(id) => setView({ name: "detail", triggerId: id })}
           />
         )}
-      </div>
+      </PageContent>
     </div>
   )
 }
@@ -286,81 +271,68 @@ function TriggerList({
 
   return (
     <>
-      <div className="divide-y divide-border">
+      <List label="Rules">
         {triggers.map((t) => (
-          <div
+          <ListRow
             key={t.id}
-            className="flex items-center gap-2 px-2 text-sm transition-colors hover:bg-muted/50"
-          >
-            <button
-              type="button"
-              className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 text-left sm:grid-cols-[minmax(0,1fr)_auto_auto_6rem]"
-              onClick={() => onOpen(t.id)}
-            >
-              <span className="min-w-0 font-medium [overflow-wrap:anywhere] max-sm:col-span-2">
-                {t.name}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {TRIGGER_TYPE_LABELS[t.trigger_type] ?? t.trigger_type}
-              </span>
-              <StatusDot status={t.enabled ? "enabled" : "disabled"} />
-              <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:inline">
-                {t.last_fired_at
-                  ? `fired ${relativeTime(t.last_fired_at)}`
-                  : "never fired"}
-              </span>
-            </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9"
-                    aria-label={`Actions for ${t.name}`}
-                  />
-                }
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onOpen(t.id)}>
-                  Open
-                </DropdownMenuItem>
-                {t.enabled ? (
-                  <DropdownMenuItem
-                    disabled={!canAdmin || pause.isPending}
-                    onClick={() => pause.mutate(t.id)}
-                  >
-                    <Pause className="size-3.5" /> Pause
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem
-                    disabled={!canAdmin || resume.isPending}
-                    onClick={() => resume.mutate(t.id)}
-                  >
-                    <Play className="size-3.5" /> Enable
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={!canAdmin}
-                  className="text-destructive"
-                  onClick={() => setConfirmDelete(t)}
+            title={t.name}
+            detail={`${TRIGGER_TYPE_LABELS[t.trigger_type] ?? t.trigger_type} · ${
+              t.last_fired_at ? `fired ${relativeTime(t.last_fired_at)}` : "never fired"
+            }`}
+            meta={!t.enabled ? <StatusBadge>Paused</StatusBadge> : undefined}
+            onClick={() => onOpen(t.id)}
+            trailing={
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Actions for ${t.name}`}
+                    />
+                  }
                 >
-                  <Trash2 className="size-3.5" /> Delete
-                </DropdownMenuItem>
-                {!canAdmin && (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">
-                    {reason}
-                  </p>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+                  <MoreHorizontal aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => onOpen(t.id)}>
+                    Open
+                  </DropdownMenuItem>
+                  {t.enabled ? (
+                    <DropdownMenuItem
+                      disabled={!canAdmin || pause.isPending}
+                      onClick={() => pause.mutate(t.id)}
+                    >
+                      <Pause className="size-3.5" /> Pause
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      disabled={!canAdmin || resume.isPending}
+                      onClick={() => resume.mutate(t.id)}
+                    >
+                      <Play className="size-3.5" /> Enable
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={!canAdmin}
+                    className="text-destructive"
+                    onClick={() => setConfirmDelete(t)}
+                  >
+                    <Trash2 className="size-3.5" /> Delete
+                  </DropdownMenuItem>
+                  {!canAdmin && (
+                    <p className="px-2 py-1 text-xs text-muted-foreground">
+                      {reason}
+                    </p>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          />
         ))}
-      </div>
+      </List>
 
       <ConfirmDialog
         open={!!confirmDelete}
@@ -717,327 +689,313 @@ function RuleBuilder({
     return <FeatureDisabledFromError error={existing.error} feature={FEATURE} />
   }
 
+  const ready = !loadingEdit && !(editTriggerId && existing.isError)
+  const limits = [
+    cap != null && !Number.isNaN(cap) ? `${usd(cap)}/day` : "No spend limit",
+    maxActions.trim() ? `${maxActions} actions/day` : null,
+    stopOnError ? "stops on error" : "continues on error",
+  ].filter(Boolean).join(" · ")
+
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <header className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label="Back"
-          onClick={onCancel}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <h1 className="text-base font-semibold">
-          {editTriggerId ? "Edit rule" : "New rule"}
-        </h1>
-      </header>
-      <Separator />
-
-      {loadingEdit ? (
-        <Loading rows={5} />
-      ) : editTriggerId && existing.isError ? (
-        <ErrorState error={existing.error} onRetry={() => existing.refetch()} />
-      ) : (
-        <div className="flex max-w-3xl flex-col gap-5">
-          {/* Name */}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rule-name">Name</Label>
-            <Input
-              id="rule-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Re-enrich new rows"
-              className="h-8 max-w-md text-sm"
-            />
-          </div>
-
-          {/* Trigger */}
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Trigger</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                value={triggerType}
-                onValueChange={(v) =>
-                  setTriggerType((v ?? "on_row_added") as TriggerType)
-                }
-              >
-                <SelectTrigger aria-label="Trigger" className="h-8 w-[200px] text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(TRIGGER_TYPE_LABELS) as TriggerType[]).map(
-                    (tt) => (
-                      <SelectItem key={tt} value={tt}>
-                        {TRIGGER_TYPE_LABELS[tt]}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-              {triggerType === "on_schedule" && (
-                <Select
-                  value={interval}
-                  onValueChange={(v) => setIntervalVal(v ?? "daily")}
-                >
-                  <SelectTrigger aria-label="Interval" className="h-8 w-[140px] text-sm">
-                    <SelectValue placeholder="interval" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SCHEDULE_INTERVALS.map((iv) => (
-                      <SelectItem key={iv} value={iv}>
-                        {iv}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-            {triggerType === "on_signal" && (
-              <p className="flex items-start gap-1 text-xs text-muted-foreground">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                Signal rules require the Postgres lead store.
-              </p>
-            )}
-          </fieldset>
-
-          {/* Scope */}
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">
-              Workbooks
-            </legend>
-            {workbooks.isLoading ? (
-              <Loading label="Loading workbooks…" />
-            ) : workbooks.isError ? (
-              <ErrorState error={workbooks.error} onRetry={() => workbooks.refetch()} />
-            ) : (workbooks.data?.workbooks ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No workbooks. All in-scope rows match.
-              </p>
-            ) : (
-              <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto p-1">
-                {(workbooks.data?.workbooks ?? []).map((wb) => {
-                  const checked = scopeIds.includes(wb.id)
-                  return (
-                    <label
-                      key={wb.id}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(c) =>
-                          setScopeIds((prev) =>
-                            c
-                              ? [...prev, wb.id]
-                              : prev.filter((x) => x !== wb.id),
-                          )
-                        }
-                      />
-                      <span className="truncate">{wb.name}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            )}
-          </fieldset>
-
-          {/* Condition */}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rule-condition">Condition (optional)</Label>
-            <div className="flex items-start gap-2">
-              <Input
-                id="rule-condition"
-                value={condition}
-                onChange={(e) => {
-                  setCondition(e.target.value)
-                  setConditionError(null)
-                }}
-                placeholder="{score} >= 80"
-                className="h-8 flex-1 text-sm"
-                aria-invalid={!!conditionError}
-              />
-              <ConditionFieldPicker
-                fields={scopedColumns}
-                onInsert={(token) =>
-                  setCondition((c) => (c ? `${c} ${token}` : token))
-                }
-              />
-            </div>
-            <details className="text-xs text-muted-foreground">
-              <summary className="w-fit cursor-pointer py-1">Operators</summary>
-              <p>{CONDITION_OPERATORS}</p>
-            </details>
-            {conditionError && (
-              <p className="text-xs text-destructive">{conditionError}</p>
-            )}
-          </div>
-
-          {/* Actions */}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">
-              Actions
-            </legend>
-            {actions.map((a, i) => (
-              <ActionRow
-                key={i}
-                index={i}
-                total={actions.length}
-                label={
-                  <span className="flex items-center gap-1.5">
-                    {ACTION_TYPE_LABELS[a.type] ?? a.type}
-                    {a.readOnly && (
-                      <Badge variant="outline" className="text-xs">
-                        legacy · read-only
-                      </Badge>
-                    )}
-                  </span>
-                }
-                onMoveUp={() => setActions((prev) => move(prev, i, i - 1))}
-                onMoveDown={() => setActions((prev) => move(prev, i, i + 1))}
-                onRemove={() =>
-                  setActions((prev) => prev.filter((_, j) => j !== i))
-                }
-              >
-                <ActionConfigForm
-                  action={a}
-                  scopedColumns={scopedColumns}
-                  onChange={(next) =>
-                    setActions((prev) =>
-                      prev.map((x, j) => (j === i ? next : x)),
-                    )
-                  }
-                />
-              </ActionRow>
-            ))}
-            <div className="flex items-center gap-2">
+    <div className="workbench-page">
+      <PageHeader
+        title={editTriggerId ? "Edit rule" : "New rule"}
+        back={{ label: "Back", onClick: onCancel }}
+        actions={
+          ready && (
+            <>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
                     <Button
                       type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 text-xs"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="More"
+                      title="More"
                     />
                   }
                 >
-                  <Plus className="size-3" /> Add action
+                  <MoreHorizontal aria-hidden="true" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {addActionTypes.map((at) => (
-                    <DropdownMenuItem
-                      key={at}
-                      onClick={() =>
-                        setActions((prev) => [...prev, emptyAction(at)])
-                      }
-                    >
-                      {ACTION_TYPE_LABELS[at]}
-                    </DropdownMenuItem>
-                  ))}
-                  {!allowLegacy && (
-                    <p className="max-w-56 px-2 py-1 text-xs text-muted-foreground">
-                      Legacy email and sequence actions are disabled.
-                    </p>
-                  )}
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    disabled={!canAdmin || saving || !workbooks.isSuccess}
+                    onClick={handleOpenRun}
+                  >
+                    Save &amp; run…
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              <Gate need="admin">
+                <Button
+                  disabled={saving || !workbooks.isSuccess}
+                  onClick={handleSave}
+                >
+                  {saving ? "Saving…" : "Save"}
+                </Button>
+              </Gate>
+            </>
+          )
+        }
+      />
+      <PageContent>
+        {loadingEdit ? (
+          <Loading rows={5} />
+        ) : editTriggerId && existing.isError ? (
+          <ErrorState error={existing.error} onRetry={() => existing.refetch()} />
+        ) : (
+          <div className="engage-form">
+            <div className="engage-field">
+              <Label htmlFor="rule-name">Name</Label>
+              <Input
+                id="rule-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Re-enrich new rows"
+                className="max-w-md"
+              />
             </div>
-          </fieldset>
 
-          {/* Caps */}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">Daily limits</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="cap-spend">Spend ($)</Label>
-                <Input
-                  id="cap-spend"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={maxSpend}
-                  onChange={(e) => setMaxSpend(e.target.value)}
-                  placeholder="No rule limit"
-                  className="h-8 text-sm"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="cap-actions">Actions</Label>
-                <Input
-                  id="cap-actions"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={maxActions}
-                  onChange={(e) => setMaxActions(e.target.value)}
-                  placeholder="No rule limit"
-                  className="h-8 text-sm"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="cap-stop">Stop on error</Label>
-                <div className="flex h-8 items-center">
+            <div className="engage-flow">
+              {/* When */}
+              <section>
+                <h2>When</h2>
+                <div className="engage-row">
+                  <Select
+                    value={triggerType}
+                    onValueChange={(v) =>
+                      setTriggerType((v ?? "on_row_added") as TriggerType)
+                    }
+                  >
+                    <SelectTrigger aria-label="Trigger" className="w-[200px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(TRIGGER_TYPE_LABELS) as TriggerType[]).map(
+                        (tt) => (
+                          <SelectItem key={tt} value={tt}>
+                            {TRIGGER_TYPE_LABELS[tt]}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {triggerType === "on_schedule" && (
+                    <Select
+                      value={interval}
+                      onValueChange={(v) => setIntervalVal(v ?? "daily")}
+                    >
+                      <SelectTrigger aria-label="Interval" className="w-[140px]">
+                        <SelectValue placeholder="interval" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SCHEDULE_INTERVALS.map((iv) => (
+                          <SelectItem key={iv} value={iv}>
+                            {iv}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+                {triggerType === "on_signal" && (
+                  <p className="engage-hint">
+                    Signal rules require the Postgres lead store.
+                  </p>
+                )}
+                <fieldset className="engage-field">
+                  <legend className="engage-label mb-1.5">In workbooks</legend>
+                  {workbooks.isLoading ? (
+                    <Loading label="Loading workbooks…" />
+                  ) : workbooks.isError ? (
+                    <ErrorState error={workbooks.error} onRetry={() => workbooks.refetch()} />
+                  ) : (workbooks.data?.workbooks ?? []).length === 0 ? (
+                    <p className="engage-hint">
+                      No workbooks. All in-scope rows match.
+                    </p>
+                  ) : (
+                    <div className="engage-checks">
+                      {(workbooks.data?.workbooks ?? []).map((wb) => {
+                        const checked = scopeIds.includes(wb.id)
+                        return (
+                          <label key={wb.id}>
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(c) =>
+                                setScopeIds((prev) =>
+                                  c
+                                    ? [...prev, wb.id]
+                                    : prev.filter((x) => x !== wb.id),
+                                )
+                              }
+                            />
+                            <span className="truncate">{wb.name}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </fieldset>
+              </section>
+
+              {/* If */}
+              <section>
+                <h2>If</h2>
+                <div className="engage-field">
+                  <Label htmlFor="rule-condition" className="sr-only">
+                    Condition (optional)
+                  </Label>
+                  <div className="engage-row">
+                    <Input
+                      id="rule-condition"
+                      value={condition}
+                      onChange={(e) => {
+                        setCondition(e.target.value)
+                        setConditionError(null)
+                      }}
+                      placeholder="Every row, or {score} >= 80"
+                      className="engage-grow"
+                      aria-invalid={!!conditionError}
+                      aria-describedby="rule-condition-hint"
+                    />
+                    <ConditionFieldPicker
+                      fields={scopedColumns}
+                      onInsert={(token) =>
+                        setCondition((c) => (c ? `${c} ${token}` : token))
+                      }
+                    />
+                  </div>
+                  <p id="rule-condition-hint" className="engage-hint" data-focus>
+                    Operators: {CONDITION_OPERATORS}
+                  </p>
+                  {conditionError && (
+                    <p className="text-xs text-destructive">{conditionError}</p>
+                  )}
+                </div>
+              </section>
+
+              {/* Then */}
+              <section>
+                <h2>Then</h2>
+                <div className="engage-actions-list">
+                  {actions.map((a, i) => (
+                    <ActionRow
+                      key={i}
+                      index={i}
+                      total={actions.length}
+                      label={
+                        <>
+                          {ACTION_TYPE_LABELS[a.type] ?? a.type}
+                          {a.readOnly && (
+                            <Badge variant="outline" className="ml-2 text-xs">
+                              legacy · read-only
+                            </Badge>
+                          )}
+                        </>
+                      }
+                      onMoveUp={() => setActions((prev) => move(prev, i, i - 1))}
+                      onMoveDown={() => setActions((prev) => move(prev, i, i + 1))}
+                      onRemove={() =>
+                        setActions((prev) => prev.filter((_, j) => j !== i))
+                      }
+                    >
+                      <ActionConfigForm
+                        action={a}
+                        scopedColumns={scopedColumns}
+                        onChange={(next) =>
+                          setActions((prev) =>
+                            prev.map((x, j) => (j === i ? next : x)),
+                          )
+                        }
+                      />
+                    </ActionRow>
+                  ))}
+                </div>
+                <div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button type="button" variant="outline" />}
+                    >
+                      <Plus /> Add action
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {addActionTypes.map((at) => (
+                        <DropdownMenuItem
+                          key={at}
+                          onClick={() =>
+                            setActions((prev) => [...prev, emptyAction(at)])
+                          }
+                        >
+                          {ACTION_TYPE_LABELS[at]}
+                        </DropdownMenuItem>
+                      ))}
+                      {!allowLegacy && (
+                        <p className="max-w-56 px-2 py-1 text-xs text-muted-foreground">
+                          Legacy email and sequence actions are disabled.
+                        </p>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </section>
+            </div>
+
+            {/* Limits: the only advanced options */}
+            <Disclosure label="Limits" summary={limits}>
+              <div className="engage-grid">
+                <div className="engage-field">
+                  <Label htmlFor="cap-spend">Spend per day ($)</Label>
+                  <Input
+                    id="cap-spend"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={maxSpend}
+                    onChange={(e) => setMaxSpend(e.target.value)}
+                    placeholder="No limit"
+                  />
+                </div>
+                <div className="engage-field">
+                  <Label htmlFor="cap-actions">Actions per day</Label>
+                  <Input
+                    id="cap-actions"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={maxActions}
+                    onChange={(e) => setMaxActions(e.target.value)}
+                    placeholder="No limit"
+                  />
+                </div>
+                <label className="engage-row engage-wide text-sm">
                   <Switch
                     id="cap-stop"
                     checked={stopOnError}
                     onCheckedChange={(c) => setStopOnError(c)}
                   />
-                </div>
+                  Stop on error
+                </label>
               </div>
+            </Disclosure>
+
+            {/* Preview: what it would match and cost, before anything runs */}
+            <div className="engage-row">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={preview.isPending || saving || !workbooks.isSuccess}
+                onClick={handlePreview}
+              >
+                {preview.isPending ? "Previewing…" : "Dry-run preview"}
+              </Button>
             </div>
-          </fieldset>
-
-          {/* Preview */}
-          {previewResult && (
-            <PreviewPanel result={previewResult} cap={cap} overCap={overCap} />
-          )}
-
-          {/* Footer */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              disabled={preview.isPending || saving || !workbooks.isSuccess}
-              onClick={handlePreview}
-            >
-              {preview.isPending ? "Previewing…" : "Dry-run preview"}
-            </Button>
-            <div className="flex-1" />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Gate need="admin">
-              <Button
-                size="sm"
-                className="h-8 text-xs"
-                disabled={saving || !workbooks.isSuccess}
-                onClick={handleSave}
-              >
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </Gate>
-            <Gate need="admin">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={saving || !workbooks.isSuccess}
-                onClick={handleOpenRun}
-              >
-                Save &amp; Run…
-              </Button>
-            </Gate>
+            {previewResult && (
+              <PreviewPanel result={previewResult} cap={cap} overCap={overCap} />
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </PageContent>
 
       <RunConfirmDialog
         open={runOpen}
@@ -1066,7 +1024,7 @@ function ActionConfigForm({
 }) {
   if (action.readOnly) {
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="engage-hint">
         Enable legacy outreach to edit this action.
       </p>
     )
@@ -1074,23 +1032,16 @@ function ActionConfigForm({
 
   if (action.type === "re_enrich") {
     return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs text-muted-foreground">
-          Columns to enrich
-        </span>
+      <div className="engage-field">
+        <span className="engage-hint">Columns to enrich</span>
         {scopedColumns.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            Select workbooks first.
-          </p>
+          <p className="engage-hint">Select workbooks first.</p>
         ) : (
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          <div className="engage-checks">
             {scopedColumns.map((col) => {
               const checked = action.columnIds.includes(col.id)
               return (
-                <label
-                  key={col.id}
-                  className="flex items-center gap-1.5 text-xs"
-                >
+                <label key={col.id}>
                   <Checkbox
                     checked={checked}
                     onCheckedChange={(c) =>
@@ -1114,16 +1065,15 @@ function ActionConfigForm({
 
   if (action.type === "push_crm") {
     return (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">CRM</span>
+      <div className="engage-field">
+        <div className="engage-row">
           <Select
             value={action.crmType}
             onValueChange={(v) =>
               onChange({ ...action, crmType: v ?? "hubspot" })
             }
           >
-            <SelectTrigger className="h-7 w-[150px] text-xs">
+            <SelectTrigger aria-label="CRM" className="w-[150px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1135,63 +1085,58 @@ function ActionConfigForm({
             </SelectContent>
           </Select>
         </div>
-        <span className="text-xs text-muted-foreground">
-          CRM field ← column or token
-        </span>
-        <div className="flex flex-col gap-1.5">
-          {action.crmFields.map((row, ri) => (
-            <div key={ri} className="flex items-center gap-1.5">
-              <Input
-                  aria-label={`CRM field ${ri + 1}`}
-                value={row.k}
-                onChange={(e) =>
-                  onChange({
-                    ...action,
-                    crmFields: action.crmFields.map((r, j) =>
-                      j === ri ? { ...r, k: e.target.value } : r,
-                    ),
-                  })
-                }
-                placeholder="crm_field"
-                className="h-7 flex-1 text-xs"
-              />
-              <span className="text-muted-foreground">←</span>
-              <Input
-                  aria-label={`Source field ${ri + 1}`}
-                value={row.v}
-                onChange={(e) =>
-                  onChange({
-                    ...action,
-                    crmFields: action.crmFields.map((r, j) =>
-                      j === ri ? { ...r, v: e.target.value } : r,
-                    ),
-                  })
-                }
-                placeholder="{email}"
-                className="h-7 flex-1 text-xs"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7 text-destructive"
-                aria-label="Remove field mapping"
-                onClick={() =>
-                  onChange({
-                    ...action,
-                    crmFields: action.crmFields.filter((_, j) => j !== ri),
-                  })
-                }
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </div>
-          ))}
+        <span className="engage-hint">CRM field ← column or token</span>
+        {action.crmFields.map((row, ri) => (
+          <div key={ri} className="engage-row flex-nowrap">
+            <Input
+              aria-label={`CRM field ${ri + 1}`}
+              value={row.k}
+              onChange={(e) =>
+                onChange({
+                  ...action,
+                  crmFields: action.crmFields.map((r, j) =>
+                    j === ri ? { ...r, k: e.target.value } : r,
+                  ),
+                })
+              }
+              placeholder="crm_field"
+              className="min-w-0 flex-1"
+            />
+            <span className="engage-muted">←</span>
+            <Input
+              aria-label={`Source field ${ri + 1}`}
+              value={row.v}
+              onChange={(e) =>
+                onChange({
+                  ...action,
+                  crmFields: action.crmFields.map((r, j) =>
+                    j === ri ? { ...r, v: e.target.value } : r,
+                  ),
+                })
+              }
+              placeholder="{email}"
+              className="min-w-0 flex-1"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Remove field mapping"
+              onClick={() =>
+                onChange({
+                  ...action,
+                  crmFields: action.crmFields.filter((_, j) => j !== ri),
+                })
+              }
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        ))}
+        <div>
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 w-fit gap-1 text-xs"
+            variant="ghost"
             onClick={() =>
               onChange({
                 ...action,
@@ -1199,7 +1144,7 @@ function ActionConfigForm({
               })
             }
           >
-            <Plus className="size-3" /> Add mapping
+            <Plus /> Add mapping
           </Button>
         </div>
       </div>
@@ -1208,15 +1153,15 @@ function ActionConfigForm({
 
   // webhook
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="engage-field">
+      <div className="engage-row flex-nowrap">
         <Select
           value={action.webhookMethod}
           onValueChange={(v) =>
             onChange({ ...action, webhookMethod: v ?? "POST" })
           }
         >
-          <SelectTrigger aria-label="Webhook method" className="h-7 w-[90px] text-xs">
+          <SelectTrigger aria-label="Webhook method" className="w-[96px] shrink-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1232,7 +1177,7 @@ function ActionConfigForm({
           value={action.webhookUrl}
           onChange={(e) => onChange({ ...action, webhookUrl: e.target.value })}
           placeholder="https://example.com/hook"
-          className="h-7 min-w-0 flex-[1_1_200px] text-xs"
+          className="min-w-0 flex-1"
         />
       </div>
       <Textarea
@@ -1242,23 +1187,16 @@ function ActionConfigForm({
         placeholder="JSON body (optional)"
         className="min-h-16 font-mono text-xs"
       />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-muted-foreground">
-          Header secret ref
-        </span>
-        <Input
-          aria-label="Header secret reference"
-          value={action.webhookSecretRef}
-          onChange={(e) =>
-            onChange({ ...action, webhookSecretRef: e.target.value })
-          }
-          placeholder="my_webhook_secret"
-          className="h-7 max-w-[220px] text-xs"
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Reference only. Never paste a secret.
-      </p>
+      <Input
+        aria-label="Header secret reference"
+        value={action.webhookSecretRef}
+        onChange={(e) =>
+          onChange({ ...action, webhookSecretRef: e.target.value })
+        }
+        placeholder="Header secret reference, e.g. my_webhook_secret"
+        className="max-w-sm"
+      />
+      <p className="engage-hint">Reference only. Never paste a secret.</p>
     </div>
   )
 }
@@ -1275,19 +1213,15 @@ function PreviewPanel({
   overCap: boolean
 }) {
   return (
-    <Card className="flex flex-col gap-2 p-3">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">Dry-run preview</span>
-        <span className="text-xs text-muted-foreground">
-          {result.matched} matched
-        </span>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-xs text-muted-foreground">Projected total</span>
+    <section aria-label="Dry-run preview" className="engage-section">
+      <SectionHeading
+        title="Dry-run preview"
+        action={<span className="engage-muted text-sm">{result.matched} matched</span>}
+      />
+      <p className="flex flex-wrap items-baseline gap-2 text-sm">
+        <span className="engage-muted">Projected total</span>
         <span
-          className={`text-base font-semibold ${
-            overCap ? "text-destructive" : ""
-          }`}
+          className={`text-base font-semibold ${overCap ? "text-destructive" : ""}`}
         >
           {usd(result.projected_total_usd)}
         </span>
@@ -1296,57 +1230,31 @@ function PreviewPanel({
             over daily cap ({usd(cap)})
           </Badge>
         )}
-      </div>
+      </p>
       {result.sample.length > 0 && (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs">Row</TableHead>
-                <TableHead className="text-xs">Pass</TableHead>
-                <TableHead className="text-xs">Action</TableHead>
-                <TableHead className="text-right text-xs">
-                  Would charge
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.sample.slice(0, 10).flatMap((row) =>
+        <List label="Sample rows">
+          {result.sample.slice(0, 10).map((row) => (
+            <ListRow
+              key={row.row_id}
+              title={`Row ${row.row_id}`}
+              detail={
                 row.actions.length === 0
-                  ? [
-                      <TableRow key={row.row_id}>
-                        <TableCell className="text-xs">{row.row_id}</TableCell>
-                        <TableCell className="text-xs">
-                          <BoolMark value={row.condition_pass} label={row.condition_pass ? "Condition passed" : "Condition failed"} />
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          —
-                        </TableCell>
-                        <TableCell className="text-right text-xs">—</TableCell>
-                      </TableRow>,
-                    ]
-                  : row.actions.map((a, ai) => (
-                      <TableRow key={`${row.row_id}-${ai}`}>
-                        <TableCell className="text-xs">
-                          {ai === 0 ? row.row_id : ""}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {ai === 0 ? <BoolMark value={row.condition_pass} label={row.condition_pass ? "Condition passed" : "Condition failed"} /> : null}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {ACTION_TYPE_LABELS[a.type] ?? a.type}
-                        </TableCell>
-                        <TableCell className="text-right text-xs">
-                          {usd(a.would_charge_usd)}
-                        </TableCell>
-                      </TableRow>
-                    )),
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                  ? "No actions"
+                  : row.actions
+                      .map((a) => `${ACTION_TYPE_LABELS[a.type] ?? a.type} ${usd(a.would_charge_usd)}`)
+                      .join(" · ")
+              }
+              meta={
+                <BoolMark
+                  value={row.condition_pass}
+                  label={row.condition_pass ? "Condition passed" : "Condition failed"}
+                />
+              }
+            />
+          ))}
+        </List>
       )}
-    </Card>
+    </section>
   )
 }
 
@@ -1445,6 +1353,20 @@ function RunConfirmDialog({
 
 // ════════════════════════════════ Detail ═══════════════════════════════════
 
+/** "on_row_added" → "Row added"; manual and schedule runs read the same way. */
+function fireLabel(source: string): string {
+  const text = source.replace(/^on_/, "").replace(/_/g, " ")
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** Status by exception: a run that finished well needs no label. */
+function RunStatus({ status }: { status: string }) {
+  if (status === "failed") return <StatusBadge tone="danger">Failed</StatusBadge>
+  if (isRunActive(status)) return <StatusBadge tone="accent" dot>{status === "queued" ? "Queued" : "Running"}</StatusBadge>
+  if (status === "skipped") return <StatusBadge>Skipped</StatusBadge>
+  return null
+}
+
 function TriggerDetail({
   triggerId,
   pendingFireKey,
@@ -1460,6 +1382,7 @@ function TriggerDetail({
 }) {
   const trigger = useTrigger(triggerId)
   const runs = useRuns(triggerId)
+  const workbooks = useWorkbooks()
   const pause = usePauseTrigger()
   const resume = useResumeTrigger()
   const { allowed: canAdmin } = useCanRole("admin")
@@ -1485,161 +1408,125 @@ function TriggerDetail({
   const runList: TriggerRun[] = runs.data ?? []
   const showPending =
     !!pendingFireKey && !runList.some((r) => r.fire_key === pendingFireKey)
+  const scoped = t
+    ? t.scope_workbook_ids.map(
+        (id) => workbooks.data?.workbooks.find((w) => w.id === id)?.name,
+      )
+    : []
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <header className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label="Back"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-semibold">
-            {t?.name ?? "Rule"}
-          </h1>
-          {t && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <StatusDot status={t.enabled ? "enabled" : "disabled"} />
-              <span>
-                {TRIGGER_TYPE_LABELS[t.trigger_type] ?? t.trigger_type}
-              </span>
-            </div>
-          )}
-        </div>
-        {t && (
-          <div className="flex items-center gap-1.5">
-            <Gate need="admin">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={onEdit}
-              >
-                Edit
-              </Button>
-            </Gate>
-            {t.enabled ? (
+    <div className="workbench-page">
+      <PageHeader
+        title={t?.name ?? "Rule"}
+        back={{ label: "Back", onClick: onBack }}
+        meta={t && !t.enabled && <StatusBadge>Paused</StatusBadge>}
+        actions={
+          t && (
+            <>
               <Gate need="admin">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 text-xs"
-                  disabled={pause.isPending}
-                  onClick={() => pause.mutate(triggerId)}
-                >
-                  <Pause className="size-3" /> Pause
-                </Button>
-              </Gate>
-            ) : (
-              <Gate need="admin">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 text-xs"
-                  disabled={resume.isPending}
-                  onClick={() => resume.mutate(triggerId)}
-                >
-                  <Play className="size-3" /> Enable
-                </Button>
-              </Gate>
-            )}
-          </div>
-        )}
-      </header>
-      <Separator />
-
-      {trigger.isLoading ? (
-        <Loading rows={4} />
-      ) : trigger.isError ? (
-        <ErrorState error={trigger.error} onRetry={() => trigger.refetch()} />
-      ) : !t ? null : (
-        <>
-          {/* Rule summary */}
-          <Card className="flex flex-col gap-2 p-3 text-xs">
-            <div className="flex flex-wrap gap-x-6 gap-y-1">
-              <span>
-                <span className="text-muted-foreground">Condition: </span>
-                {t.condition || "—"}
-              </span>
-              <span>
-                <span className="text-muted-foreground">Workbooks: </span>
-                {t.scope_workbook_ids.length}
-              </span>
-              <span>
-                <span className="text-muted-foreground">Max $/day: </span>
-                {t.max_spend_usd_per_day != null
-                  ? usd(t.max_spend_usd_per_day)
-                  : "—"}
-              </span>
-              <span>
-                <span className="text-muted-foreground">Stop on error: </span>
-                {t.stop_on_error ? "yes" : "no"}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {t.actions.map((a, i) => (
-                <Badge key={i} variant="secondary" className="text-xs">
-                  {i + 1}. {ACTION_TYPE_LABELS[a.type] ?? a.type}
-                </Badge>
-              ))}
-            </div>
-          </Card>
-
-          {/* Recent runs */}
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Recent runs</h2>
-            {runs.isLoading ? (
-              <Loading rows={3} />
-            ) : runs.isError ? (
-              <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
-            ) : runList.length === 0 && !showPending ? (
-              <Empty
-                title="No runs yet"
-                description={canAdmin ? "Test via Edit → Save & Run." : undefined}
-              />
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {showPending && (
-                  <div className="flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-                    <StatusDot status="queued" />
-                    <span className="flex-1">Starting…</span>
-                    <span className="text-xs">just now</span>
-                  </div>
-                )}
-                {runList.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className="flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/50"
-                    onClick={() => onOpenRun(r.id)}
+                {t.enabled ? (
+                  <Button
+                    variant="ghost"
+                    disabled={pause.isPending}
+                    onClick={() => pause.mutate(triggerId)}
                   >
-                    <StatusDot status={r.status} />
-                    <span className="flex-1 truncate">
-                      {r.fire_source}
-                      {isRunActive(r.status) && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          running…
-                        </span>
-                      )}
-                    </span>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">
-                      {r.matched_rows} matched · {usd(r.total_charged_usd)}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {relativeTime(r.started_at ?? r.finished_at)}
-                    </span>
-                  </button>
+                    Pause
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    disabled={resume.isPending}
+                    onClick={() => resume.mutate(triggerId)}
+                  >
+                    Enable
+                  </Button>
+                )}
+              </Gate>
+              <Gate need="admin">
+                <Button variant="outline" onClick={onEdit}>
+                  Edit
+                </Button>
+              </Gate>
+            </>
+          )
+        }
+      />
+      <PageContent>
+        {trigger.isLoading ? (
+          <Loading rows={4} />
+        ) : trigger.isError ? (
+          <ErrorState error={trigger.error} onRetry={() => trigger.refetch()} />
+        ) : !t ? null : (
+          <>
+            {/* The rule, read as when / if / then */}
+            <dl className="engage-facts">
+              <dt>When</dt>
+              <dd>
+                {TRIGGER_TYPE_LABELS[t.trigger_type] ?? t.trigger_type}
+                {typeof t.trigger_config?.interval === "string" && ` · ${t.trigger_config.interval}`}
+                {t.scope_workbook_ids.length > 0 &&
+                  ` · in ${scoped.map((n, i) => n ?? `workbook ${i + 1}`).join(", ")}`}
+              </dd>
+              <dt>If</dt>
+              <dd>{t.condition || "Every row"}</dd>
+              <dt>Then</dt>
+              <dd>
+                {t.actions.map((a, i) => (
+                  <div key={i}>
+                    {i + 1}. {ACTION_TYPE_LABELS[a.type] ?? a.type}
+                  </div>
                 ))}
-              </div>
-            )}
-          </div>
-        </>
-      )}
+              </dd>
+              <dt>Limits</dt>
+              <dd>
+                {t.max_spend_usd_per_day != null
+                  ? `${usd(t.max_spend_usd_per_day)}/day`
+                  : "No spend limit"}
+                {t.max_actions_per_day != null && ` · ${t.max_actions_per_day} actions/day`}
+                {` · ${t.stop_on_error ? "stops on error" : "continues on error"}`}
+              </dd>
+            </dl>
+
+            {/* Runs */}
+            <section aria-label="Runs" className="engage-section">
+              <SectionHeading title="Runs" />
+              {runs.isLoading ? (
+                <Loading rows={3} />
+              ) : runs.isError ? (
+                <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
+              ) : runList.length === 0 && !showPending ? (
+                <ViewState
+                  title="No runs yet"
+                  description={canAdmin ? "Test via Edit → Save & run." : undefined}
+                />
+              ) : (
+                <List label="Runs">
+                  {showPending && (
+                    <ListRow
+                      title="Starting…"
+                      meta={<StatusBadge tone="accent" dot>Queued</StatusBadge>}
+                    />
+                  )}
+                  {runList.map((r) => (
+                    <ListRow
+                      key={r.id}
+                      title={fireLabel(r.fire_source)}
+                      detail={`${r.matched_rows} matched · ${usd(r.total_charged_usd)}`}
+                      meta={
+                        <>
+                          <RunStatus status={r.status} />
+                          <span>{relativeTime(r.started_at ?? r.finished_at)}</span>
+                        </>
+                      }
+                      onClick={() => onOpenRun(r.id)}
+                    />
+                  ))}
+                </List>
+              )}
+            </section>
+          </>
+        )}
+      </PageContent>
     </div>
   )
 }
@@ -1654,115 +1541,69 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
   }
 
   const r = run.data
+  const when = r ? relativeTime(r.started_at ?? r.finished_at) : "—"
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <header className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label="Back"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <h1 className="text-base font-semibold">Run detail</h1>
-        {r && (
-          <div className="ml-1">
-            <StatusDot status={r.status} />
-          </div>
+    <div className="workbench-page">
+      <PageHeader
+        title={r && when !== "—" ? `Run ${when}` : "Run"}
+        back={{ label: "Back", onClick: onBack }}
+        meta={r && <RunStatus status={r.status} />}
+      />
+      <PageContent>
+        {run.isLoading ? (
+          <Loading rows={4} />
+        ) : run.isError ? (
+          <ErrorState error={run.error} onRetry={() => run.refetch()} />
+        ) : !r ? null : (
+          <>
+            <Stats
+              items={[
+                { label: "Matched", value: r.matched_rows },
+                { label: "Succeeded", value: r.actions_succeeded },
+                ...(r.actions_skipped > 0 ? [{ label: "Skipped", value: r.actions_skipped }] : []),
+                ...(r.actions_failed > 0 ? [{ label: "Failed", value: r.actions_failed }] : []),
+                { label: "Charged", value: usd(r.total_charged_usd) },
+              ]}
+            />
+            {r.error && (
+              <p role="alert" className="engage-callout" data-tone="danger">
+                <span>{r.error}</span>
+              </p>
+            )}
+
+            {/* Action results */}
+            <section aria-label="Action results" className="engage-section">
+              <SectionHeading title="Results" />
+              {r.action_results.length === 0 ? (
+                <ViewState
+                  title={isRunActive(r.status) ? "Waiting for results…" : "No results"}
+                />
+              ) : (
+                <List label="Action results">
+                  {r.action_results.map((ar) => (
+                    <ListRow
+                      key={ar.id}
+                      title={`${ar.action_index + 1}. ${ACTION_TYPE_LABELS[ar.action_type] ?? ar.action_type}`}
+                      detail={ar.error || ar.skip_reason || ar.result_summary || undefined}
+                      meta={
+                        <>
+                          {ar.status === "failed" ? (
+                            <StatusBadge tone="danger">Failed</StatusBadge>
+                          ) : ar.status === "skipped" ? (
+                            <StatusBadge>Skipped</StatusBadge>
+                          ) : null}
+                          <span>{usd(ar.charged_usd)}</span>
+                        </>
+                      }
+                    />
+                  ))}
+                </List>
+              )}
+            </section>
+          </>
         )}
-      </header>
-      <Separator />
-
-      {run.isLoading ? (
-        <Loading rows={4} />
-      ) : run.isError ? (
-        <ErrorState error={run.error} onRetry={() => run.refetch()} />
-      ) : !r ? null : (
-        <>
-          {/* Counts */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Stat label="Matched" value={String(r.matched_rows)} />
-            <Stat label="Attempted" value={String(r.actions_attempted)} />
-            <Stat label="Succeeded" value={String(r.actions_succeeded)} />
-            <Stat label="Skipped" value={String(r.actions_skipped)} />
-            <Stat label="Failed" value={String(r.actions_failed)} />
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Total charged</span>
-            <span className="font-semibold">{usd(r.total_charged_usd)}</span>
-            {isRunActive(r.status) && (
-              <Badge variant="secondary" className="text-xs">
-                live · refreshing
-              </Badge>
-            )}
-          </div>
-          {r.error && (
-            <p className="rounded-md border border-destructive/40 p-2 text-xs text-destructive">
-              {r.error}
-            </p>
-          )}
-
-          {/* Action results */}
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Action results</h2>
-            {r.action_results.length === 0 ? (
-              <Empty title={isRunActive(r.status) ? "Waiting for results…" : "No results"} />
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="text-xs">#</TableHead>
-                      <TableHead className="text-xs">Action</TableHead>
-                      <TableHead className="text-xs">Status</TableHead>
-                      <TableHead className="text-right text-xs">Charge</TableHead>
-                      <TableHead className="text-xs">Summary</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {r.action_results.map((ar) => (
-                      <TableRow key={ar.id}>
-                        <TableCell className="text-xs">
-                          {ar.action_index + 1}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {ACTION_TYPE_LABELS[ar.action_type] ?? ar.action_type}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <StatusDot status={ar.status} />
-                        </TableCell>
-                        <TableCell className="text-right text-xs">
-                          {usd(ar.charged_usd)}
-                        </TableCell>
-                        <TableCell className="max-w-[280px] truncate text-xs text-muted-foreground">
-                          {ar.error ||
-                            ar.skip_reason ||
-                            ar.result_summary ||
-                            "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col rounded-lg border p-2">
-      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span className="text-lg font-semibold">{value}</span>
+      </PageContent>
     </div>
   )
 }

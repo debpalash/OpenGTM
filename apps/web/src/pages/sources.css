@@ -1,42 +1,44 @@
 .sources-page {
-  height: 100%;
-  min-height: 400px;
+  gap: 24px;
 }
 
 .sources-toolbar {
-  border-bottom: 0;
-  padding-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -8px;
 }
 
-.sources-scroll {
-  flex: 1;
-  min-height: 0;
-  max-width: 56rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--gtm-content-inset) 2rem;
+/* Rows share the workbench list rhythm: pulled out so names line up with headings. */
+.source-list {
+  margin: 0 -12px;
+  padding: 0;
+  list-style: none;
 }
 
 .source-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
-  padding: 0 .75rem;
+  padding: 0 12px;
+  border-radius: var(--gtm-radius-control);
 }
 
-.source-row + .source-row {
-  border-top: 1px solid var(--border);
+.source-row:hover,
+.source-row:has(details[open]) {
+  background: var(--gtm-hover);
 }
 
 .source-row [role="switch"] {
-  margin-top: .875rem;
+  margin-top: .75rem;
 }
 
 .source-name {
   display: flex;
   align-items: center;
   gap: .75rem;
-  min-height: 3.25rem;
+  min-height: 2.75rem;
   list-style: none;
 }
 
@@ -47,30 +49,37 @@ summary.source-name {
 
 summary.source-name::-webkit-details-marker { display: none; }
 summary.source-name:focus-visible { outline: 2px solid var(--ring); }
-.source-row details[open] .source-name > svg { transform: rotate(180deg); }
 
 @container (max-width: 640px) {
   .sources-toolbar .workbench-search {
     flex-basis: 100%;
     max-width: none;
   }
-  .source-row { padding: 0 .25rem; }
 }
 
 @container (max-width: 420px) {
   .source-name {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-content: center;
     gap: 0 .5rem;
     padding-block: .375rem;
   }
-  .source-name > .source-logo,
-  .source-name > svg { grid-row: 1 / span 2; }
-  .source-name > svg { grid-column: 3; }
-  .source-name > svg + span {
+  .source-name > .source-logo { grid-row: 1 / span 2; }
+  .source-name > span:last-child:not(:nth-child(2)) {
     grid-column: 2;
     margin-left: 0;
     text-align: left;
   }
 }
+
+/* The search-checks note is a quiet line, flush with the headings. */
+.sources-page .section-disclosure > summary {
+  min-height: 32px;
+  padding-inline: 0;
+  justify-content: flex-start;
+  gap: .375rem;
+}
+.sources-page .section-disclosure > summary:hover { background: transparent; }
+.sources-page .section-disclosure-chevron { margin-left: 0; }
+.sources-page .section-disclosure-content { padding-inline: 0; }

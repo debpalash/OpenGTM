@@ -2,8 +2,6 @@ import { useId, useLayoutEffect, useRef } from "react"
 import {
   ArrowRight,
   ArrowLeft,
-  CheckCircle2,
-  FileSpreadsheet,
   Loader2
 } from "lucide-react"
 import {
@@ -67,7 +65,7 @@ export function RecordImportDialog({
             Import {kind === "company" ? "companies" : "people"} ·{" "}
             {steps[task.step]}
           </ModalTitle>
-          <ModalDescription>
+          <ModalDescription className="sr-only">
             CSV or JSON into your shared record library.
           </ModalDescription>
         </ModalHeader>
@@ -78,13 +76,6 @@ export function RecordImportDialog({
               aria-current={task.step === index ? "step" : undefined}
               data-complete={task.step > index}
             >
-              <span>
-                {task.step > index ? (
-                  <CheckCircle2 aria-hidden="true" />
-                ) : (
-                  index + 1
-                )}
-              </span>
               {label}
             </li>
           ))}
@@ -94,12 +85,9 @@ export function RecordImportDialog({
             <div className="record-import-recovery">
               <strong>Check your last batch</strong>
               <p>
-                {task.recovery.filename} · No file contents are stored in this
-                browser.
-              </p>
-              <p>
-                Keep its source and mapping unchanged while the outcome is
-                unknown.
+                {task.recovery.filename}. Keep its source and mapping
+                unchanged until the outcome is known. No file contents are
+                stored in this browser.
               </p>
               <Button
                 size="sm"
@@ -122,10 +110,9 @@ export function RecordImportDialog({
           {task.step === 0 && (
             <>
               <label className="record-import-dropzone">
-                <FileSpreadsheet aria-hidden="true" />
                 <strong>{task.filename || "Choose a CSV or JSON file"}</strong>
                 <span>
-                  Up to 15 MB · 10,000 rows · 256 columns per row · UTF-8
+                  15 MB · 10,000 rows · 256 columns · UTF-8
                 </span>
                 <span>{task.filename ? "Change file" : "Choose file"}</span>
                 <input
@@ -147,15 +134,15 @@ export function RecordImportDialog({
                     {task.profile.columns.size} {task.profile.columns.size === 1 ? "column" : "columns"}
                     {task.profile.emptyColumns > 0 && ` · ${task.profile.emptyColumns} empty`}
                   </strong>
-                  <p>Your server inspects the file when you first choose Map columns. Nothing is imported yet.</p>
+                  <p>Nothing is imported yet. The server reads the file at Map columns.</p>
                   {task.profile.possibleDelimiterMismatch && (
                     <p className="record-import-warning">
-                      Expected more than one column? Save a comma-separated CSV instead of using tabs or semicolons.
+                      One column found. Save as comma-separated CSV, not tabs or semicolons.
                     </p>
                   )}
                   {task.profile.markers > 0 && (
                     <p className="record-import-warning">
-                      {task.profile.markers.toLocaleString()} possible export {task.profile.markers === 1 ? "error" : "errors"} (such as [object Object] or #REF!). Expand nested fields in Clay and export again, or review the columns next.
+                      {task.profile.markers.toLocaleString()} possible export {task.profile.markers === 1 ? "error" : "errors"} (like [object Object] or #REF!). Expand nested fields in Clay and export again, or review next.
                     </p>
                   )}
                 </div>
@@ -171,8 +158,8 @@ export function RecordImportDialog({
                   onChange={(event) => task.setSource(event.target.value)}
                 />
                 <small id={`${id}-source-help`}>
-                  Keep this name for updates to the same source table. Source
-                  row IDs reconnect to existing records.
+                  Reuse this name to update the same table; row IDs reconnect
+                  to existing records.
                 </small>
               </div>
             </>
@@ -242,7 +229,7 @@ export function RecordImportDialog({
             ) : task.complete ? (
               "Import confirmed"
             ) : task.step === 2 && task.needsReview && task.result?.imported && !task.acknowledged ? (
-              "Review warnings and check the box"
+              "Check the box to continue"
             ) : (
               task.filename || "No file selected"
             )}

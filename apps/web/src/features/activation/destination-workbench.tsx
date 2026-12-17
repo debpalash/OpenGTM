@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { History, RefreshCw, Send, StopCircle } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import type { Audience, AudienceDestination, DestinationRun } from "@/lib/api"
 import { getActiveWorkspace } from "@/lib/auth"
 import { relativeTime } from "@/lib/record-overview"
 import { queryKeys } from "@/lib/query-client"
 import { RecordRequestError } from "@/lib/records"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/design-system/patterns/workbench"
 import {
   Dialog,
   DialogContent,
@@ -248,32 +248,49 @@ export function DestinationWorkbench({
       className="destination-workbench"
       aria-label={`${destination.name} destination`}
     >
-      <div className="destination-card-heading">
-        <strong>{destination.name}</strong>
-        <Badge variant="outline">{destination.destination_type}</Badge>
-        <Badge variant="secondary">{maturity}</Badge>
-        <span className="destination-muted">
-          {destination.enabled ? destination.health_status : "Disabled"}
-        </span>
+      <div className="destination-card-body">
+        <div className="destination-card-heading">
+          <strong>{destination.name}</strong>
+          <span className="destination-muted">{destination.destination_type}</span>
+          {maturity === "supported" ? (
+            <span className="destination-muted">{maturity}</span>
+          ) : (
+            <StatusBadge>{maturity}</StatusBadge>
+          )}
+          {!destination.enabled ? (
+            <span className="destination-muted">Disabled</span>
+          ) : (
+            destination.health_status === "degraded" && (
+              <StatusBadge tone="warning">Needs review</StatusBadge>
+            )
+          )}
+        </div>
+        <p className="destination-card-status">
+          {latest
+            ? [
+                runLabel(latest.status),
+                `${latest.succeeded} succeeded`,
+                latest.failed ? `${latest.failed} failed` : "",
+                latest.skipped ? `${latest.skipped} skipped` : ""
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : destination.latest_run
+              ? "Run summary unavailable. Open run history."
+              : "No sync runs yet."}
+        </p>
+        {destination.last_error && (
+          <p className="destination-error">{destination.last_error}</p>
+        )}
       </div>
-      <p className="destination-card-status">
-        {latest
-          ? `${runLabel(latest.status)} · ${latest.succeeded} succeeded · ${latest.failed} failed · ${latest.skipped} skipped`
-          : destination.latest_run
-            ? "Run summary unavailable. Open run history."
-            : "No sync runs yet."}
-      </p>
-      {destination.last_error && (
-        <p className="destination-error">{destination.last_error}</p>
-      )}
       <div className="destination-card-actions">
         <Button
           ref={historyTrigger}
-          variant="outline"
-          size="sm"
+          variant="ghost"
           onClick={history}
+          aria-label={`Run history for ${destination.name}`}
         >
-          <History aria-hidden="true" /> Run history
+          History
         </Button>
         {["hubspot", "salesforce"].includes(destination.destination_type) && (
           <InboundSetup destination={destination} canWrite={canWrite} />
@@ -281,11 +298,10 @@ export function DestinationWorkbench({
         {latest && ["pending", "running"].includes(latest.status) && (
           <Button
             variant="outline"
-            size="sm"
             disabled={!canWrite}
             onClick={() => void loadReview("cancel", latest!.id)}
           >
-            <StopCircle aria-hidden="true" /> Cancel sync
+            Cancel sync
           </Button>
         )}
         {latest?.status === "cancelling" && (
@@ -295,25 +311,24 @@ export function DestinationWorkbench({
           ["failed", "completed_with_errors"].includes(latest.status) && (
             <Button
               variant="outline"
-              size="sm"
               disabled={!canWrite || !destination.enabled}
               onClick={() => void loadReview("retry", latest!.id)}
             >
-              <RefreshCw aria-hidden="true" /> Review retry
+              Retry
             </Button>
           )}
         {(!latest || !ACTIVE_RUNS.has(latest.status)) && (
           <Button
             variant="outline"
-            size="sm"
             disabled={
               !canWrite ||
               !destination.enabled ||
               (!!destination.latest_run && !latest)
             }
             onClick={() => void loadReview("sync")}
+            aria-label={`Sync audience to ${destination.name}`}
           >
-            <Send aria-hidden="true" /> Sync audience
+            Sync
           </Button>
         )}
       </div>
@@ -411,7 +426,7 @@ export function DestinationWorkbench({
                     )}
                     {action !== "cancel" && (
                       <section className="destination-field-review">
-                        <h3>Field mapping</h3>
+                        <h3 className="destination-section">Field mapping</h3>
                         {context.destination.destination_type.endsWith(
                           "_ads"
                         ) ? (
@@ -464,7 +479,6 @@ export function DestinationWorkbench({
                   <div role="alert" className="destination-error-block">
                     <p>{error}</p>
                     <Button
-                      size="sm"
                       variant="outline"
                       disabled={busy}
                       onClick={() => void loadReview(action, targetRun)}
@@ -472,7 +486,6 @@ export function DestinationWorkbench({
                       Refresh review
                     </Button>
                     <Button
-                      size="sm"
                       variant="ghost"
                       disabled={busy}
                       onClick={history}

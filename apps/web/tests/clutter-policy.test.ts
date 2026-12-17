@@ -8,17 +8,17 @@ const clean = {
 
 test("small copy changes and one pixel of rounding fit the budget", () => {
   expect(regressions("/search", "phone", {
-    ...clean, words: 18, longTextWords: 7, overflow: 1
+    ...clean, words: 26, longTextWords: 7, overflow: 1
   })).toEqual([])
 })
 
 test("report all visible clutter regressions together", () => {
   expect(regressions("/search", "narrow", {
-    ...clean, words: 19, longTextWords: 8, shellWords: 7, overflow: 2,
+    ...clean, words: 27, longTextWords: 8, shellWords: 7, overflow: 2,
     duplicates: ["Filter"], repeatedLinks: ["/people"], smallTargets: ["Save (24×24)"]
   })).toEqual([
     "Repeated control “Filter”", "Multiple links to /people", "Horizontal overflow of 2px",
-    "Touch targets under 32px: Save (24×24)", "Visible words 19 exceed 18",
+    "Touch targets under 32px: Save (24×24)", "Visible words 27 exceed 26",
     "Long text words 8 exceed 7", "Navigation words 7 exceed 6"
   ])
 })

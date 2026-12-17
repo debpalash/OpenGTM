@@ -122,7 +122,7 @@ function DeliveryLedger({
   return (
     <section aria-label="Run deliveries" className="destination-ledger">
       <div className="destination-ledger-toolbar">
-        <h3>Deliveries</h3>
+        <h3 className="destination-section">Deliveries</h3>
         <NativeSelect
           aria-label="Delivery status"
           value={status}
@@ -144,7 +144,6 @@ function DeliveryLedger({
             {rows.length ? "Showing previously loaded receipts." : ""}
           </p>
           <Button
-            size="sm"
             variant="outline"
             disabled={query.isFetching}
             onClick={() =>
@@ -177,7 +176,7 @@ function DeliveryLedger({
                 ) : (
                   <span>{record.label}</span>
                 )}
-                <span>
+                <span className={row.status === "failed" ? "destination-error" : "destination-muted"}>
                   {row.status === "success"
                     ? "Succeeded"
                     : row.status.replaceAll("_", " ")}
@@ -197,7 +196,6 @@ function DeliveryLedger({
       {query.hasNextPage && !query.isError && (
         <Button
           variant="outline"
-          size="sm"
           disabled={query.isFetching}
           onClick={() => void query.fetchNextPage()}
         >
@@ -206,7 +204,7 @@ function DeliveryLedger({
       )}
       {!!rows.length && (
         <p role="status" className="destination-muted">
-          {rows.length} delivery {rows.length === 1 ? "receipt" : "receipts"} loaded. Counts above apply to the run.
+          {rows.length} {rows.length === 1 ? "receipt" : "receipts"} loaded. Counts above cover the whole run.
         </p>
       )}
     </section>
@@ -253,7 +251,6 @@ export function DestinationHistory({
                 : ""}
           </p>
           <Button
-            size="sm"
             variant="outline"
             disabled={query.isFetching}
             onClick={() =>
@@ -289,7 +286,6 @@ export function DestinationHistory({
       )}
       {query.hasNextPage && !query.isError && (
         <Button
-          size="sm"
           variant="outline"
           disabled={query.isFetching}
           onClick={() => void query.fetchNextPage()}

@@ -90,17 +90,17 @@ export function CompanyProfile({ record, readOnly, onChanged, onPeople }: { reco
   return <section className="company-profile" aria-label="Company profile">
     {factText(f.description) && <p>{factText(f.description)}</p>}
     <div className="profile-summary">{[recordLocation(record), factText(f.industry), typeof f.employee_count_exact === "number" ? f.employee_count_exact.toLocaleString() + " employees" : ""].filter(Boolean).join(" · ")}</div>
+    {!publicDemo && [f.account_owner, f.next_action].some(v => factText(v)) && <div className="profile-next">{[factText(f.account_owner), factText(f.next_action)].filter(Boolean).join(" · ")}</div>}
     <div className="profile-actions">
       <Evidence value={f.website} label="Website" /><Evidence value={f.source_url} label="Company source" />
       {!publicDemo && <Button size="sm" variant="outline" disabled={readOnly} onClick={() => setFinding(true)}>Find contacts</Button>}
       {(publicDemo || !readOnly) && canAdmin && workspace && <Link className="record-external-link"
         to={{ pathname: "/outreach", search: "?" + new URLSearchParams({ company: record.id, workspace }) }}>
         Draft outreach <ArrowUpRight aria-hidden="true" /></Link>}
-      {activity.data && <Button size="sm" variant="ghost" onClick={onPeople}>{activity.data.people} linked · {activity.data.with_email} with email</Button>}
+      {activity.data && <Button size="sm" variant="ghost" className="-ml-2" onClick={onPeople}>{activity.data.people} linked · {activity.data.with_email} with email</Button>}
     </div>
-    {activity.isError && <button onClick={() => void activity.refetch()}>Retry contact and outreach history</button>}
+    {activity.isError && <button onClick={() => void activity.refetch()}>Retry outreach history</button>}
     {publicDemo && brief}
-    {!publicDemo && [f.account_owner, f.next_action].some(v => factText(v)) && <div className="profile-summary">{[factText(f.account_owner), factText(f.next_action)].filter(Boolean).join(" · ")}</div>}
     {(parents.length > 0 || factText(f.business_units)) && <details><summary>Company relationships</summary>
       <dl>{parents.map(parent => <div key={parent.label}><dt>{parent.label}</dt><dd>
         {parent.name && <Link to={`/companies?q=${encodeURIComponent(parent.name)}`}>{parent.name}</Link>}{" "}

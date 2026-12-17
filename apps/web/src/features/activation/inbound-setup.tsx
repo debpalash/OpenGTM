@@ -1,9 +1,9 @@
 import { copyText } from "@/lib/insecure-context"
 import { useLayoutEffect, useRef, useState } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { Activity, Copy, KeyRound, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/design-system/patterns/workbench"
 import {
   Dialog,
   DialogContent,
@@ -118,25 +118,14 @@ export function InboundSetup({
   return (
     <>
       <Button
-        variant="outline"
-        size="sm"
+        variant="ghost"
+        aria-label={`Inbound callbacks for ${destination.name}`}
         onClick={() => {
           setReview(false)
           setOpen(true)
         }}
       >
-        <Activity aria-hidden="true" className="size-3" /> Inbound history
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={!canWrite}
-        onClick={() => {
-          setReview(true)
-          setOpen(true)
-        }}
-      >
-        <KeyRound aria-hidden="true" className="size-3" /> Rotate token
+        Inbound
       </Button>
       <Dialog
         open={open}
@@ -156,7 +145,7 @@ export function InboundSetup({
           {review ? (
             <div className="space-y-3 text-sm">
               {!canWrite && (
-                <p className="text-muted-foreground">
+                <p className="destination-muted">
                   View only. Activation write permission is required to rotate
                   this token.
                 </p>
@@ -165,8 +154,8 @@ export function InboundSetup({
                 The current token will stop working immediately. Update your CRM
                 callback with the new token after rotating it.
               </p>
-              <p className="text-muted-foreground">
-                The new token is shown once. Keep this setup open until you have
+              <p className="destination-muted">
+                The new token is shown once. Keep this open until you have
                 copied it to your CRM secret manager.
               </p>
               {error && (
@@ -177,12 +166,12 @@ export function InboundSetup({
             </div>
           ) : (
             <div className="space-y-3 min-h-0 overflow-y-auto">
-              <code className="block break-all text-xs">
+              <code className="block break-all text-xs text-muted-foreground">
                 POST {window.location.origin}/api/audience-destinations/inbound/
                 {destination.id}
               </code>
               {token && (
-                <div className="space-y-2 rounded-md border border-border bg-muted p-3">
+                <div className="space-y-2 rounded-lg bg-[var(--gtm-tile)] p-3">
                   <p className="text-sm font-medium">
                     New inbound token · shown once
                   </p>
@@ -195,20 +184,14 @@ export function InboundSetup({
                   >
                     {token}
                   </code>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void copy()}
-                  >
-                    <Copy aria-hidden="true" className="size-3" /> Copy token
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setStored(true)}
-                  >
-                    I stored this token
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => void copy()}>
+                      Copy token
+                    </Button>
+                    <Button variant="ghost" onClick={() => setStored(true)}>
+                      I stored this token
+                    </Button>
+                  </div>
                   {stored && !copied && (
                     <p
                       role="status"
@@ -252,7 +235,6 @@ export function InboundSetup({
                   </p>
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={history.isFetching}
                     onClick={() =>
                       void (history.isFetchNextPageError
@@ -268,22 +250,18 @@ export function InboundSetup({
                 {receipts.map((receipt) => (
                   <div
                     key={receipt.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm"
                   >
                     <span className="min-w-0 break-all">
                       {receipt.external_event_id} · lead{" "}
                       {receipt.lead_id ?? "unmatched"} ·{" "}
                       {receipt.applied_fields.length} fields
                     </span>
-                    <Badge
-                      variant={
-                        receipt.status === "unmatched"
-                          ? "destructive"
-                          : "outline"
-                      }
-                    >
-                      {receipt.status}
-                    </Badge>
+                    {receipt.status === "unmatched" ? (
+                      <StatusBadge tone="danger">{receipt.status}</StatusBadge>
+                    ) : (
+                      <span className="destination-muted">{receipt.status}</span>
+                    )}
                   </div>
                 ))}
                 {!history.isPending && !history.isError && !receipts.length && (
@@ -294,7 +272,6 @@ export function InboundSetup({
                 {history.hasNextPage && (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={history.isFetching}
                     onClick={() => void history.fetchNextPage()}
                   >
@@ -314,10 +291,19 @@ export function InboundSetup({
             <Button
               variant="outline"
               disabled={busy}
-              onClick={() => void close()}
+              onClick={() => (review ? setReview(false) : void close())}
             >
               {review ? "Cancel" : "Close setup"}
             </Button>
+            {!review && (
+              <Button
+                variant="outline"
+                disabled={!canWrite}
+                onClick={() => setReview(true)}
+              >
+                Rotate token
+              </Button>
+            )}
             {review && (
               <Button
                 disabled={busy || !canWrite}

@@ -39,6 +39,7 @@ import { EnrollPeopleDialog } from "@/components/records/enroll-dialog"
 import { WorkflowDialog } from "@/components/records/workflow-dialog"
 import {
   ErrorState,
+  PageHeader,
   ViewState
 } from "@/design-system/patterns/workbench"
 import {
@@ -360,7 +361,70 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
   const checkedOnPage = rows.filter((row) => selected.has(row.id)).length
   return (
     <div className="workbench-page records-page">
-      <h1 className="sr-only" tabIndex={-1} data-page-title>{plural}</h1>
+      <PageHeader
+        title={plural}
+        actions={
+          publicDemo ? (
+            <Button variant="outline" title="Export all companies" disabled={busy} onClick={() => void exportCSV()}>
+              <Download aria-hidden="true" />
+              Export CSV
+            </Button>
+          ) : (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`More ${plural.toLowerCase()} actions`}
+                      title="More actions"
+                    />
+                  }
+                >
+                  <MoreHorizontal />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-56">
+                  <DropdownMenuItem disabled={busy} onClick={() => void exportCSV()}>
+                    <Download />
+                    Export CSV
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={busy} onClick={() => void backup()}>
+                    Back up records
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={!canWrite} onClick={() => setSnapshotOpen(true)}>
+                    Restore backup
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={!workflow.data || !canWrite}
+                    onClick={() => setWorkflowOpen(true)}
+                  >
+                    <Settings2 />
+                    Enrichment workflow
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button variant="ghost" aria-label="Import records" title="Import CSV or Clay export" disabled={!canWrite} onClick={() => setImportOpen(true)}>
+                <Upload aria-hidden="true" />
+                Import
+              </Button>
+              <Button
+                aria-label={`New ${kind}`}
+                disabled={!canWrite}
+                title={`New ${kind}`}
+                onClick={() => {
+                  returnFocus.current = document.activeElement as HTMLElement
+                  setEditor("new")
+                }}
+              >
+                <Plus aria-hidden="true" />
+                New
+              </Button>
+            </>
+          )
+        }
+      />
       <div className="workbench-toolbar records-toolbar">
         {!emptyCollection && <div className="records-search-group">
           <div className="workbench-search">
@@ -416,71 +480,6 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                 ? `${query.data.total.toLocaleString()} ${query.data.total === 1 ? "record" : "records"}`
                 : "Loading records…"}
             </span>
-          </div>}
-          {publicDemo ? (
-            <div className="records-actions">
-              <Button variant="outline" title="Export all companies" disabled={busy} onClick={() => void exportCSV()}>
-                <Download aria-hidden="true" />
-                Export CSV
-              </Button>
-            </div>
-          ) : <div className="records-actions">
-            <Button variant="ghost" aria-label="Import records" title="Import CSV or Clay export" disabled={!canWrite} onClick={() => setImportOpen(true)}>
-              <Upload aria-hidden="true" />
-              Import
-            </Button>
-            <Button
-              aria-label={`New ${kind}`}
-              disabled={!canWrite}
-              title={`New ${kind}`}
-              onClick={() => {
-                returnFocus.current = document.activeElement as HTMLElement
-                setEditor("new")
-              }}
-            >
-              <Plus aria-hidden="true" />
-              New
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`More ${plural.toLowerCase()} actions`}
-                    title="More actions"
-                  />
-                }
-              >
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-56">
-                <DropdownMenuItem
-                  disabled={busy}
-                  onClick={() => void exportCSV()}
-                >
-                  <Download />
-                  Export table CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={busy} onClick={() => void backup()}>
-                  Back up records JSON
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!canWrite}
-                  onClick={() => setSnapshotOpen(true)}
-                >
-                  Restore record backup
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={!workflow.data || !canWrite}
-                  onClick={() => setWorkflowOpen(true)}
-                >
-                  <Settings2 />
-                  Enrichment workflow
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>}
         </div>
       </div>
@@ -568,9 +567,9 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
               <button onClick={() => void access.refetch()}>Try again</button>
             </>
           ) : publicDemo ? (
-            "Read-only snapshot. Open a company to review sources and draft outreach."
+            "Read-only snapshot."
           ) : (
-            "View only. Ask an admin for editing access."
+            "View only. Ask an admin for edit access."
           )}
         </div>
       )}
@@ -742,8 +741,8 @@ export default function RecordsPage({ kind }: { kind: RecordKind }) {
                 </SheetTitle>
                 <SheetDescription>
                   {inspected.isError
-                    ? "The record may have moved or your access may have changed."
-                    : "Loading accepted facts and source history."}
+                    ? "It may have moved, or your access changed."
+                    : "Loading…"}
                 </SheetDescription>
               </SheetHeader>
               {inspected.isError ? (

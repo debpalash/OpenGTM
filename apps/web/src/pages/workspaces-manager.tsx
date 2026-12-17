@@ -3,18 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import { useConfirm } from "@/components/dialog-provider"
 import { ErrorState } from "@/components/states"
 import { toast } from "@/lib/notify"
-import {
-  Plus,
-  Trash2,
-  Check,
-  ArrowRight,
-  Loader2
-} from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Plus, Check, Loader2, MoreHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { PageHeader } from "@/design-system/patterns/workbench"
+import { Skeleton } from "@/components/ui/skeleton"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { List, ListRow, PageContent, PageHeader } from "@/design-system/patterns/workbench"
 import { useAuth } from "@/lib/auth-context"
 
 interface WorkspaceItem {
@@ -79,7 +74,7 @@ export default function WorkspacesManagerPage() {
       }
       const created = await response.json()
       if (!created?.id) throw new Error("Unconfirmed creation")
-      toast.success(`Workspace "${newName.trim()}" created`)
+      toast.success(`${newName.trim()} created`)
       setNewName("")
       setNewDesc("")
       setShowCreate(false)
@@ -95,7 +90,7 @@ export default function WorkspacesManagerPage() {
   const switchTo = async (id: string) => {
     setBusy(true)
     try {
-      if (await switchWorkspace(id)) toast.success("Workspace switched")
+      if (await switchWorkspace(id)) toast.success("Switched")
     } catch {
       toast.error("Failed to switch")
     } finally {
@@ -112,7 +107,7 @@ export default function WorkspacesManagerPage() {
         toast.error(res.status === 403 ? "Only an owner can delete this workspace." : "Could not delete the workspace.")
         return
       }
-      toast.success("Workspace deleted")
+      toast.success("Deleted")
       await refresh()
     } catch {
       toast.error("Could not confirm deletion. Check the workspace list before retrying.")
@@ -128,7 +123,6 @@ export default function WorkspacesManagerPage() {
         title="Workspaces"
         actions={
           <Button
-            size="sm"
             onClick={() => setShowCreate(!showCreate)}
             aria-expanded={showCreate}
             disabled={creating || busy || list.isPending}
@@ -137,130 +131,75 @@ export default function WorkspacesManagerPage() {
           </Button>
         }
       />
-      <div className="space-y-4 max-w-3xl px-[var(--gtm-content-inset)] py-4">
-        {/* Create Form */}
+      <PageContent>
         {showCreate && (
-          <Card>
-            <CardContent>
-              <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void handleCreate() }}>
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="workspace-name" className="text-xs">Name</Label>
-                    <Input
-                      id="workspace-name" autoFocus required
-                      disabled={creating}
-                      placeholder="e.g. Acme Corp"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      className="text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="workspace-description" className="text-xs">Description</Label>
-                    <Input
-                      id="workspace-description"
-                      disabled={creating}
-                      placeholder="Optional"
-                      value={newDesc}
-                      onChange={(e) => setNewDesc(e.target.value)}
-                      className="text-xs"
-                    />
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    type="submit"
-                    disabled={creating || busy || !newName.trim()}
-                    className="h-7 text-xs gap-1"
-                  >
-                    {creating ? (
-                      <Loader2 className="size-3 animate-spin" />
-                    ) : (
-                      <Plus className="size-3" />
-                    )}
-                    Create
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    type="button" onClick={() => setShowCreate(false)}
-                    disabled={creating}
-                    className="h-7 text-xs"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void handleCreate() }}>
+            <div className="min-w-48 flex-1 space-y-1">
+              <Label htmlFor="workspace-name" className="text-[0.8125rem] font-normal text-muted-foreground">Name</Label>
+              <Input
+                id="workspace-name" autoFocus required
+                disabled={creating}
+                placeholder="e.g. Acme Corp"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </div>
+            <div className="min-w-48 flex-1 space-y-1">
+              <Label htmlFor="workspace-description" className="text-[0.8125rem] font-normal text-muted-foreground">Description</Label>
+              <Input
+                id="workspace-description"
+                disabled={creating}
+                placeholder="Optional"
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={creating || busy || !newName.trim()}>
+              {creating && <Loader2 className="animate-spin" />}
+              Create
+            </Button>
+            <Button variant="ghost" type="button" onClick={() => setShowCreate(false)} disabled={creating}>
+              Cancel
+            </Button>
+          </form>
         )}
 
-        {workspaces.length > 1 && (
-          <p className="text-sm text-muted-foreground">
-            {workspaces.length} workspaces
-            {workspaces.every(ws => Number.isFinite(ws.leads_count)) && (
-              <> · {workspaces.reduce((sum, ws) => sum + ws.leads_count, 0).toLocaleString()} total leads</>
-            )}
-          </p>
-        )}
-
-        {/* Workspace List */}
         {list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : list.isPending ? (
-          <div className="text-sm text-muted-foreground py-8 text-center">
-            Loading...
+          <div className="space-y-2" role="status" aria-label="Loading workspaces">
+            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-11" />)}
           </div>
         ) : !workspaces.length ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">No workspaces yet</p>
+          <p className="text-sm text-muted-foreground">No workspaces yet</p>
         ) : (
-          <ul className="divide-y divide-border" aria-label="Workspaces">
-            {workspaces.map((ws) => (
-              <li key={ws.id} className="flex items-center gap-3 py-3" aria-current={ws.id === activeWorkspaceId ? "true" : undefined}>
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-medium">{ws.icon || ws.name[0]}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium [overflow-wrap:anywhere]" title={ws.slug}>{ws.name}</div>
-                  {Number.isFinite(ws.leads_count) && (
-                    <span className="text-xs text-muted-foreground">
-                      {ws.leads_count.toLocaleString()} {ws.leads_count === 1 ? "lead" : "leads"}
-                    </span>
-                  )}
-                </div>
-                {ws.id === activeWorkspaceId && (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    <Check className="size-3.5" /> Active
-                  </span>
-                )}
-                <div className="flex items-center gap-1">
-                  {ws.id !== activeWorkspaceId && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => switchTo(ws.id)}
-                      disabled={busy || creating}
-                      aria-label={`Switch to ${ws.name}`}
-                    >
-                      <ArrowRight className="size-3" /> Switch
-                    </Button>
-                  )}
-                  {ws.slug !== "main" && ws.owner_id != null && ws.owner_id === user?.id && (
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Delete workspace ${ws.name}`}
-                      disabled={busy || creating}
-                      onClick={() => deleteWs(ws)}
-                    >
-                      <Trash2 className="size-3 text-muted-foreground" />
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <List label="Workspaces">
+            {workspaces.map((ws) => {
+              const current = ws.id === activeWorkspaceId
+              const canDelete = ws.slug !== "main" && ws.owner_id != null && ws.owner_id === user?.id
+              return (
+                <ListRow key={ws.id}
+                  icon={<span aria-hidden="true" className="grid size-6 place-items-center rounded-md bg-muted text-xs font-medium">{ws.icon || ws.name[0]}</span>}
+                  title={ws.name}
+                  detail={Number.isFinite(ws.leads_count) ? `${ws.leads_count.toLocaleString()} ${ws.leads_count === 1 ? "lead" : "leads"}` : undefined}
+                  onClick={current ? undefined : () => void switchTo(ws.id)}
+                  meta={current ? <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden="true" />Current</span> : undefined}
+                  trailing={(!current || canDelete) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${ws.name}`} disabled={busy || creating} />}>
+                        <MoreHorizontal aria-hidden="true" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {!current && <DropdownMenuItem aria-label={`Switch to ${ws.name}`} onClick={() => void switchTo(ws.id)}>Switch</DropdownMenuItem>}
+                        {canDelete && <DropdownMenuItem variant="destructive" aria-label={`Delete workspace ${ws.name}`} onClick={() => void deleteWs(ws)}>Delete</DropdownMenuItem>}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )} />
+              )
+            })}
+          </List>
         )}
-      </div>
+      </PageContent>
     </div>
   )
 }

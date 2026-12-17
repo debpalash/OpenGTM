@@ -1,48 +1,49 @@
 import { useState } from "react"
-import { Bell, Check, CircleAlert, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { NotificationRow } from "@/components/notifications/notification-row"
 import { useNotifications } from "@/lib/notifications"
 import type { AppNotification } from "@/lib/notifications"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ErrorState, List, PageContent, PageHeader, ViewState } from "@/design-system/patterns/workbench"
 import "@/components/notifications/notifications.css"
 
 type Filter = "all" | AppNotification["severity"]
+
+const FILTERS: { id: Filter; label: string; title?: string }[] = [
+  { id: "all", label: "All" },
+  { id: "critical", label: "Critical", title: "Failed tasks and workbooks" },
+  { id: "urgent", label: "Urgent", title: "High-intent signals" }
+]
 
 export default function NotificationsPage() {
   const query = useNotifications()
   const [filter, setFilter] = useState<Filter>("all")
   const notifications = query.data ?? []
-  const critical = notifications.filter(item => item.severity === "critical").length
-  const urgent = notifications.filter(item => item.severity === "urgent").length
   const visible = notifications.filter(item => filter === "all" || item.severity === filter)
+  const count = (id: Filter) => id === "all" ? notifications.length : notifications.filter(item => item.severity === id).length
 
-  return <div className="gtm-attention">
-    <header className="gtm-attention__header">
-      <h1>Notifications</h1>
-        <button type="button" className="gtm-attention__refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>
-          <RefreshCw size={15} className={query.isFetching ? "gtm-attention__spinning" : ""} aria-hidden="true" />
-          <span className="sr-only">{query.isFetching ? "Refreshing…" : "Refresh"}</span>
-        </button>
-    </header>
-    <section className="gtm-attention__feed" aria-label="Recent attention items">
-      {notifications.length > 0 && <div className="gtm-attention__toolbar">
-        <div className="gtm-attention__filters" role="group" aria-label="Filter by severity">
-          {(["all", "critical", "urgent"] as const).map(option => <button key={option} type="button" title={option === "critical" ? "Failed tasks and workbooks" : option === "urgent" ? "High-intent signals" : undefined} aria-pressed={filter === option}
-            onClick={() => setFilter(option)} className="gtm-attention__filter">
-            {option === "all" ? "All" : option === "critical" ? "Critical" : "Urgent"}
-            {!query.isPending && !query.isError && <span className="gtm-attention__filter-count">{option === "all" ? notifications.length : option === "critical" ? critical : urgent}</span>}
-          </button>)}
-        </div>
+  return <div className="workbench-page">
+    <PageHeader title="Notifications" actions={
+      <Button variant="ghost" size="icon" onClick={() => void query.refetch()} disabled={query.isFetching}
+        aria-label={query.isFetching ? "Refreshing…" : "Refresh"} title="Refresh">
+        <RefreshCw className={query.isFetching ? "animate-spin" : undefined} aria-hidden="true" />
+      </Button>
+    } />
+    <PageContent>
+      {notifications.length > 0 && <div className="gtm-attention__filters" role="group" aria-label="Filter by severity">
+        {FILTERS.map(option => <button key={option.id} type="button" title={option.title} aria-pressed={filter === option.id}
+          onClick={() => setFilter(option.id)} className="gtm-attention__filter">
+          {option.label}
+          {!query.isPending && !query.isError && <span className="gtm-attention__filter-count">{count(option.id)}</span>}
+        </button>)}
       </div>}
-      {query.isPending ? <div className="gtm-attention__state" role="status">
-        <span className="gtm-attention__state-icon"><Bell size={21} aria-hidden="true" /></span><h3>Loading…</h3>
-      </div> : query.isError ? <div className="gtm-attention__state" role="alert">
-        <span className="gtm-attention__state-icon"><CircleAlert size={21} aria-hidden="true" /></span><h3>We couldn’t load your recent items.</h3>
-        <button type="button" className="gtm-attention__state-action" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</button>
-      </div> : visible.length === 0 ? <div className="gtm-attention__state">
-        <span className="gtm-attention__state-icon"><Check size={21} aria-hidden="true" /></span>
-        <h3>{notifications.length === 0 ? "All clear." : `No ${filter} items right now.`}</h3>
-        {notifications.length > 0 && <button type="button" className="gtm-attention__state-action" onClick={() => setFilter("all")}>View all items</button>}
-      </div> : <div className="gtm-attention__list">{visible.map(notification => <NotificationRow key={notification.id} notification={notification} />)}</div>}
-    </section>
+      {query.isPending ? <div className="space-y-2" role="status" aria-label="Loading notifications">
+        {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-11" />)}
+      </div> : query.isError ? <ErrorState title="Could not load notifications" retry={() => void query.refetch()} />
+      : visible.length === 0 ? <ViewState title={notifications.length === 0 ? "All clear" : `No ${filter} items`}
+        action={notifications.length > 0 ? <Button variant="outline" onClick={() => setFilter("all")}>View all</Button> : undefined} />
+      : <List label="Recent attention items">{visible.map(notification => <NotificationRow key={notification.id} notification={notification} />)}</List>}
+    </PageContent>
   </div>
 }

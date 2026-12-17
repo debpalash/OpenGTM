@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, FileSpreadsheet } from "lucide-react"
+import { Download } from "lucide-react"
 import { Button } from "@/design-system/primitives"
 import { downloadData, type ImportResult, type RecordKind } from "@/lib/records"
 import { migrationReview, type ImportMatches, type ImportPlan } from "./preflight"
@@ -29,11 +29,6 @@ export function ImportReview({
   return (
     <section aria-label={complete ? "Import results" : "Import review"}>
       <div className="record-import-result-title">
-        {complete ? (
-          <CheckCircle2 aria-hidden="true" />
-        ) : (
-          <FileSpreadsheet aria-hidden="true" />
-        )}
         <div>
           <h2>
             {complete
@@ -62,8 +57,8 @@ export function ImportReview({
         </div>
       </dl>
       <p className="record-import-hint">
-        {!complete && "Accepted rows create or update records. Rejected rows are skipped. Manually reviewed facts keep their owners. "}
-        Importing won’t start enrichment.
+        {!complete && "Accepted rows create or update records; rejected rows are skipped. Manually reviewed facts keep their owners. "}
+        Importing does not start enrichment.
       </p>
       {matches.shared.length > 0 && (
         <div className="record-import-warning">
@@ -147,7 +142,7 @@ export function ImportReview({
             Download migration review
           </Button>
           <p className="record-import-hint">
-            Migration review includes headers, mappings, counts and row numbers, not cell values or record IDs.
+            The migration review has headers, mappings, counts and row numbers, never cell values or record IDs.
           </p>
         </>
       )}
@@ -182,7 +177,7 @@ export function ImportReview({
             Select records for enrichment
           </Button>
           <p>
-            Review providers and cost before running enrichment.
+            Check providers and cost before enriching.
           </p>
         </section>
       )}

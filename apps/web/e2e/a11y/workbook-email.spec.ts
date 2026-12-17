@@ -69,10 +69,8 @@ test("live cell updates replace the old address and its evidence together", asyn
 })
 
 async function openQuality(page: Page) {
-  const actions = page.getByRole("group", { name: "Workbook actions" })
-  const more = actions.getByRole("button", { name: "More", exact: true })
-  if (await more.isVisible()) await more.click()
-  await actions.getByRole("button", { name: "Email quality" }).click()
+  await page.getByRole("button", { name: "More", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Email quality" }).click()
   return page.getByRole("dialog", { name: "Email quality" })
 }
 
@@ -170,5 +168,6 @@ test("a refused workbook cannot expose review or download actions", async ({ pag
   await page.route(u => u.pathname === detail, route => route.fulfill({ status: 403, json: { detail: "No access" } }))
   await page.goto(url)
   await expect(page.getByText(/Workbook not found or you don't have access/)).toBeVisible()
+  await expect(page.getByRole("button", { name: "More", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: /Email quality|Download verified/, includeHidden: true })).toHaveCount(0)
 })

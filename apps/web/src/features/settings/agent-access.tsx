@@ -2,7 +2,8 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { List, ListRow } from "@/design-system/patterns/workbench"
+import { Group, Row, Actions } from "./settings-ui"
 import { useConfirm } from "@/components/dialog-provider"
 import { useAuth } from "@/lib/auth-context"
 import { copyText } from "@/lib/insecure-context"
@@ -50,32 +51,35 @@ function WorkspaceGrants({ workspace }: { workspace: string }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Request failed.") }
     finally { setBusy(false) }
   }
-  return <Card><CardHeader><CardTitle>Agent access</CardTitle>
-    <CardDescription>Read accepted company fields for 30 days in this workspace.</CardDescription></CardHeader>
-    <CardContent className="space-y-4">
+  return <Group>
       {grants.isPending ? <p role="status">Loading credentials…</p> : grants.isError ?
         <p role="alert">{grants.error.message}</p> : <>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void change() }}>
-          <label className="grid gap-1 text-sm">Agent name<Input value={name} onChange={e => setName(e.target.value)} required maxLength={200} /></label>
-          <Button type="submit" disabled={busy || !name.trim()}>Create read credential</Button>
+        <form onSubmit={e => { e.preventDefault(); void change() }}>
+          <Row label="Agent name" htmlFor="agent-name" hint="Read accepted company fields for 30 days in this workspace.">
+            <div className="settings-inline">
+              <Input id="agent-name" value={name} onChange={e => setName(e.target.value)} required maxLength={200} />
+              <Button type="submit" disabled={busy || !name.trim()}>Create credential</Button>
+            </div>
+          </Row>
         </form>
-        {token && <div className="space-y-2 rounded-md border p-3 text-sm">
+        {token && <div className="settings-callout space-y-2">
           <p>Copy the credential into your agent’s OPENGTM_MCP_TOKEN environment variable.</p>
-          <Button variant="outline" onClick={async () => {
-            if (await copyText(token)) toast.success("Credential copied")
-            else setManualCopy(true)
-          }}>Copy credential</Button>
+          <Actions>
+            <Button variant="outline" onClick={async () => {
+              if (await copyText(token)) toast.success("Credential copied")
+              else setManualCopy(true)
+            }}>Copy credential</Button>
+            <Button variant="ghost" onClick={() => setToken("")}>Dismiss</Button>
+          </Actions>
           {manualCopy && <label className="grid gap-1">Select and copy your credential
             <Input readOnly autoComplete="off" value={token} onFocus={event => event.target.select()} />
           </label>}
-          <Button variant="ghost" onClick={() => setToken("")}>Dismiss</Button>
         </div>}
-        {grants.data.filter(g => !g.revoked_at).map(g => <div key={g.id} className="flex items-center justify-between gap-2 text-sm">
-          <div><strong>{g.name || g.prefix}</strong><div className="text-xs text-muted-foreground">{g.capabilities.join(", ")}</div></div>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void change(g.id)}>Revoke</Button>
-        </div>)}
+        <List label="Agent credentials">{grants.data.filter(g => !g.revoked_at).map(g => <ListRow key={g.id}
+          title={g.name || g.prefix} detail={g.capabilities.join(", ")}
+          trailing={<Button variant="ghost" disabled={busy} aria-label={`Revoke ${g.name || g.prefix}`} onClick={() => void change(g.id)}>Revoke</Button>} />)}</List>
         <AgentClientSetup />
       </>}
-      {error && <p role="alert">{error}</p>}
-    </CardContent></Card>
+      {error && <p role="alert" className="settings-error">{error}</p>}
+  </Group>
 }

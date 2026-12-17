@@ -11,7 +11,7 @@ export function ResearchEvidenceInspector({ evidence }: { evidence: ResearchEvid
     <Dialog.Popup size="lg" style={{ width: "min(640px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 32px)" }}>
       <Dialog.Header>
         <Dialog.Title>Research evidence</Dialog.Title>
-        <Dialog.Description>Sources don’t independently verify every claim.</Dialog.Description>
+        <Dialog.Description>Sources don’t verify every claim.</Dialog.Description>
       </Dialog.Header>
       <Dialog.Body className="overflow-y-auto min-h-0 break-words">
         <h3 className="font-medium mb-2">{publicDemo ? "Company summary" : "Answer"}</h3>
@@ -23,9 +23,9 @@ export function ResearchEvidenceInspector({ evidence }: { evidence: ResearchEvid
         {evidence.synthesis_fallback && <p className="mb-4">Fallback summary: structured citations may be missing.</p>}
         <h3 className={publicDemo ? "font-medium mt-4 mb-2" : "font-medium mb-2"}>Sources</h3>
         {!evidence.citations.length && <p>No citations recorded. Treat this answer as unverified.</p>}
-        <ol className="space-y-3">{evidence.citations.map((citation, index) => {
+        <ol className="space-y-4">{evidence.citations.map((citation, index) => {
           const href = citationHref(citation.url)
-          return <li key={`${index}:${citation.url}`} className="border-t border-border pt-3">
+          return <li key={`${index}:${citation.url}`}>
             <p className="font-medium">{citation.title || `Source ${index + 1}`}</p>
             {publicDemo
               ? citation.fetched_at && <p className="text-sm">Checked: {citation.fetched_at}</p>

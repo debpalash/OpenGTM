@@ -156,8 +156,8 @@ test.describe("narrow touch editing", () => {
 test("workbook shortcuts are available in More and focus returns when closed", async ({ page }) => {
   await openWorkbook(page)
   await page.getByRole("button", { name: "More", exact: true }).click()
-  const trigger = page.getByRole("button", { name: "Shortcuts", exact: true })
-  await trigger.click()
+  const trigger = page.getByRole("button", { name: "More", exact: true })
+  await page.getByRole("menuitem", { name: "Shortcuts", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Workbook shortcuts" })
   await expect(dialog.getByText("Enter or F2")).toBeVisible()
   expect((await runAxe(page)).filter(v => v.impact === "critical" || v.impact === "serious")).toEqual([])

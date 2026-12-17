@@ -19,19 +19,16 @@
   min-width: 10rem;
 }
 .import-mapping-group {
-  border: 1px solid var(--border);
-  border-radius: var(--t-border-radius-md);
-  margin-top: var(--gtm-space-3);
+  margin-top: var(--gtm-space-4);
 }
 .import-mapping-group h3 {
   display: flex;
   align-items: center;
   gap: var(--gtm-space-2);
-  padding: var(--gtm-space-2) var(--gtm-space-3);
-  font-size: var(--t-font-size-sm);
-  font-weight: 600;
-  background: var(--gtm-canvas);
-  border-radius: var(--t-border-radius-md) var(--t-border-radius-md) 0 0;
+  padding-block: var(--gtm-space-1);
+  font-size: var(--t-font-size-xs);
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 .import-mapping-group h3 span {
   color: var(--muted-foreground);
@@ -42,8 +39,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gtm-space-4);
-  padding: var(--gtm-space-2) var(--gtm-space-3);
-  border-top: 1px solid var(--border);
+  padding-block: var(--gtm-space-2);
   font-size: var(--t-font-size-sm);
 }
 .import-source-column,
@@ -130,9 +126,7 @@
 .import-connected-records {
   display: grid;
   gap: var(--gtm-space-3);
-  border-top: 1px solid var(--border);
   margin-top: var(--gtm-space-4);
-  padding-top: var(--gtm-space-4);
 }
 .import-connected-records h3,
 .import-rejection-title {

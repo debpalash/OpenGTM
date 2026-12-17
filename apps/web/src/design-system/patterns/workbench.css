@@ -488,6 +488,11 @@ h1[tabindex="-1"]:focus-visible {
   .workbench-row {
     min-height: 52px;
   }
+  /* The whole row opens the item; the name's own box also meets 32px. */
+  :is(a, button).workbench-row-title {
+    padding-block: 6px;
+    margin-block: -6px;
+  }
 }
 @media (max-width: 767px) {
   .workbench-content {

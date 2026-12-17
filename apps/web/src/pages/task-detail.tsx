@@ -1,33 +1,24 @@
-import { useParams, useNavigate } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useParams } from "react-router-dom"
 import { TaskDetailCard } from "@/components/task-detail-card"
+import { PageContent, PageHeader } from "@/design-system/patterns/workbench"
 
 export default function TaskDetailPage() {
   const { jobId } = useParams<{ jobId: string }>()
-  const navigate = useNavigate()
 
   if (!jobId) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        Invalid task ID
+      <div className="workbench-page">
+        <PageHeader title="Task" back={{ label: "Tasks", to: "/agents" }} />
+        <PageContent>
+          <div className="py-12 text-center text-sm text-muted-foreground">Invalid task ID</div>
+        </PageContent>
       </div>
     )
   }
 
   return (
-    <div className="p-3 space-y-3 max-w-5xl">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate("/agents")}
-          className="gap-1 -ml-2 h-7 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Tasks
-        </Button>
-
-        <TaskDetailCard jobId={jobId} compact={false} />
+    <div className="workbench-page">
+      <TaskDetailCard jobId={jobId} compact={false} />
     </div>
   )
 }

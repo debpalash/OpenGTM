@@ -1,4 +1,4 @@
-import { SectionDisclosure } from "@/components/section-disclosure"
+import { PageContent, PageHeader } from "@/design-system/patterns/workbench"
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "@/lib/auth-context"
@@ -18,7 +18,6 @@ const PRESETS = [
   { label: "SaaS Founders", query: "SaaS companies India founders" },
   { label: "Ecommerce Brands", query: "ecommerce brands Mumbai" },
   { label: "Marketing Agencies", query: "digital marketing agencies Delhi" },
-  { label: "Recruitment Firms", query: "recruitment firms Hyderabad" },
 ]
 
 export default function SearchPage() {
@@ -50,50 +49,47 @@ export default function SearchPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl p-5 pt-[12vh] space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-      </div>
-
-      {!canEdit && !isLoading && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {role === "unknown" ? "Could not verify search permissions. Refresh to try again." : "Starting a search requires editor access in this workspace."}
-        </p>
-      )}
-      {/* Search Bar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <SearchIcon className="absolute left-3 top-3 size-4 text-muted-foreground" />
-          <Input
-            aria-label="Company search query" placeholder="Search companies across sources"
-            disabled={!canEdit || collect.isPending}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && handleSearch()}
-            className="pl-9 h-10"
-          />
+    <div className="workbench-page">
+      <PageHeader title="Search" />
+      <PageContent>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label="Company search query" placeholder="Search companies across sources"
+                autoFocus
+                disabled={!canEdit || collect.isPending}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && handleSearch()}
+                className="h-10 pl-10 text-base"
+              />
+            </div>
+            <Button size="lg" aria-label="Search" onClick={handleSearch} disabled={!canEdit || collect.isPending || !query.trim()}>
+              {collect.isPending ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+            </Button>
+          </div>
+          {!canEdit && !isLoading && (
+            <p role="status" className="text-muted-foreground">
+              {role === "unknown" ? "Could not verify search permissions. Refresh to try again." : "Starting a search requires editor access in this workspace."}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Example searches">
+            {PRESETS.map((preset) => (
+              <Button
+                key={preset.query}
+                variant="outline"
+                title={preset.query}
+                disabled={!canEdit || collect.isPending}
+                onClick={() => startSearch(preset.query)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
         </div>
-        <Button aria-label="Search" onClick={handleSearch} disabled={!canEdit || collect.isPending || !query.trim()}>
-          {collect.isPending ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
-        </Button>
-      </div>
-
-      {/* Presets */}
-      <SectionDisclosure label="Example searches">
-        <div className="grid gap-2 md:grid-cols-3">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.query}
-              title={preset.query} className="text-left p-3 rounded-lg border hover:bg-muted/50 transition-colors"
-              disabled={!canEdit || collect.isPending}
-              onClick={() => startSearch(preset.query)}
-            >
-              <div className="text-sm font-medium">{preset.label}</div>
-
-            </button>
-          ))}
-        </div>
-      </SectionDisclosure>
+      </PageContent>
     </div>
   )
 }

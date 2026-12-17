@@ -1,5 +1,5 @@
 /* App sidebar: shadcn Sidebar driven by the --sidebar-* tokens (tokens.css).
- * Only layout lives here, plus the sky wash shared with the chat home. */
+ * Only layout lives here, plus the sidebar's sky wash. */
 
 [data-slot="sidebar-inner"].gtm-material-sidebar {
   background-image: linear-gradient(to bottom, var(--gtm-sky-wash) 0%, transparent 36%);
@@ -191,8 +191,7 @@
 .gtm-workspace-name::after { content:"/"; margin-left:8px; opacity:.5; }
 /* Stands in until the page fills the title slot, and for pages with their own h1. */
 .gtm-current-page { font-size:var(--gtm-page-title-size); font-weight:600; white-space:nowrap; }
-.gtm-topbar:has(.gtm-title-slot > *) .gtm-current-page,
-.gtm-launch[data-sky] .gtm-current-page { display:none; }
+.gtm-topbar:has(.gtm-title-slot > *) .gtm-current-page { display:none; }
 @media(max-width:767px) {
   .gtm-topbar { padding:4px 8px; gap:0 4px; }
   .gtm-workspace-name { display:none; }

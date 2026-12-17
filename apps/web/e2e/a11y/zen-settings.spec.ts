@@ -39,7 +39,7 @@ test("filtering a folded provider catalog preserves unsaved changes", async ({ p
   await expect(model).toHaveValue("Changed model")
 })
 
-test("source search finds folded descriptions without changing an enabled source", async ({ page }) => {
+test("source search matches descriptions without changing an enabled source", async ({ page }) => {
   const sources = Array.from({ length: 16 }, (_, index) => ({
     id: "src" + index, name: "Source " + index, icon: "search", strategy: "search", enabled: true,
     category: index < 6 ? "core" : "news", description: "Data from region " + index
@@ -48,9 +48,9 @@ test("source search finds folded descriptions without changing an enabled source
   await page.goto("/sources")
   const target = page.getByRole("switch", { name: "Source 15 data source" })
   await expect(page.getByRole("switch", { name: "Source 0 data source" })).toBeVisible()
-  await expect(target).toBeHidden()
   await page.getByRole("searchbox", { name: "Search data sources" }).fill("region 15")
   await expect(target).toBeVisible()
+  await expect(page.getByRole("switch", { name: "Source 0 data source" })).toBeHidden()
   await page.locator(".source-name").filter({ hasText: "Source 15" }).click()
   await expect(page.getByText("Data from region 15")).toBeVisible()
   await expect(target).toBeChecked()

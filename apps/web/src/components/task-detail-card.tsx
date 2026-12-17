@@ -3,20 +3,21 @@ import { useConfirm } from "@/components/dialog-provider"
 import { Link, useNavigate } from "react-router-dom"
 import {
   CheckCircle2, XCircle, Clock, Loader2, ChevronDown,
-  Brain, ExternalLink, MapPin, Globe, Link2, Briefcase, Star,
+  Brain, MapPin, Globe, Link2, Briefcase, Star,
   FileSearch, Users, Shield, Layers, Sparkles, Zap,
   StopCircle, Trash2, RefreshCw, FileX2, Mail, Database,
-  TrendingUp, ShieldCheck, Activity,
+  TrendingUp, ShieldCheck, MoreHorizontal,
   AlertTriangle,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { TierIcon } from "@/components/semantic-icons"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { PageContent, PageHeader, SectionHeading, Stats, StatusBadge } from "@/design-system/patterns/workbench"
 import { openEventStream } from "@/lib/events"
 import { cn } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
@@ -87,34 +88,34 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "text-orange-500",
 }
 
-const STAGE_META: Record<string, { icon: typeof Globe; label: string; color: string }> = {
-  maps:             { icon: MapPin,     label: "Maps",              color: "text-red-500" },
-  web:              { icon: Globe,      label: "Web",               color: "text-blue-500" },
-  directories:      { icon: FileSearch, label: "Directories",       color: "text-amber-500" },
-  linkedin:         { icon: Link2,      label: "LinkedIn",          color: "text-sky-600" },
-  job_boards:       { icon: Briefcase,  label: "Job Boards",        color: "text-emerald-500" },
-  review_sites:     { icon: Star,       label: "Reviews",           color: "text-yellow-500" },
-  registry_sources: { icon: Database,   label: "Registries",        color: "text-lime-600" },
-  validate:         { icon: Shield,     label: "Validate",          color: "text-violet-500" },
-  post_validate:    { icon: ShieldCheck, label: "Contact quality",  color: "text-violet-600" },
-  dedup:            { icon: Layers,     label: "Dedup",             color: "text-orange-500" },
-  score:            { icon: Brain,      label: "Scoring",           color: "text-purple-500" },
-  enrich:           { icon: Sparkles,   label: "Enrich",            color: "text-cyan-500" },
-  decision_makers:  { icon: Users,      label: "People",            color: "text-pink-500" },
-  personal_emails:  { icon: Mail,       label: "Emails",            color: "text-teal-500" },
-  email_waterfall:  { icon: Mail,       label: "Email waterfall",  color: "text-teal-600" },
-  crosslinked:      { icon: Link2,      label: "LinkedIn PPL",      color: "text-blue-600" },
-  hiring_signals:   { icon: TrendingUp, label: "Hiring",            color: "text-green-500" },
-  smtp_verify:      { icon: ShieldCheck, label: "SMTP",             color: "text-indigo-500" },
-  deliverability:   { icon: ShieldCheck, label: "Deliverability",   color: "text-indigo-600" },
-  quality_gate:     { icon: Shield,      label: "Quality gate",     color: "text-green-600" },
-  store:            { icon: Database,   label: "Store",             color: "text-slate-500" },
+const STAGE_META: Record<string, { icon: typeof Globe; label: string }> = {
+  maps:             { icon: MapPin,     label: "Maps" },
+  web:              { icon: Globe,      label: "Web" },
+  directories:      { icon: FileSearch, label: "Directories" },
+  linkedin:         { icon: Link2,      label: "LinkedIn" },
+  job_boards:       { icon: Briefcase,  label: "Job Boards" },
+  review_sites:     { icon: Star,       label: "Reviews" },
+  registry_sources: { icon: Database,   label: "Registries" },
+  validate:         { icon: Shield,     label: "Validate" },
+  post_validate:    { icon: ShieldCheck, label: "Contact quality" },
+  dedup:            { icon: Layers,     label: "Dedup" },
+  score:            { icon: Brain,      label: "Scoring" },
+  enrich:           { icon: Sparkles,   label: "Enrich" },
+  decision_makers:  { icon: Users,      label: "People" },
+  personal_emails:  { icon: Mail,       label: "Emails" },
+  email_waterfall:  { icon: Mail,       label: "Email waterfall" },
+  crosslinked:      { icon: Link2,      label: "LinkedIn PPL" },
+  hiring_signals:   { icon: TrendingUp, label: "Hiring" },
+  smtp_verify:      { icon: ShieldCheck, label: "SMTP" },
+  deliverability:   { icon: ShieldCheck, label: "Deliverability" },
+  quality_gate:     { icon: Shield,      label: "Quality gate" },
+  store:            { icon: Database,   label: "Store" },
 }
 
 // ── Stage Component (Compact) ────────────────────────────────────
 
 function StageRow({ stage }: { stage: JobStage }) {
-  const meta = STAGE_META[stage.stage] || { icon: Zap, label: stage.stage, color: "text-muted-foreground" }
+  const meta = STAGE_META[stage.stage] || { icon: Zap, label: stage.stage }
   const StageIcon = meta.icon
   const StatusIcon = STATUS_ICON[stage.status] || Clock
   const isRunning = stage.status === "running"
@@ -136,23 +137,21 @@ function StageRow({ stage }: { stage: JobStage }) {
   return (
     <Collapsible>
       <CollapsibleTrigger className="w-full" disabled={!hasDetails}>
-        <div className="flex items-center gap-2 py-1.5 px-2 rounded-md hover:bg-muted/50 transition-colors text-left group">
-          <div className={cn("size-5 rounded flex items-center justify-center bg-muted/80 shrink-0", meta.color)}>
-            <StageIcon className="size-3" />
-          </div>
-          <span className="text-xs font-medium flex-1 truncate">{meta.label}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {stage.output_count > 0 && <span className="text-foreground font-medium">{stage.output_count}</span>}
-            {stage.rejected_count > 0 && <span className="text-destructive/70 ml-1">-{stage.rejected_count}</span>}
-          </span>
-          <StatusIcon className={cn("size-3 shrink-0", STATUS_COLORS[stage.status], isRunning && "animate-spin")} />
-          {hasDetails && <ChevronDown className="size-2.5 text-muted-foreground opacity-0 group-hover:opacity-100" />}
+        <div className="flex min-h-9 items-center gap-2.5 px-3 -mx-3 rounded-lg hover:bg-[var(--gtm-hover)] transition-colors text-left group">
+          <StageIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="text-sm flex-1 truncate">{meta.label}</span>
+          <span className="w-10 text-right text-[13px] tabular-nums">{stage.output_count > 0 && stage.output_count}</span>
+          <span className="w-8 text-[13px] text-muted-foreground tabular-nums">{stage.rejected_count > 0 && `-${stage.rejected_count}`}</span>
+          {stage.status !== "done"
+            ? <StatusIcon className={cn("size-3.5 shrink-0", STATUS_COLORS[stage.status], isRunning && "animate-spin")} aria-label={stage.status} />
+            : <span className="size-3.5 shrink-0" />}
+          {hasDetails && <ChevronDown className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100" aria-hidden="true" />}
         </div>
       </CollapsibleTrigger>
 
       {hasDetails && (
         <CollapsibleContent>
-          <div className="ml-7 mr-2 mb-1.5 p-2 rounded bg-muted/30 space-y-1 text-xs">
+          <div className="ml-6 mb-2 space-y-1 text-[13px]">
             {tiers && (
               <div className="flex flex-wrap gap-1">
                 {Object.entries(tiers).map(([t, count]) => (
@@ -220,7 +219,7 @@ function CompactStageProgress({ stages }: { stages: JobStage[] }) {
         <span>{completed}/{total} stages</span>
         <span>{pct}%</span>
       </div>
-      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+      <div className="h-1 rounded-full bg-[var(--gtm-well)] overflow-hidden">
         <div
           className={cn(
             "h-full rounded-full transition-all duration-500",
@@ -243,35 +242,26 @@ function LiveActivityFeed({ events, isRunning }: { events: ActivityEvent[]; isRu
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }) }, [events.length])
   if (!events.length) return null
   return (
-    <div>
-      <h3 className="text-xs font-medium mb-1.5 flex items-center gap-1.5 text-muted-foreground">
-        {isRunning ? (
-          <span className="relative flex size-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75" />
-            <span className="relative inline-flex size-2 rounded-full bg-green-500" />
-          </span>
-        ) : <Activity className="size-3" />}
-        Live Activity
-        <span className="text-muted-foreground/60 tabular-nums">({events.length})</span>
-      </h3>
-      <ScrollArea className="h-44 rounded-md border bg-muted/20">
-        <div className="p-2 space-y-0.5 font-mono text-xs leading-relaxed">
-          {events.map((e, i) => {
-            const meta = STAGE_META[e.stage]
-            return (
-              <div key={`${e.ts}-${i}`} className="flex items-start gap-2">
-                <span className="text-muted-foreground/50 tabular-nums shrink-0">
-                  {new Date(e.ts * 1000).toLocaleTimeString([], { hour12: false })}
-                </span>
-                {meta && <span className={cn("shrink-0 font-medium", meta.color)}>{meta.label}</span>}
-                <span className="text-foreground/90 break-words min-w-0">{e.message}</span>
-              </div>
-            )
-          })}
-          <div ref={endRef} />
-        </div>
-      </ScrollArea>
-    </div>
+    <section aria-label="Activity" className="space-y-3">
+      <SectionHeading title="Activity" action={isRunning ? <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><span className="size-1.5 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />Live</span> : undefined} />
+      <div role="log" aria-live="off" tabIndex={0} aria-label="Task activity log" className="max-h-60 overflow-y-auto text-[13px] leading-6">
+        {events.map((e, i) => {
+          const meta = STAGE_META[e.stage]
+          return (
+            <div key={`${e.ts}-${i}`} className="flex items-baseline gap-3">
+              <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                {new Date(e.ts * 1000).toLocaleTimeString([], { hour12: false })}
+              </span>
+              <span className="min-w-0 break-words">
+                {meta && <span className="mr-2 text-muted-foreground">{meta.label}</span>}
+                {e.message}
+              </span>
+            </div>
+          )
+        })}
+        <div ref={endRef} />
+      </div>
+    </section>
   )
 }
 
@@ -375,25 +365,30 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
     })
   }, [job?.status, jobId])
 
-  if (detail.isError && !job) return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+  const back = { label: "Tasks", to: "/agents" }
+  if (detail.isError && !job) return compact
+    ? <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+    : <><PageHeader title="Task" back={back} /><PageContent><ErrorState error={detail.error} onRetry={() => void detail.refetch()} /></PageContent></>
   if (detail.isPending) {
     return compact ? (
       <Skeleton className="h-24 w-full rounded-lg" />
     ) : (
-      <div className="space-y-3 p-3">
-        <Skeleton className="h-6 w-64" />
-        <Skeleton className="h-4 w-48" />
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
-      </div>
+      <>
+        <PageHeader title="Task" back={back} />
+        <PageContent>
+          <div className="space-y-3" role="status" aria-label="Loading task">
+            <Skeleton className="h-4 w-48" />
+            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
+          </div>
+        </PageContent>
+      </>
     )
   }
 
   if (!job) {
-    return (
-      <div className="text-sm text-muted-foreground p-3 text-center">
-        Task not found
-      </div>
-    )
+    return compact
+      ? <div className="text-sm text-muted-foreground p-3 text-center">Task not found</div>
+      : <><PageHeader title="Task" back={back} /><PageContent><div className="py-12 text-center text-sm text-muted-foreground">Task not found</div></PageContent></>
   }
 
   const StatusIcon = STATUS_ICON[job.status] || Clock
@@ -403,8 +398,9 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
 
   const formatDuration = (s: number) => {
     if (s < 60) return `${s}s`
-    const m = Math.floor(s / 60)
-    return `${m}m ${s % 60}s`
+    if (s >= 86400) return `${Math.floor(s / 86400)}d`
+    if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`
+    return `${Math.floor(s / 60)}m ${s % 60}s`
   }
 
   // ── Compact mode (chat / list cards) ───────────────────────────
@@ -422,38 +418,31 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
     }
 
     return (
-      <Card
-        className="cursor-pointer hover:bg-accent/50 transition-colors"
+      <div
+        className="cursor-pointer rounded-lg bg-[var(--gtm-tile)] p-3 space-y-2 hover:bg-[var(--gtm-well)] transition-colors"
         onClick={() => navigate(`/agents/${job.id}`)}
       >
-        <CardContent className="p-3 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <Link to={`/agents/${job.id}`} className="block text-sm font-medium truncate" onClick={e => e.stopPropagation()}>{job.query}</Link>
-              <div className="flex items-center gap-2 mt-0.5">
-                <StatusIcon className={cn("size-3.5", STATUS_COLORS[job.status], isRunning && "animate-spin")} />
-                <span className="text-xs text-muted-foreground capitalize">{job.status}</span>
-                {job.leads_found > 0 && (
-                  <Badge variant="outline" className="text-xs py-0">{job.leads_found} qualified</Badge>
-                )}
-                {duration > 0 && (
-                  <span className="text-xs text-muted-foreground">{formatDuration(duration)}</span>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-1 shrink-0 mt-1">
-              {canEdit && job.status === "done" && job.leads_found > 0 && (
-                <Button type="button" variant="ghost" size="icon-xs" onClick={handleOpenInWorkbook}
-                  aria-label="Open in workbook" title="Open in workbook">
-                  <Database aria-hidden="true" />
-                </Button>
-              )}
-              <ExternalLink className="size-3.5 text-muted-foreground" />
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <Link to={`/agents/${job.id}`} className="block text-sm font-medium truncate" onClick={e => e.stopPropagation()}>{job.query}</Link>
+            <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+              {job.status !== "done" && <>
+                <StatusIcon className={cn("size-3.5", STATUS_COLORS[job.status], isRunning && "animate-spin")} aria-hidden="true" />
+                <span className="capitalize">{job.status}</span>
+              </>}
+              {job.leads_found > 0 && <span>{job.leads_found} qualified</span>}
+              {duration > 0 && <span>{formatDuration(duration)}</span>}
             </div>
           </div>
-          {job.stages?.length > 0 && <CompactStageProgress stages={job.stages} />}
-        </CardContent>
-      </Card>
+          {canEdit && job.status === "done" && job.leads_found > 0 && (
+            <Button type="button" variant="ghost" size="icon-xs" onClick={handleOpenInWorkbook}
+              aria-label="Open in workbook" title="Open in workbook">
+              <Database aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        {job.stages?.length > 0 && job.status !== "done" && <CompactStageProgress stages={job.stages} />}
+      </div>
     )
   }
 
@@ -463,9 +452,7 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
     ["maps", "web", "directories", "linkedin", "job_boards", "review_sites", "registry_sources"].includes(s.stage)
   )
   const totalDiscovered = sourceStages.reduce((sum, s) => sum + s.output_count, 0)
-  const validateStage = job.stages?.find(s => s.stage === "validate")
   const dedupStage = job.stages?.find(s => s.stage === "dedup")
-  const scoreStage = job.stages?.find(s => s.stage === "score")
   const postValidateStage = job.stages?.find(s => s.stage === "post_validate")
   const qualityStage = job.stages?.find(s => s.stage === "quality_gate")
   const storeStage = job.stages?.find(s => s.stage === "store")
@@ -478,209 +465,149 @@ export function TaskDetailCard({ jobId, compact = false }: TaskDetailCardProps) 
   const completedStages = (job.stages || []).filter(s => s.status === "done").length
   const pipelinePct = Math.round((completedStages / totalStages) * 100)
 
+  const busy = action.isPending
+  const openWorkbook = async () => {
+    try {
+      const { createWorkbookFromJobs } = await import("@/lib/workbook-api")
+      const wb = await createWorkbookFromJobs({ job_ids: [job.id] })
+      toast.success(`Workbook "${wb.name}" created`)
+      navigate(`/workbooks/${wb.id}`)
+    } catch {
+      toast.error("Failed to create workbook")
+    }
+  }
+  const stageCount = (job.stages || []).length
+  const created = taskCreatedAt(job.created_at)
+  const facts = [
+    (job.intent || "market_search").replace(/_/g, " "),
+    created ? created.toLocaleString() : "Time unavailable",
+    duration > 0 ? formatDuration(duration) : "",
+  ].filter(Boolean)
+
   return (
-    <div className="space-y-3">
-      {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
-      <div className="flex flex-wrap items-start gap-3">
-        <StatusIcon className={cn("size-5 mt-0.5 shrink-0", STATUS_COLORS[job.status], isRunning && "animate-spin")} />
-        <div className="flex-1 min-w-0">
-          <h1 className="text-base font-semibold leading-tight [overflow-wrap:anywhere]">{job.query}</h1>
-          <div className="flex items-center gap-2 mt-1 flex-wrap">
-            <Badge variant={job.status === "done" ? "default" : job.status === "failed" ? "destructive" : "secondary"} className="text-xs">
-              {job.status}
-            </Badge>
-            <Badge variant="outline" className="text-xs capitalize">
-              {(job.intent || "market_search").replace(/_/g, " ")}
-            </Badge>
-            {job.leads_found > 0 && (
-              <span className="text-xs text-muted-foreground">{job.leads_found} qualified</span>
-            )}
-            {duration > 0 && (
-              <span className="text-xs text-muted-foreground">{formatDuration(duration)}</span>
-            )}
-            <span className="text-xs text-muted-foreground">
-              {taskCreatedAt(job.created_at)?.toLocaleString() ?? "Time unavailable"}
-            </span>
-          </div>
-        </div>
-        {/* Actions */}
-        {canEdit && <fieldset disabled={action.isPending} className="flex flex-wrap items-center gap-1 shrink-0 max-sm:w-full">
+    <>
+      <PageHeader
+        title={job.query}
+        back={back}
+        meta={job.status !== "done" ? <StatusBadge tone={job.status === "failed" ? "danger" : job.status === "running" ? "accent" : "neutral"} dot={isRunning}>{job.status}</StatusBadge> : undefined}
+        actions={canEdit ? <>
           {(job.status === "running" || job.status === "pending") && (
-            <Button variant="outline" size="sm" className="h-6 text-xs gap-0.5 px-2 text-destructive hover:text-destructive" onClick={async () => {
-              await action.mutateAsync("cancel")
-            }}>
-              <StopCircle className="size-3" /> Stop
+            <Button variant="outline" disabled={busy} onClick={async () => { await action.mutateAsync("cancel") }}>
+              <StopCircle /> Stop
             </Button>
           )}
           {(job.status === "failed" || job.status === "cancelled") && (
-            <Button variant="outline" size="sm" className="h-6 text-xs gap-0.5 px-2" onClick={async () => {
-              await action.mutateAsync("retry")
-            }}>
-              <RefreshCw className="size-3" /> Retry
+            <Button variant="outline" disabled={busy} onClick={async () => { await action.mutateAsync("retry") }}>
+              <RefreshCw /> Retry
             </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="More" title="More"
+              className="inline-flex shrink-0 items-center justify-center size-8 pointer-coarse:size-11 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors">
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem disabled={busy} onClick={async () => {
+                if (await action.mutateAsync("remove")) navigate("/agents")
+              }}>
+                <FileX2 className="size-4 mr-2" /> Remove task and keep leads
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busy} className="text-destructive focus:text-destructive" onClick={async () => {
+                if (!await confirm({ title: `Delete task “${job.query}”?`, description: "Its leads are deleted too. This cannot be undone.", confirmLabel: "Delete task and leads", destructive: true })) return
+                if (await action.mutateAsync("delete")) navigate("/agents")
+              }}>
+                <Trash2 className="size-4 mr-2" /> Delete task and leads
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {job.status === "done" && qualifiedCount > 0 && (
-            <Button variant="outline" size="sm" className="h-6 text-xs gap-0.5 px-2" onClick={async () => {
-              try {
-                const { createWorkbookFromJobs } = await import("@/lib/workbook-api")
-                const wb = await createWorkbookFromJobs({ job_ids: [job.id] })
-                toast.success(`Workbook "${wb.name}" created`)
-                navigate(`/workbooks/${wb.id}`)
-              } catch {
-                toast.error("Failed to create workbook")
-              }
-            }}>
-              <Database className="size-3" /> Workbook
-            </Button>
+            <Button disabled={busy} onClick={openWorkbook}><Database /> Open in workbook</Button>
           )}
-          <Button aria-label="Remove task and keep leads" variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5" onClick={async () => {
-            if (await action.mutateAsync("remove")) navigate("/agents")
-          }}>
-            <FileX2 className="size-3" />
-          </Button>
-          <Button aria-label="Delete task and leads" variant="ghost" size="sm" className="h-6 text-xs gap-0.5 px-1.5 text-destructive hover:text-destructive" onClick={async () => {
-            if (!await confirm({ title: `Delete task “${job.query}”?`, description: "Its leads are deleted too. This cannot be undone.", confirmLabel: "Delete task and leads", destructive: true })) return
-            if (await action.mutateAsync("delete")) navigate("/agents")
-          }}>
-            <Trash2 className="size-3" />
-          </Button>
-        </fieldset>}
-      </div>
+        </> : undefined}
+      />
+      <PageContent>
+        {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
+        <p className="-mb-4 text-[13px] capitalize text-muted-foreground">{facts.join(" · ")}</p>
 
-      {/* ── Metrics: inline row ── */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <MetricPill icon={Globe} label="Discovered" value={totalDiscovered} />
-        <MetricPill icon={Shield} label="Name pass" value={validateStage?.output_count ?? 0} sub={validateStage?.rejected_count ? `-${validateStage.rejected_count}` : undefined} />
-        <MetricPill icon={Layers} label="Unique" value={dedupStage?.output_count ?? 0} />
-        <MetricPill icon={ShieldCheck} label="Contactable" value={postValidateStage?.output_count ?? 0} />
-        <MetricPill icon={Brain} label="Scored" value={scoreStage?.output_count ?? 0} />
-        <MetricPill icon={Shield} label="Qualified" value={qualifiedCount} sub={qualityStage?.rejected_count ? `-${qualityStage.rejected_count}` : unqualifiedLeads ? `-${unqualifiedLeads}` : undefined} />
-        {storeStage && <MetricPill icon={Database} label="Stored" value={storeStage.output_count} />}
-        {/* Pipeline progress */}
-        <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="tabular-nums">{completedStages}/{totalStages}</span>
-          <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pipelinePct}%` }} />
-          </div>
-          <span className="tabular-nums">{pipelinePct}%</span>
-        </div>
-      </div>
+        <Stats items={[
+          { label: "Discovered", value: totalDiscovered },
+          { label: "Unique", value: dedupStage?.output_count ?? 0 },
+          { label: "Contactable", value: postValidateStage?.output_count ?? 0 },
+          { label: "Qualified", value: qualifiedCount, note: qualityStage?.rejected_count ? `-${qualityStage.rejected_count}` : unqualifiedLeads ? `-${unqualifiedLeads}` : undefined },
+          ...(storeStage ? [{ label: "Stored", value: storeStage.output_count }] : []),
+        ]} />
 
-      <Separator />
-
-      {legacyQualityMismatch && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <div>
-            <div className="font-medium">No actionable leads in this task</div>
-            <div className="mt-0.5 opacity-80">
-              {leads.length} legacy candidates were stored, but all are unqualified. Treat them as rejected source documents, not outreach-ready companies.
+        {legacyQualityMismatch && (
+          <div role="note" className="flex items-start gap-2 rounded-lg bg-[var(--gtm-tile)] p-3 text-[13px]">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <div>
+              <div className="font-medium">No actionable leads in this task</div>
+              <div className="mt-0.5 text-muted-foreground">
+                {leads.length} legacy candidates were stored, but all are unqualified. Treat them as rejected source documents, not outreach-ready companies.
+              </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* ── Live Activity: streamed per-stage messages ── */}
-      {activity.length > 0 && (
-        <>
-          <LiveActivityFeed events={activity} isRunning={isRunning} />
-          <Separator />
-        </>
-      )}
-
-      {/* ── Pipeline Stages: 2-column grid ── */}
-      <div>
-        <h3 className="text-xs font-medium mb-1.5 flex items-center gap-1.5 text-muted-foreground">
-          <Zap className="size-3" />
-          Pipeline ({(job.stages || []).length} stages)
-        </h3>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-0">
-          {(job.stages || []).map(stage => (
-            <StageRow key={stage.id} stage={stage} />
-          ))}
-        </div>
-        {(!job.stages || job.stages.length === 0) && (
-          <div className="text-xs text-muted-foreground py-3 text-center">No stages recorded</div>
         )}
-      </div>
 
-      {job.error && (
-        <>
-          <Separator />
-          <div className="text-xs text-destructive">
-            <strong>Error:</strong> {job.error}
-          </div>
-        </>
-      )}
+        {job.error && <div role="alert" className="text-sm text-destructive"><strong>Error:</strong> {job.error}</div>}
 
-      {/* ── Leads Table: compact ── */}
-      {leadList.isError && <div role="alert" className="text-sm">Task leads are unavailable. <Button variant="outline" size="sm" disabled={leadList.isFetching} onClick={() => void leadList.refetch()}>Retry leads</Button></div>}
-      {leads.length > 0 && (
-        <>
-          <Separator />
+        <LiveActivityFeed events={activity} isRunning={isRunning} />
+
+        <section aria-label="Pipeline" className="space-y-3">
+          <SectionHeading title="Pipeline" action={stageCount > 0 ? <span className="text-[13px] text-muted-foreground tabular-nums">{completedStages}/{totalStages} · {pipelinePct}%</span> : undefined} />
           <div>
-            <h3 className="text-xs font-medium mb-1.5 flex items-center gap-1.5 text-muted-foreground">
-              <Users className="size-3" />
-              {unqualifiedLeads > 0 ? "Stored candidates" : "Qualified leads"} ({leads.length})
-            </h3>
-            <div className="rounded-md border overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Company</th>
-                    <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Email</th>
-                    <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">City</th>
-                    <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Score</th>
-                    <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Source</th>
+            {(job.stages || []).map(stage => <StageRow key={stage.id} stage={stage} />)}
+          </div>
+          {stageCount === 0 && <p className="py-3 text-[13px] text-muted-foreground">No stages recorded</p>}
+        </section>
+
+        {leadList.isError && <div role="alert" className="flex items-center gap-3 text-sm">Task leads are unavailable. <Button variant="outline" disabled={leadList.isFetching} onClick={() => void leadList.refetch()}>Retry leads</Button></div>}
+        {leads.length > 0 && (
+          <section aria-label="Leads" className="space-y-3">
+            <SectionHeading title={unqualifiedLeads > 0 ? "Stored candidates" : "Qualified leads"} action={<span className="text-[13px] text-muted-foreground tabular-nums">{leads.length}</span>} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="text-left text-muted-foreground">
+                    <th className="px-3 py-2 font-medium bg-[var(--gtm-well)] rounded-l-md">Company</th>
+                    <th className="px-3 py-2 font-medium bg-[var(--gtm-well)]">Email</th>
+                    <th className="px-3 py-2 font-medium bg-[var(--gtm-well)] max-sm:hidden">City</th>
+                    <th className="px-3 py-2 font-medium bg-[var(--gtm-well)]">Score</th>
+                    <th className="px-3 py-2 font-medium bg-[var(--gtm-well)] rounded-r-md max-sm:hidden">Source</th>
                   </tr>
                 </thead>
                 <tbody>
                   {leads.slice(0, 20).map(lead => (
                     <tr
                       key={lead.id}
-                      className="border-t border-border/30 hover:bg-muted/30 cursor-pointer transition-colors"
+                      className="hover:bg-[var(--gtm-hover)] cursor-pointer transition-colors"
                       onClick={event => { if (!(event.target as Element).closest("a")) navigate(`/leads/${lead.id}`) }}
                     >
-                      <td className="px-2 py-1 font-medium truncate max-w-[160px]"><Link className="hover:underline focus-visible:underline" to={`/leads/${lead.id}`}>{lead.company || "View lead"}</Link></td>
-                      <td className="px-2 py-1 text-muted-foreground truncate max-w-[180px]">{lead.email || "—"}</td>
-                      <td className="px-2 py-1 text-muted-foreground">{lead.city || "—"}</td>
-                      <td className="px-2 py-1">
+                      <td className="px-3 py-2 font-medium truncate max-w-[180px]"><Link className="hover:underline focus-visible:underline" to={`/leads/${lead.id}`}>{lead.company || "View lead"}</Link></td>
+                      <td className="px-3 py-2 text-muted-foreground truncate max-w-[200px]">{lead.email || "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground max-sm:hidden">{lead.city || "—"}</td>
+                      <td className="px-3 py-2">
                         {lead.score_tier && (
                           <Badge variant="outline" aria-label={`${lead.score_tier} tier, score ${lead.score}`}>
                             <TierIcon tier={lead.score_tier} className="size-3" />{lead.score}
                           </Badge>
                         )}
                       </td>
-                      <td className="px-2 py-1 text-muted-foreground">{lead.source}</td>
+                      <td className="px-3 py-2 text-muted-foreground max-sm:hidden">{lead.source}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {leads.length > 20 && (
-                <div className="text-center py-1.5 text-xs text-muted-foreground border-t">
+                <div className="py-2 text-center text-[13px] text-muted-foreground">
                   +{leads.length - 20} more leads
                 </div>
               )}
             </div>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-// ── Metric Pill (inline) ─────────────────────────────────────────
-
-function MetricPill({ label, value, icon: Icon, sub }: {
-  label: string; value: number; icon: typeof Globe; sub?: string
-}) {
-  return (
-    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-card text-xs">
-      <Icon className="size-3 text-muted-foreground" />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-semibold tabular-nums">{value}</span>
-      {sub && <span className="text-destructive/70 text-xs">{sub}</span>}
-    </div>
+          </section>
+        )}
+      </PageContent>
+    </>
   )
 }
 

@@ -7,9 +7,9 @@ import { companyResearchDraft } from "@/features/records/company-research-draft"
 import { OPEN_QUICK_CHAT, type QuickChatRequest } from "@/components/quick-chat/events"
 import { useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import {
-  Building2,
+
   Copy,
-  Users,
+
   Pencil,
   Check,
   ArrowUpRight,
@@ -130,6 +130,46 @@ function SourceEvidence({ observation, record }: { observation: Observation; rec
   return href ? <a className="record-external-link" href={href} target="_blank" rel="noopener noreferrer">Source <ArrowUpRight /></a> : null
 }
 
+const shownAbove = ["description", "account_owner", "next_action"]
+function RecordFacts({ record }: { record: SharedRecord }) {
+  const [showEmpty, setShowEmpty] = useState(false)
+  const entries = Object.entries(record.fields).filter(([key]) => key !== "website_observation" && !(record.record_type === "company" && shownAbove.includes(key)))
+  const filled = entries.filter(([, value]) => !!displayField(value))
+  const empty = entries.length - filled.length
+  return (
+    <>
+      <h2 className="record-facts-heading">Details</h2>
+      <dl className="record-facts">
+        {(showEmpty ? entries : filled).map(([key, value]) => {
+          const origin = record.field_owners?.[key]
+          return (
+            <div className="record-fact" key={key}>
+              <dt>{fieldLabel(key)}</dt>
+              <dd>
+                <span className="record-fact-value">
+                  {displayField(value) || <span className="record-fact-empty">Not provided</span>}
+                </span>
+                {origin && (
+                  <span className="record-fact-origin">
+                    {origin.source === "manual" && <ShieldCheck aria-hidden="true" />}
+                    {sourceLabel(origin.source)}
+                    {origin.source === "manual" ? " · protected" : ""}
+                  </span>
+                )}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+      {empty > 0 && (
+        <Button size="sm" variant="ghost" className="record-facts-more" aria-expanded={showEmpty} onClick={() => setShowEmpty(value => !value)}>
+          {showEmpty ? "Hide empty fields" : `Show empty fields (${empty})`}
+        </Button>
+      )}
+    </>
+  )
+}
+
 export function RecordEditor({
   kind,
   record,
@@ -230,7 +270,6 @@ export function RecordEditor({
     )
     setError("")
   }
-  const Icon = kind === "company" ? Building2 : Users
   const name =
     displayField(
       shown?.fields.name ||
@@ -370,28 +409,25 @@ export function RecordEditor({
         <SheetContent className="record-inspector" finalFocus={() => !handingOffFocus.current}>
           {enrolling && record && <EnrollPeopleDialog ids={[record.id]} onClose={() => setEnrolling(false)} onEnrolled={onSaved} />}
           <SheetHeader className="record-inspector-header">
-            <div className="record-inspector-kind">
-              <Icon aria-hidden="true" />
-              <span>
-                {kind === "company" ? "Company record" : "Person record"}
-              </span>
-            </div>
             <SheetTitle className="flex items-center gap-2">{record && kind === "company" && <CompanyMark fields={record.fields} />}{name}</SheetTitle>
             <SheetDescription>
               {kind === "company"
-                ? displayField(record?.fields.domain) ||
-                  "Shared company facts and history"
-                : displayField(record?.company?.name) ||
-                  "Independent person, connected history"}
+                ? displayField(record?.fields.domain) || "New company"
+                : displayField(record?.company?.name) || (record ? "No company" : "New person")}
             </SheetDescription>
             {readOnly && !publicDemo && (
               <p className="record-access-note" role="status">
-                View only. Editing shared facts requires an editor or admin
-                role.{editing && dirty ? " Your draft is kept." : ""}
+                View only.{editing && dirty ? " Your draft is kept." : ""}
               </p>
             )}
             {record && !publicDemo && (
               <div className="record-inspector-meta">
+                {!editing && (
+                  <Button size="sm" variant="outline" disabled={readOnly} onClick={startEditing}>
+                    <Pencil />
+                    Edit
+                  </Button>
+                )}
                 {kind === "company" && !editing && (
                   <Button size="sm" variant="outline" onClick={() => {
                     const detail: QuickChatRequest = {
@@ -405,9 +441,8 @@ export function RecordEditor({
                 {kind === "person" && !editing && !readOnly && !!factText(record.fields.email) && <Button size="sm" variant="outline" disabled={verifying} onClick={() => void verifyContact()}>{verifying ? "Verifying…" : "Verify email"}</Button>}
                 {verifyStatus && <span role="status">{verifyStatus}</span>}
                 {kind === "person" && !editing && !readOnly && <Button size="sm" variant="outline" onClick={() => setEnrolling(true)}>Review enrollment</Button>}
-                <span>
-                  {editing ? "Editing version" : "Version"} {shown?.version}
-                </span>
+                {editing && <span>Editing version {shown?.version}</span>}
+                <span className="record-inspector-icons">
                 {kind === "company" && (
                   <IconButton label="Copy company ID" title="Copy company ID" size="icon-sm" variant="ghost"
                     onClick={async () => {
@@ -421,7 +456,7 @@ export function RecordEditor({
                   <IconButton
                     className="record-refresh"
                     label="Refresh record"
-                    title="Refresh record"
+                    title={`Refresh record (version ${shown?.version})`}
                     size="icon-sm"
                     variant="ghost"
                     disabled={refreshing || busy}
@@ -431,6 +466,7 @@ export function RecordEditor({
                     <RefreshCw aria-hidden="true" className="size-3.5" />
                   </IconButton>
                 )}
+                </span>
               </div>
             )}
             {editing &&
@@ -438,8 +474,8 @@ export function RecordEditor({
               record &&
               record.version > baseline.version && (
                 <p role="status" className="text-xs text-muted-foreground">
-                  A newer shared version is available. Saving will open a
-                  review; your draft is kept.
+                  A newer version is available. Saving opens a review; your
+                  draft is kept.
                 </p>
               )}
             {refreshing && (
@@ -502,50 +538,8 @@ export function RecordEditor({
                   />
                 ) : !editing && record ? (
                   <>
-                    <div className="record-inspector-section-heading">
-                      <h2>{kind === "company" ? "Account" : "Accepted facts"}</h2>
-                      {!publicDemo && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={readOnly}
-                          onClick={startEditing}
-                        >
-                          <Pencil />
-                          Edit record
-                        </Button>
-                      )}
-                    </div>
                     {kind === "company" && <CompanyProfile record={record} readOnly={readOnly} onChanged={() => { onRetry?.(); onSaved() }} onPeople={() => setTab("people")} />}
-                    <details open={kind === "person" || undefined}><summary>Record fields</summary>
-                    <dl className="record-facts">
-                      {Object.entries(record.fields).filter(([key]) => key !== "website_observation").map(([key, value]) => (
-                        <div className="record-fact" key={key}>
-                          <dt>{fieldLabel(key)}</dt>
-                          <dd>
-                            <span className="record-fact-value">
-                              {displayField(value) || (
-                                <span className="record-fact-empty">
-                                  Not provided
-                                </span>
-                              )}
-                            </span>
-                            {record.field_owners?.[key] && (
-                              <span className="record-fact-origin">
-                                {record.field_owners[key].source ===
-                                  "manual" && (
-                                  <ShieldCheck aria-hidden="true" />
-                                )}
-                                {sourceLabel(record.field_owners[key].source)}
-                                {record.field_owners[key].source === "manual"
-                                  ? " · protected"
-                                  : ""}
-                              </span>
-                            )}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl></details>
+                    <RecordFacts record={record} />
                     {kind === "person" && (
                       <div className="record-current-employment">
                         <h3>Current employment</h3>
@@ -553,7 +547,7 @@ export function RecordEditor({
                           {displayField(record.company?.name) ||
                             "Company unknown"}
                         </strong>
-                        <p>{oldTitle || "Role not provided"}</p>
+                        <p>{oldTitle || "No role"}</p>
                         {record.company_id && (
                           <Link
                             to={`/companies?record=${encodeURIComponent(record.company_id)}`}
@@ -574,13 +568,9 @@ export function RecordEditor({
                       void save()
                     }}
                   >
-                    <div className="record-inspector-section-heading">
-                      <h2>
-                        {record
-                          ? "Edit shared facts"
-                          : "Create a shared record"}
-                      </h2>
-                    </div>
+                    <h2 className="sr-only">
+                      {record ? "Edit record" : `New ${kind}`}
+                    </h2>
                     {Object.entries(draft.fields).map(([key, value]) => {
                       const type = draft.types[key]
                       return (
@@ -592,9 +582,9 @@ export function RecordEditor({
                           className="record-edit-field"
                           description={
                             type === "json"
-                              ? "JSON value; leave empty to clear."
+                              ? "JSON. Empty clears."
                               : type === "number"
-                                ? "Number; leave empty to clear. Store long identifiers as text."
+                                ? "Number. Empty clears; store long IDs as text."
                                 : undefined
                           }
                         >
@@ -712,14 +702,12 @@ export function RecordEditor({
                         {draft.endEmployment ? (
                           <p role="status">
                             Saving ends the current employment. The person and
-                            previous history remain. Uncheck this option to keep
-                            editing the employer or role.
+                            past roles stay.
                           </p>
                         ) : (
                           <p>
-                            Changing employer keeps this person’s identity and
-                            previous employment. A role can be stored before the
-                            employer is known.
+                            Changing employer keeps this person and their past
+                            roles.
                           </p>
                         )}
                         {fieldErrors.$employment && (
@@ -736,9 +724,7 @@ export function RecordEditor({
                 )}
               </TabsContent>
               <TabsContent value="employment">
-                <div className="record-inspector-section-heading">
-                  <h2>Employment history</h2>
-                </div>
+                <h2 className="sr-only">Employment history</h2>
                 <div className="record-timeline">
                   {record?.employments?.map((item) => (
                     <article key={item.id} className="record-employment-entry">
@@ -778,23 +764,18 @@ export function RecordEditor({
                   ))}
                 </div>
                 {!record?.employments?.length && (
-                  <p className="record-inspector-empty">
-                    No employment history yet. Add a company or role to start
-                    the history.
-                  </p>
+                  <p className="record-inspector-empty">No employment history yet.</p>
                 )}
               </TabsContent>
               <TabsContent value="sources">
-                <div className="record-inspector-section-heading">
-                  <h2>Where your facts come from</h2>
-                </div>
-                <p className="record-tab-description">
-                  {publicDemo
-                    ? "These facts were imported from the Global 100 snapshot."
-                    : "Review a source observation before making it an accepted value."}
-                </p>
+                <h2 className="sr-only">Sources</h2>
+                {publicDemo && (
+                  <p className="record-tab-description">
+                    Imported from the Global 100 snapshot.
+                  </p>
+                )}
                 {history.isPending ? (
-                  <p role="status">Loading field sources…</p>
+                  <p role="status">Loading…</p>
                 ) : history.isError ? (
                   <ErrorState
                     error={history.error}
@@ -854,7 +835,7 @@ export function RecordEditor({
                   !history.isError &&
                   !history.data?.length && (
                     <p className="record-inspector-empty">
-                      No field observations are available yet.
+                      No sources yet.
                     </p>
                   )}
                 {!!record?.external_ids?.length && (
@@ -870,11 +851,9 @@ export function RecordEditor({
                 )}
               </TabsContent>
               <TabsContent value="history">
-                <div className="record-inspector-section-heading">
-                  <h2>Record activity</h2>
-                </div>
+                <h2 className="sr-only">Activity</h2>
                 {history.isPending ? (
-                  <p role="status">Loading activity…</p>
+                  <p role="status">Loading…</p>
                 ) : history.isError ? (
                   <ErrorState
                     error={history.error}
@@ -899,7 +878,7 @@ export function RecordEditor({
               </TabsContent>
             </div>
           </Tabs>
-          <div className="record-inspector-footer">
+          {(editing || error) && <div className="record-inspector-footer">
             {error && (
               <div className="record-save-error">
                 <p role="alert">{error}</p>
@@ -929,7 +908,7 @@ export function RecordEditor({
             {editing ? (
               <>
                 <span>
-                  {dirty ? "Unsaved changes" : "Shared across your workspace"}
+                  {dirty ? "Unsaved changes" : "Shared with your workspace"}
                 </span>
                 <div>
                   <Button
@@ -949,16 +928,12 @@ export function RecordEditor({
                     }
                   >
                     <Check />
-                    Save shared record
+                    Save
                   </Button>
                 </div>
               </>
-            ) : (
-              <Button className="ml-auto" variant="outline" onClick={() => onClose()}>
-                Close record
-              </Button>
-            )}
-          </div>
+            ) : null}
+          </div>}
         </SheetContent>
       </Sheet>
       <Dialog

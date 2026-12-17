@@ -1,18 +1,10 @@
-.account-draft-workspace {
-  width: min(100%, 50rem);
-  margin-inline: auto;
-  padding: clamp(16px, 3vw, 40px) var(--gtm-content-inset);
-  padding-bottom: max(5rem, env(safe-area-inset-bottom));
-}
-.account-draft-composer {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-.account-draft-source { display: grid; gap: 6px; }
+/* Engage screens (outreach, automations, campaigns): flat sections on the page sheet. */
+
+/* The company a draft is about, above its message. */
+.account-draft-source { display: grid; gap: 4px; }
 .account-draft-company {
   color: var(--foreground);
-  font: 600 clamp(1.25rem, 1.1rem + .6vw, 1.625rem)/1.25 var(--gtm-font-display);
+  font: 600 clamp(1.125rem, 1.05rem + .4vw, 1.375rem)/1.25 var(--gtm-font-display);
   text-decoration: none;
   width: fit-content;
   overflow-wrap: anywhere;
@@ -33,30 +25,107 @@
   color: var(--gtm-link);
 }
 .account-draft-source svg { width: 13px; height: 13px; }
-.account-draft-composer [data-slot="card"] {
-  padding: clamp(16px, 3vw, 24px);
-  box-shadow: var(--gtm-shadow-card);
-  border-radius: var(--gtm-radius-frame);
-  gap: 16px;
-}
-.account-draft-composer [data-slot="card-header"],
-.account-draft-composer [data-slot="card-content"] { padding: 0; }
-.account-draft-composer [data-slot="card-content"] > :not(:first-child) { margin-top: 16px; }
-.account-draft-composer .account-draft-body {
-  min-height: 9rem;
+
+/* A form or flow: fields stacked on the sheet, one rhythm. */
+.engage-form { display: grid; gap: 24px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.engage-field { display: grid; gap: 6px; min-width: 0; }
+.engage-field > label,
+.engage-field > .engage-label { font-size: .8125rem; font-weight: 500; }
+.engage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.engage-grid > .engage-wide { grid-column: 1 / -1; }
+.engage-hint { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.5; margin: 0; }
+.engage-field:not(:focus-within) > .engage-hint[data-focus] { display: none; }
+.engage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.engage-row > .engage-grow { flex: 1 1 12rem; min-width: 0; }
+.engage-muted { color: var(--muted-foreground); }
+.engage-section { display: grid; gap: 12px; min-width: 0; }
+
+/* One message: subject on top of its body, the controls in one quiet line. */
+.engage-step { display: grid; gap: 8px; min-width: 0; }
+.engage-step-head { display: flex; align-items: center; gap: 4px 12px; min-height: 32px; }
+.engage-step-head h2 { font-size: .875rem; font-weight: 600; margin: 0; }
+.engage-step-head .engage-grow { flex: 1; }
+.engage-step-delay { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: .8125rem; }
+.engage-step-delay input { width: 4.25rem; text-align: center; }
+.engage-step .engage-subject { font-size: 1rem; font-weight: 500; }
+.engage-step .engage-body { min-height: 9rem; line-height: 1.6; font-size: .9375rem; font-family: var(--gtm-font-sans); }
+.engage-steps { display: grid; gap: 28px; min-width: 0; }
+
+/* A sent or planned message, read-only. */
+.engage-readonly { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.engage-readonly li { display: grid; gap: 2px; min-width: 0; }
+.engage-readonly-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.engage-readonly-head strong { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.engage-readonly-head span { color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.engage-readonly pre {
+  margin: 0;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: .875rem;
   line-height: 1.6;
-  font-size: .9375rem;
-  font-family: var(--gtm-font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.account-draft-composer [id^="step-subj-"] { font-size: .9375rem; }
-.account-draft-delivery { padding-inline: 4px; }
-.account-draft-delivery > summary {
+
+/* "When, if, then": the three parts of a rule, top to bottom. */
+.engage-flow { display: grid; gap: 28px; min-width: 0; }
+.engage-flow > section { display: grid; gap: 10px; min-width: 0; }
+.engage-flow h2 { margin: 0; font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+.engage-action { display: grid; gap: 8px; min-width: 0; }
+.engage-action-head { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.engage-action-head > .engage-grow { flex: 1; min-width: 0; font-size: .875rem; font-weight: 500; }
+.engage-action-head .engage-index { color: var(--muted-foreground); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.engage-actions-list { display: grid; gap: 20px; min-width: 0; }
+.engage-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; max-height: 11rem; overflow-y: auto; padding: 2px; }
+.engage-checks label { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-size: .875rem; }
+
+/* A rule or fact sheet, read top to bottom. */
+.engage-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; font-size: .875rem; line-height: 1.5; }
+.engage-facts dt { color: var(--muted-foreground); }
+.engage-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* A folded group of rare options. The summary shows the current values. */
+.engage-disclosure { min-width: 0; }
+.engage-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 32px;
   width: fit-content;
-  padding-block: 10px;
-  cursor: pointer;
+  max-width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border-radius: var(--gtm-radius-control);
+  font-size: .875rem;
   font-weight: 500;
+  cursor: pointer;
+  list-style: none;
 }
-.account-draft-delivery[open] > summary { margin-bottom: 8px; }
+.engage-disclosure > summary::-webkit-details-marker { display: none; }
+.engage-disclosure > summary:hover { background: var(--gtm-hover); }
+.engage-disclosure > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.engage-disclosure > summary > .engage-chevron { margin-left: 0; width: 16px; height: 16px; flex: none; color: var(--muted-foreground); transition: rotate .15s; }
+.engage-disclosure[open] > summary > .engage-chevron { rotate: 180deg; }
+.engage-disclosure > summary > .engage-muted { min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
+.engage-disclosure > .engage-disclosure-body { display: grid; gap: 12px; padding-top: 12px; }
+.engage-disclosure:not([open]) > .engage-disclosure-body { display: none; }
+
+/* A line that needs attention: tinted, not boxed. One at a time. */
+.engage-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--gtm-radius-control);
+  background: var(--gtm-warning-surface);
+  color: var(--gtm-warning);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.engage-callout[data-tone="danger"] { background: var(--gtm-danger-surface); color: var(--gtm-danger); }
+.engage-callout > :first-child { flex: 1 1 14rem; min-width: 0; }
+.engage-callout svg { display: inline; vertical-align: -2px; margin-right: 6px; width: 14px; height: 14px; }
 
 /* Device-draft status and offline reasons: plain statements, not alarms. */
 .sequence-draft-note {
@@ -65,19 +134,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--gtm-radius-control);
-  background: var(--muted);
+  margin: 0;
   color: var(--muted-foreground);
   font-size: .8125rem;
   line-height: 1.5;
 }
 .sequence-draft-note > p { flex: 1 1 16rem; min-width: 0; margin: 0; }
-.sequence-draft-note[data-tone="attention"] {
-  background: var(--gtm-warning-surface);
-  color: var(--gtm-warning);
-}
+.sequence-draft-note[data-tone="attention"] { color: var(--gtm-warning); }
 .sequence-draft-actions,
 .sequence-conflict-actions {
   display: flex;
@@ -88,7 +151,7 @@
 /* Conflict review: both versions of each changed step, then one explicit choice. */
 .sequence-conflict {
   display: grid;
-  gap: 12px;
+  gap: 20px;
   min-width: 0;
 }
 /* Keep the last action clear of the floating assistant button and the home indicator. */
@@ -101,14 +164,7 @@
   line-height: 1.6;
 }
 .sequence-conflict > p[role="alert"] { color: var(--destructive); }
-.sequence-conflict-step {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--gtm-radius-control);
-}
+.sequence-conflict-step { display: grid; gap: 8px; min-width: 0; }
 .sequence-conflict-step h3 { font-size: .8125rem; font-weight: 600; }
 .sequence-conflict-panes {
   display: grid;
@@ -117,9 +173,9 @@
 }
 .sequence-conflict-pane {
   min-width: 0;
-  padding: 10px;
-  border-radius: var(--gtm-radius-tag);
-  background: var(--muted);
+  padding: 10px 12px;
+  border-radius: var(--gtm-radius-control);
+  background: var(--gtm-well);
 }
 .sequence-conflict-pane h4 {
   margin-bottom: 6px;
@@ -147,6 +203,7 @@
   font-size: .8125rem;
 }
 @media (max-width: 640px) {
+  .engage-grid { grid-template-columns: minmax(0, 1fr); }
   /* One-handed: versions stack, and every choice is a full-width target. */
   .sequence-conflict-panes { grid-template-columns: minmax(0, 1fr); }
   .sequence-conflict-actions,

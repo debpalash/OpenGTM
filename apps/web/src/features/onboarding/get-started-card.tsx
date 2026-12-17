@@ -155,23 +155,24 @@ export function GetStartedCard({ overview, demo }: { overview?: RecordOverview; 
               </Button>
             </div>
           </div>
-          <div className="getstarted-bar" aria-hidden="true">
-            <span style={{ width: `${state.total ? (state.done_count / state.total) * 100 : 0}%` }} />
-          </div>
           {welcome && (
             <>
               <div className="getstarted-welcome">
                 <h3>Global 100</h3>
                 <p>Check Amazon’s sources and edit a draft.</p>
-                <p>Separate workspace · $0 · No keys or sends</p>
+                <p className="getstarted-note">Separate workspace · $0 · No keys or sends</p>
                 <Button disabled={demo.busy || sample.isPending} onClick={() => void demo.openDemo("amazon")}>
                   {demo.busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden="true" /> : <Globe aria-hidden="true" />}
                   {demo.busy ? "Opening…" : demo.installed ? "Open demo" : "Install demo"}
                 </Button>
+                {/* An excerpt from the bundled snapshot, not a live lookup or the user's edited record. */}
+                <a className="getstarted-source" href="https://www.aboutamazon.com/what-we-do" target="_blank" rel="noopener noreferrer">
+                  Source: About Amazon <ArrowUpRight aria-hidden="true" />
+                </a>
               </div>
               <div className="getstarted-local">
                 <h3>This workspace</h3>
-                <p>25 sample companies · No automatic run</p>
+                <p className="getstarted-note">25 sample companies · No automatic run</p>
               </div>
             </>
           )}
@@ -213,18 +214,7 @@ export function GetStartedCard({ overview, demo }: { overview?: RecordOverview; 
             ))}
           </ol>
           {sampleError && <p className="getstarted-error" role="alert">{sampleError}</p>}
-          {welcome && (
-            <>
-              <SamplePreview />
-              {/* An excerpt from the bundled snapshot, not a live lookup or the user's edited record. */}
-              <div className="getstarted-brief">
-                <div><strong>Amazon</strong><span>AWS · Amazon Stores</span></div>
-                <a href="https://www.aboutamazon.com/what-we-do" target="_blank" rel="noopener noreferrer">
-                  Source: About Amazon <ArrowUpRight aria-hidden="true" />
-                </a>
-              </div>
-            </>
-          )}
+          {welcome && <SamplePreview />}
         </section>
       )}
     </>

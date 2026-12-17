@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
-import { Plus } from "lucide-react"
 import type { Audience, AudienceDestination, DestinationType } from "@/lib/api"
 import { certificationTime, currentDestinationType, DestinationCertificateError } from "./destination-catalog"
 import { queryKeys } from "@/lib/query-client"
@@ -456,12 +455,10 @@ export function DestinationSetup({ audience, catalog }: {
         <h3 ref={heading} tabIndex={-1} className="sr-only">Destination setup</h3>
         <Button
           ref={trigger}
-          size="sm"
           variant="outline"
           disabled={!canWrite}
           onClick={start}
         >
-          <Plus aria-hidden="true" />
           Add destination
         </Button>
       </div>
@@ -501,13 +498,13 @@ export function DestinationSetup({ audience, catalog }: {
                   ? "Matching saved destination found"
                   : "Destination saved"
                 : step === "review"
-                  ? "Review new destination"
-                  : "Configure destination"}
+                  ? "Review destination"
+                  : "New destination"}
             </DialogTitle>
             <DialogDescription>
               {step === "receipt"
                 ? "This receipt confirms saved configuration. Delivery is tracked separately in destination run history."
-                : `For ${review?.context.audience.name ?? audience.name}. Configuration stays in memory until saved or discarded.`}
+                : `${review?.context.audience.name ?? audience.name}. Held in memory until saved.`}
             </DialogDescription>
           </DialogHeader>
           {step === "configure" ? (
@@ -533,7 +530,6 @@ export function DestinationSetup({ audience, catalog }: {
                   </p>
                   <Button
                     type="button"
-                    size="sm"
                     variant="outline"
                     disabled={catalog.isFetching}
                     aria-busy={catalog.isFetching}
@@ -551,7 +547,6 @@ export function DestinationSetup({ audience, catalog }: {
                   </p>
                   <Button
                     type="button"
-                    size="sm"
                     variant="outline"
                     disabled={catalog.isFetching}
                     aria-busy={catalog.isFetching}
@@ -591,8 +586,7 @@ export function DestinationSetup({ audience, catalog }: {
                       fields.name ? "destination-error" : "destination-muted"
                     }
                   >
-                    {fields.name ||
-                      "A unique name within this audience; up to 200 characters."}
+                    {fields.name || "Unique within this audience."}
                   </p>
                 </div>
                 <div className="destination-setup-field">
@@ -720,16 +714,15 @@ export function DestinationSetup({ audience, catalog }: {
               </fieldset>
               <p className="destination-muted [overflow-wrap:anywhere]">{definition.help}</p>
               <p className="destination-muted">
-                Enabled destinations can be queued when audience membership
-                changes, including scheduled refreshes and Refresh now. Creation
-                saves configuration; it does not queue a sync of existing
-                members.
+                Enabled destinations can be queued when membership changes,
+                including scheduled refreshes and Refresh now. Saving does not
+                sync existing members.
               </p>
               {uncertain && (
                 <p role="status" className="destination-error-block">
                   The earlier request is unconfirmed. A fresh review checks the
-                  saved list before another submission. Discarding this draft
-                  does not undo a saved destination.
+                  saved list first. Discarding this draft does not undo a saved
+                  destination.
                 </p>
               )}
               {error && (
@@ -752,12 +745,7 @@ export function DestinationSetup({ audience, catalog }: {
                   <dt>Audience</dt>
                   <dd>
                     {review.context.audience.name} ·{" "}
-                    {audienceScope(review.context.audience.filters)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Membership snapshot</dt>
-                  <dd>
+                    {audienceScope(review.context.audience.filters)} ·{" "}
                     {review.context.audience.member_count.toLocaleString()}{" "}
                     members ·{" "}
                     {review.context.audience.refreshed_at
@@ -766,7 +754,7 @@ export function DestinationSetup({ audience, catalog }: {
                   </dd>
                 </div>
                 <div>
-                  <dt>Refresh schedule</dt>
+                  <dt>Refresh</dt>
                   <dd>
                     {review.context.audience.refresh_enabled
                       ? `Every ${review.context.audience.refresh_interval_minutes} minutes`
@@ -797,8 +785,7 @@ export function DestinationSetup({ audience, catalog }: {
                             spellCheck={false}
                           />
                           <Button
-                            size="sm"
-                            variant="outline"
+                                    variant="outline"
                             aria-pressed={showEndpoint}
                             onClick={() => setShowEndpoint((value) => !value)}
                           >
@@ -807,15 +794,12 @@ export function DestinationSetup({ audience, catalog }: {
                               : "Show full endpoint"}
                           </Button>
                         </div>
-                        <p className="destination-muted">
-                          Show the full endpoint to verify its path and query.
-                        </p>
                       </div>
                     )}
                   </dd>
                 </div>
                 <div>
-                  <dt>Delivery availability</dt>
+                  <dt>Delivery</dt>
                   <dd>
                     {reviewed.enabled
                       ? "Enabled — manual and automatic sync"
@@ -823,7 +807,7 @@ export function DestinationSetup({ audience, catalog }: {
                   </dd>
                 </div>
                 <div>
-                  <dt>Integration status</dt>
+                  <dt>Status</dt>
                   <dd aria-live="polite">
                     {catalog.isFetching
                       ? "Checking status…"
@@ -836,7 +820,7 @@ export function DestinationSetup({ audience, catalog }: {
                 </div>
               </dl>
               <section className="destination-field-review">
-                <h3>Destination settings</h3>
+                <h3 className="destination-section">Settings</h3>
                 <dl>
                   {SETUP_TYPES[reviewed.destination_type].fields
                     .filter((field) => field.key !== "url")
@@ -866,10 +850,10 @@ export function DestinationSetup({ audience, catalog }: {
               </section>
               <p>
                 {reviewed.enabled
-                  ? "Saving enables this destination for manual sync and future membership changes. Scheduled refreshes and Refresh now can queue it automatically; a paused schedule can be resumed later. Creation itself does not queue delivery of current members."
-                  : "This destination will be saved disabled. Manual and automatic delivery are unavailable until it is enabled."}{" "}
-                Execution uses the settings and membership available when a run
-                starts.
+                  ? "Saving enables manual sync and automatic sync on future membership changes (scheduled refreshes and Refresh now). Saving does not sync current members."
+                  : "Saved disabled: manual and automatic delivery are unavailable until it is enabled."}{" "}
+                Runs use the settings and membership available when they
+                start.
               </p>
               {reviewed.enabled && (
                 <label className="destination-setup-check">
@@ -922,8 +906,7 @@ export function DestinationSetup({ audience, catalog }: {
                   <p>{error}</p>
                   {attempted.current && (
                     <Button
-                      size="sm"
-                      variant="outline"
+                        variant="outline"
                       disabled={working}
                       onClick={() => void recover()}
                     >
@@ -969,8 +952,7 @@ export function DestinationSetup({ audience, catalog }: {
               {receipt.recovered && (
                 <p>
                   A saved destination matches the reviewed configuration. This
-                  confirms the saved state; it does not identify which request
-                  created it.
+                  confirms the saved state, not which request created it.
                 </p>
               )}
               <p>

@@ -9,7 +9,7 @@
 import { useMemo, useRef, useState } from "react"
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { SectionDisclosure } from "@/components/section-disclosure"
+import { PageContent, PageHeader, ViewState } from "@/design-system/patterns/workbench"
 import { ErrorState, Loading } from "@/components/states"
 import { useAuth } from "@/lib/auth-context"
 import { copyText } from "@/lib/insecure-context"
@@ -24,6 +24,7 @@ import {
   RefreshCw, Rocket, Search, ShieldCheck, ShoppingBag, Star,
   Swords, UploadCloud, Webhook, type LucideIcon,
 } from "lucide-react"
+import "@/components/workbooks/workbooks.css"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -59,22 +60,24 @@ const TYPE_LABELS: Record<string, string> = {
   waterfall: "waterfall",
   enrichment: "enrichment",
   ai_formula: "AI",
+  ai: "AI",
   research: "research",
   formula: "formula",
   output: "push",
 }
 
-function CopyPlaybook({ slug }: { slug: string }) {
+function CopyPlaybook({ slug, compact = false, name = "" }: { slug: string; compact?: boolean; name?: string }) {
   const [manual, setManual] = useState(false)
   const url = publicPlaybookUrl(slug)
   if (!url) return null
   return <>
-    <Button variant="ghost" className="min-h-10" onClick={async () => {
+    <Button variant="ghost" size={compact ? "icon" : undefined} className={compact ? undefined : "min-h-10"}
+      aria-label={compact ? `Copy public link ${name}`.trim() : undefined} title="Copy public link" onClick={async () => {
       const copied = await copyText(url)
       setManual(!copied)
       if (copied) toast.success("Link copied")
     }}>
-      <Link2 aria-hidden="true" /> Copy public link
+      <Link2 aria-hidden="true" />{!compact && " Copy public link"}
     </Button>
     {manual && <label className="grid min-w-0 basis-full gap-1 text-sm">
       <span role="status">Clipboard unavailable. Copy manually:</span>
@@ -85,12 +88,11 @@ function CopyPlaybook({ slug }: { slug: string }) {
 
 function Workflow({ columns }: { columns: RecipeColumn[] }) {
   return <>
-    <h3 className="mb-1 font-semibold">Columns · {columns.length}</h3>
-    <ol aria-label="Workbook columns" className="divide-y divide-border">
-      {columns.map((column, index) => (
-        <li key={column.id} className="flex gap-3 py-2">
-          <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums">{index + 1}</span>
-          <div className="min-w-0 flex-1 space-y-1 wrap-anywhere text-sm text-muted-foreground">
+    <h3 className="mb-1 text-sm font-medium">Columns ({columns.length})</h3>
+    <ol aria-label="Workbook columns" className="grid gap-3">
+      {columns.map(column => (
+        <li key={column.id} className="flex gap-3">
+          <div className="min-w-0 flex-1 space-y-0.5 wrap-anywhere text-sm text-muted-foreground">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-medium text-foreground">{column.name}</span>
               <Badge variant="secondary">{TYPE_LABELS[column.type] ?? column.type}</Badge>
@@ -187,16 +189,15 @@ export default function TemplatesPage() {
       </> : "View only · Request access from admin"}
     </div>
   )
-  const createButton = (recipe: { slug: string; name: string }, label = "Use template") => {
+  const createButton = (recipe: { slug: string; name: string }, label = "Use template", text = label) => {
     const creating = create.isPending && create.variables === recipe.slug
     return <Button
-      className="min-h-10"
       onClick={() => createWorkbook(recipe.slug)}
       disabled={!canCreate || create.isPending}
       aria-busy={creating}
       aria-label={`${label} ${recipe.name}`}
     >
-      {creating ? <><Loader2 aria-hidden="true" className="motion-safe:animate-spin" /> Creating…</> : label}
+      {creating ? <><Loader2 aria-hidden="true" className="motion-safe:animate-spin" /> Creating…</> : text}
     </Button>
   }
   const galleryError = query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -204,8 +205,8 @@ export default function TemplatesPage() {
 
   return (
     <div className="workbench-page">
-      <h1 tabIndex={-1} data-page-title className="sr-only">Templates</h1>
-      <div className="workbench-toolbar !py-3">
+      <PageHeader title="Templates" />
+      <div className="workbench-toolbar">
         <div className="workbench-search !min-w-28">
           <Search aria-hidden="true" />
           <Input ref={searchInput} type="search" aria-label="Search templates" placeholder="Search" value={search} onChange={event => setSearch(event.target.value)} />
@@ -216,61 +217,47 @@ export default function TemplatesPage() {
           {Object.entries(categories).map(([key, cat]) => <option key={key} value={key}>{cat.label}</option>)}
         </NativeSelect>
       </div>
-
+      <PageContent width="full">
       {!reviewing && galleryError}
-      {!reviewing && (creationError || accessNote) && <div className="px-[var(--gtm-content-inset)] py-3">{creationError}{accessNote}</div>}
-      {loading && <div role="status" aria-label="Loading templates" className="space-y-3 p-4 motion-safe:animate-pulse">
+      {!reviewing && (creationError || accessNote) && <div className="grid gap-1">{creationError}{accessNote}</div>}
+      {loading && <div role="status" aria-label="Loading templates" className="space-y-3 motion-safe:animate-pulse">
         {[1, 2, 3].map(i => <div className="h-8 w-full rounded-md bg-muted" key={i} />)}
       </div>}
 
-      {/* Empty search result */}
       {gallery && !query.isError && recipes.length === 0 && (
-        <div role="status" className="rounded-xl border-2 border-dashed bg-card/50 p-8 text-center">
-          <LayoutTemplate className="size-12 mx-auto text-muted-foreground/50 mb-4" />
-          <h2 className="text-lg font-medium mb-1">{gallery.recipes.length ? "No templates match" : "No templates available"}</h2>
-          {gallery.recipes.length > 0 && (
-            <button className="text-sm underline" onClick={() => { setCategory(null); setSearch("") }}>Clear filters</button>
-          )}
-        </div>
+        <ViewState title={gallery.recipes.length ? "No templates match" : "No templates available"}
+          action={gallery.recipes.length > 0 ? <Button onClick={() => { setCategory(null); setSearch("") }}>Clear filters</Button> : undefined} />
       )}
 
-      {/* Recipe Grid */}
       {!loading && recipes.length > 0 && (
-        <div role="region" aria-label="Templates" className="divide-y divide-border px-[var(--gtm-content-inset)]">
+        <section aria-label="Templates"><ul className="workbench-list">
           {recipes.map(r => {
             const Icon = RECIPE_ICONS[r.icon] || LayoutTemplate
-            const catColor = categories[r.category]?.color || "text-muted-foreground"
+            const mix = Object.entries(r.column_types).filter(([t]) => t !== "lead_field")
+              .map(([t, n]) => `${n}× ${TYPE_LABELS[t] || t}`).join(", ")
             return (
-              <SectionDisclosure key={r.slug} label={<><Icon aria-hidden="true" className={`size-4 shrink-0 ${catColor}`} /><span className="break-words">{r.name}</span></>}>
-                <p className="mb-3 text-sm text-muted-foreground">{r.description}</p>
-                {/* Column mix */}
-                <div className="flex items-center gap-1 flex-wrap mb-4">
-                  <span className="text-xs text-muted-foreground mr-1">
-                    {r.columns_count} columns
-                  </span>
-                  {Object.entries(r.column_types)
-                    .filter(([t]) => t !== "lead_field")
-                    .map(([t, n]) => (
-                      <Badge key={t} variant="secondary" className="text-xs px-1.5 py-0">
-                        {n}× {TYPE_LABELS[t] || t}
-                      </Badge>
-                    ))}
+              <li key={r.slug} className="workbench-row gtm-template-row">
+                <span className="workbench-row-icon" aria-hidden="true"><Icon /></span>
+                <div className="workbench-row-body">
+                  <span className="workbench-row-title">{r.name}</span>
+                  <div className="gtm-template-detail">{r.description}</div>
+                  <div className="workbench-row-detail">{r.columns_count} columns{mix && ` · ${mix}`}</div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {createButton(r)}
-                  <Link to={recipeReviewPath(r.slug)} aria-haspopup="dialog"
-                    className={buttonVariants({ variant: "outline", className: "min-h-10" })}
+                <div className="workbench-row-trailing">
+                  <Link to={recipeReviewPath(r.slug)} aria-haspopup="dialog" aria-label={`Review workflow ${r.name}`}
+                    className={buttonVariants({ variant: "ghost" })}
                     onClick={event => { reviewTrigger.current = event.currentTarget }}>
-                    Review workflow
+                    Review
                   </Link>
-                  <CopyPlaybook slug={r.slug} />
+                  <CopyPlaybook slug={r.slug} compact name={r.name} />
+                  {createButton(r, "Use template", "Use")}
                 </div>
-              </SectionDisclosure>
+              </li>
             )
           })}
-        </div>
+        </ul></section>
       )}
+      </PageContent>
 
       <Dialog open={reviewing} onOpenChange={open => { if (!open) navigate("/templates", { replace: true }) }}>
         <DialogContent
@@ -290,9 +277,8 @@ export default function TemplatesPage() {
                 ? "This template isn’t included in your version of OpenGTM. Check for updates or choose another template."
                 : "This template link is invalid. Choose a template from the gallery instead."}</p>
             ) : <>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+              <div className="mb-2 flex flex-wrap items-center gap-x-2">
                 <CopyPlaybook key={selected.slug} slug={selected.slug} />
-                <p className="text-xs text-muted-foreground">Recipe only</p>
               </div>
               {workflow.isPending ? <Loading label="Loading workflow…" /> : workflow.isError ? (
                 <ErrorState error={workflow.error} onRetry={() => void workflow.refetch()} />

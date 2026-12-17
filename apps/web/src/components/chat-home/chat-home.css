@@ -1,63 +1,27 @@
-/* Chat home: the sign-in page's sky, glass and ink, adapted to both themes. */
+/* Chat home: one white sheet. Flat tonal surfaces, no glass, lines or sky. */
 .gtm-chat {
-  --gtm-chat-sky-top: var(--gtm-sky-top);
-  --gtm-chat-sky-mid: var(--gtm-sky-mid);
-  --gtm-chat-sky-low: var(--t-background-primary, #fff);
-  --gtm-chat-cloud: rgb(255 255 255 / 0.9);
-  --gtm-chat-arc: rgb(255 255 255 / 0.6);
-  --gtm-chat-glass: var(--gtm-glass);
-  --gtm-chat-glass-strong: var(--gtm-glass-strong);
-  --gtm-chat-edge: var(--gtm-glass-edge);
-  --gtm-chat-hover: rgb(23 23 26 / 0.05);
-  --gtm-chat-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -12px rgb(23 23 26 / 0.14);
-}
-.dark .gtm-chat {
-  --gtm-chat-cloud: rgb(237 237 240 / 0.04);
-  --gtm-chat-arc: rgb(237 237 240 / 0.07);
-  --gtm-chat-hover: rgb(255 255 255 / 0.06);
-  --gtm-chat-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  --gtm-chat-hover: var(--gtm-well);
 }
 
-.gtm-chat-sky {
-  background: linear-gradient(to bottom, var(--gtm-chat-sky-top) 0%, var(--gtm-chat-sky-mid) 30%, var(--gtm-chat-sky-low) 68%);
-}
-.gtm-chat-clouds {
-  position: absolute;
-  inset: 22% -10% auto -10%;
-  height: 40%;
-  filter: blur(16px);
-  background:
-    radial-gradient(22% 34% at 10% 60%, var(--gtm-chat-cloud) 0%, transparent 70%),
-    radial-gradient(26% 40% at 28% 78%, var(--gtm-chat-cloud) 0%, transparent 70%),
-    radial-gradient(30% 44% at 52% 88%, var(--gtm-chat-cloud) 0%, transparent 72%),
-    radial-gradient(26% 40% at 74% 76%, var(--gtm-chat-cloud) 0%, transparent 70%),
-    radial-gradient(22% 34% at 92% 58%, var(--gtm-chat-cloud) 0%, transparent 70%);
-}
-.gtm-chat-arcs circle { fill: none; stroke: var(--gtm-chat-arc); stroke-width: 1; }
-
-/* Glass surfaces */
-.gtm-composer-box,
-.gtm-slash-menu,
-.gtm-chat-card,
-.gtm-chat-recent {
-  background: var(--gtm-chat-glass);
-  border: 1px solid var(--gtm-chat-edge);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
-}
-.gtm-composer-box {
-  background: var(--gtm-chat-glass-strong);
-  box-shadow: var(--gtm-chat-shadow);
-  transition: box-shadow 200ms var(--gtm-ease-out, ease-out), border-color 200ms;
-}
-.gtm-composer-box:focus-within { border-color: color-mix(in oklab, var(--primary) 35%, transparent); box-shadow: var(--gtm-chat-shadow), 0 0 0 3px var(--gtm-focus-ring, rgb(31 122 224 / 0.2)); }
-.gtm-slash-menu { background: var(--gtm-chat-glass-strong); box-shadow: var(--gtm-chat-shadow); }
-.gtm-slash-icon, .gtm-composer-tool { background: var(--gtm-chat-hover); color: var(--muted-foreground); }
+.gtm-composer-box { background: var(--gtm-well); transition: box-shadow 150ms; }
+.gtm-composer-box:focus-within { box-shadow: 0 0 0 2px var(--gtm-focus-ring); }
+.gtm-slash-menu { background: var(--gtm-raised); box-shadow: var(--gtm-shadow-popover); }
+.gtm-slash-icon, .gtm-composer-tool { background: var(--gtm-hover); color: var(--muted-foreground); }
 .gtm-composer-tool:hover { color: var(--foreground); }
 .gtm-send { background: var(--foreground); color: var(--background); }
-.gtm-chat-card, .gtm-chat-recent { transition: background-color 150ms, box-shadow 200ms, transform 200ms var(--gtm-ease-out, ease-out); }
-.gtm-chat-card:hover, .gtm-chat-recent:hover { background: var(--gtm-chat-glass-strong); box-shadow: var(--gtm-chat-shadow); transform: translateY(-1px); }
-.gtm-chat-card:focus-visible, .gtm-chat-recent:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--gtm-focus-ring); }
+
+/* Example prompts and recent chats: quiet outlined chips */
+.gtm-chat-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: 999px;
+  background: var(--gtm-well);
+  color: var(--muted-foreground); font-size: 13px;
+  transition: background-color 120ms, color 120ms;
+}
+.gtm-chat-chip:hover { background: var(--gtm-selection); color: var(--foreground); }
+.gtm-chat-chip:focus-visible { outline: 2px solid var(--gtm-focus-ring); outline-offset: 2px; }
+@media (pointer: coarse) { .gtm-chat-chip { min-height: 44px; } }
+
 /* Mascot */
 .gtm-chat-mascot { width: 148px; height: auto; overflow: visible; }
 .gtm-chat-mascot * { transform-box: fill-box; }
@@ -77,5 +41,5 @@
 @keyframes gtm-mascot-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gtm-chat-mascot *, .gtm-chat-card, .gtm-chat-recent { animation: none !important; transition: none !important; }
+  .gtm-chat-mascot *, .gtm-chat-chip { animation: none !important; transition: none !important; }
 }

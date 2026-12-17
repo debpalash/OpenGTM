@@ -26,7 +26,7 @@ import { TaskDetailCard } from "@/components/task-detail-card"
 import { HybridMessage } from "@/components/openui-renderer"
 import { AutopilotPlanCard, type AutopilotPlan } from "@/components/autopilot-plan-card"
 import { toast } from "@/lib/notify"
-import { ChatHome, ChatSky } from "@/components/chat-home/chat-home"
+import { ChatHome } from "@/components/chat-home/chat-home"
 import { Composer, type ComposerHandle } from "@/components/chat-home/composer"
 
 
@@ -52,13 +52,10 @@ function ToolIndicator({ toolName }: { toolName: string }) {
   const label = toolName.replace("Running tool: ", "").replace("...", "").replace(/_/g, " ")
 
   return (
-    <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-primary/5 border border-primary/10 text-sm animate-in fade-in slide-in-from-bottom-1 duration-300">
-      <div className="relative">
-        <Icon className="size-4 text-primary" />
-        <span className="absolute -top-0.5 -right-0.5 size-2 bg-primary rounded-full animate-ping" />
-      </div>
-      <span className="text-muted-foreground capitalize">{label}</span>
-      <Loader2 className="size-3.5 animate-spin text-primary/60" />
+    <div className="inline-flex items-center gap-2 py-1 text-[13px] text-muted-foreground animate-in fade-in duration-300">
+      <Icon className="size-3.5" aria-hidden="true" />
+      <span className="capitalize">{label}</span>
+      <Loader2 className="size-3 animate-spin" aria-hidden="true" />
     </div>
   )
 }
@@ -89,12 +86,12 @@ function ConfirmationItem({ info }: { info: ConfirmationInfo }) {
   const LevelIcon = info.level === "high" ? AlertTriangle : info.level === "medium" ? ShieldAlert : ShieldCheck
   const lines = info.description.split("\n").filter(Boolean)
   return (
-    <div className={`flex items-start gap-3 p-3.5 rounded-xl ${LEVEL_COLORS[info.level]}`}>
-      <LevelIcon className="size-5 shrink-0 mt-0.5" />
+    <div className={`flex items-start gap-3 p-3 rounded-lg ${LEVEL_COLORS[info.level]}`}>
+      <LevelIcon className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-medium">{lines[0] || info.label}</span>
-          <span className={`px-1.5 py-0.5 text-xs font-medium rounded-full uppercase tracking-wider ${
+          <span className={`px-1.5 py-0.5 text-xs font-medium rounded-full ${
             info.level === "high" ? "bg-red-500/15"
             : info.level === "medium" ? "bg-amber-500/15"
             : "bg-background text-muted-foreground"
@@ -122,11 +119,11 @@ function ConfirmationGate({
     onResolve(Object.fromEntries(confirmations.map(c => [c.confirmation_id, decision])))
 
   return (
-    <div className="space-y-2 animate-in fade-in slide-in-from-bottom-1 duration-300">
-      <div className="text-xs text-muted-foreground">
+    <div className="space-y-2 animate-in fade-in duration-300" role="group" aria-label="Approval needed">
+      <div className="text-[13px] font-medium text-foreground">
         {confirmations.length > 1
-          ? `${confirmations.length} actions need your approval before they run:`
-          : "This action needs your approval before it runs:"}
+          ? `${confirmations.length} actions need your approval before they run`
+          : "This action needs your approval before it runs"}
       </div>
       {confirmations.map(c => <ConfirmationItem key={c.confirmation_id} info={c} />)}
       <div className="flex items-center gap-2 pt-0.5">
@@ -185,32 +182,33 @@ function markLastRunning(steps: ReasoningStep[], status: "done" | "denied"): Rea
 }
 
 function ReasoningTimeline({ steps }: { steps: ReasoningStep[] }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   if (steps.length === 0) return null
-  const working = steps.some(s => s.status === "running")
-  const label = working ? "Working…" : `Used ${steps.length} tool${steps.length > 1 ? "s" : ""}`
+  const running = steps.find(s => s.status === "running")
+  const label = running ? `${running.title}…` : `Used ${steps.length} tool${steps.length > 1 ? "s" : ""}`
   return (
-    <div className="rounded-xl border border-border/40 bg-muted/20 mb-2">
+    <div className="mb-2 text-[13px]">
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 w-full px-3 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        aria-expanded={open}
+        className="flex max-w-full items-center gap-1.5 py-1 text-muted-foreground hover:text-foreground transition-colors"
       >
-        {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-        <span>{label}</span>
-        {working && <Loader2 className="size-3 animate-spin ml-auto text-primary/60" />}
+        {open ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+        <span className="truncate capitalize">{label}</span>
+        {running && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="px-3 pb-2.5 space-y-1.5">
+        <div className="ml-5 space-y-1.5 pb-1">
           {steps.map(s => (
             <div key={s.id} className="flex items-start gap-2 text-xs">
               {s.status === "running"
-                ? <Loader2 className="size-3 shrink-0 animate-spin text-primary mt-0.5" />
+                ? <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground mt-0.5" aria-label="Running" />
                 : s.status === "denied"
-                  ? <X className="size-3 shrink-0 text-red-400 mt-0.5" />
-                  : <Check className="size-3 shrink-0 text-emerald-500 mt-0.5" />}
+                  ? <X className="size-3 shrink-0 text-destructive mt-0.5" aria-label="Denied" />
+                  : <Check className="size-3 shrink-0 text-muted-foreground mt-0.5" aria-label="Done" />}
               <span className="min-w-0">
-                <span className="text-muted-foreground capitalize">{s.title}</span>
-                {s.detail && <span className="text-muted-foreground/50"> — {s.detail}</span>}
+                <span className="text-foreground capitalize">{s.title}</span>
+                {s.detail && <span className="text-muted-foreground"> · {s.detail}</span>}
               </span>
             </div>
           ))}
@@ -236,7 +234,7 @@ function TypingIndicator() {
 
 function ActionBar({ children, align = "start" }: { children: React.ReactNode; align?: "start" | "end" }) {
   return (
-    <div className={`flex items-center gap-0.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-y-1 group-hover:translate-y-0 ${align === "end" ? "justify-end" : "justify-start"}`}>
+    <div className={`flex items-center gap-0.5 mt-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100 transition-opacity duration-150 ${align === "end" ? "justify-end" : "justify-start"}`}>
       {children}
     </div>
   )
@@ -246,7 +244,7 @@ function ActionBtn({ icon, label, onClick }: { icon: React.ReactNode; label: str
   return (
     <button
       onClick={onClick}
-      className="p-1.5 rounded-lg hover:bg-muted/80 text-muted-foreground/60 hover:text-foreground transition-all duration-150 active:scale-90"
+      className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
       title={label}
     >
       {icon}
@@ -605,7 +603,6 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
   if (isHome) {
     return (
       <div className="gtm-chat relative h-full min-h-0 w-full overflow-hidden bg-background">
-        <ChatSky />
         <div className="relative h-full overflow-y-auto">
           {companySearch !== null && activeWorkspaceId
             ? <SavedCompanies {...companySearch} workspace={activeWorkspaceId}
@@ -650,9 +647,8 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
             if (allJobIds.length < 2) return null
 
             return (
-              <div className="flex items-center justify-between p-2.5 rounded-xl border border-primary/10 bg-primary/5 mb-4 animate-in fade-in duration-300">
+              <div className="flex items-center justify-between gap-3 mb-4 text-[13px] animate-in fade-in duration-300">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Database className="size-4 text-primary" />
                   <span>{allJobIds.length} tasks in this chat</span>
                 </div>
                 <button
@@ -666,7 +662,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
                       toast.error("Failed to create workbook")
                     }
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                  className="flex items-center gap-1.5 min-h-8 px-3 text-[13px] font-medium rounded-lg bg-[var(--gtm-well)] text-foreground hover:bg-[var(--gtm-selection)] transition-colors"
                 >
                   <Database className="size-3" />
                   Merge all to Workbook
@@ -675,7 +671,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
             )
           })()}
 
-          <div className="space-y-5">
+          <div className="space-y-6">
             {displayMessages.map((msg, idx) => {
               const isUser = msg.role === "user"
               const isAssistant = msg.role === "assistant"
@@ -731,7 +727,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
                           </div>
                         ) : (
                           <>
-                            <div className="px-3 py-2.5 rounded-[20px] bg-primary text-primary-foreground text-[15px] leading-relaxed whitespace-pre-wrap shadow-sm">
+                            <div className="px-3.5 py-2 rounded-2xl bg-[var(--gtm-well)] text-foreground text-[15px] leading-relaxed whitespace-pre-wrap">
                               {msg.content}
                             </div>
                             {!isLoading && isServerMsg && (
@@ -751,9 +747,6 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
                   ) : isAssistant ? (
                     /* ── Assistant Message ── */
                     <div className="flex gap-3">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-foreground mt-1">
-                        <Bot className="size-4" />
-                      </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-[15px] leading-relaxed">
                           <HybridMessage content={msg.content || ""} />
@@ -775,9 +768,6 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
                   ) : isTool && toolJobId ? (
                     /* ── Inline Task Progress Card ── */
                     <div className="flex gap-3">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-amber-700 dark:text-amber-400 mt-1">
-                        <Zap className="size-4" />
-                      </div>
                       <div className="flex-1 min-w-0">
                         <TaskDetailCard jobId={toolJobId} compact />
                       </div>
@@ -790,10 +780,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
 
           {/* ── Streaming Response ── */}
           {(streamingContent || streamingTool || reasoningSteps.length > 0 || (isLoading && !streamingContent && !streamingTool)) && (
-            <div className="flex gap-3 mt-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-foreground mt-1">
-                <Bot className="size-4" />
-              </div>
+            <div className="flex gap-3 mt-5 animate-in fade-in duration-300">
               <div className="flex-1 min-w-0">
                 <ReasoningTimeline steps={reasoningSteps} />
                 {streamingTool && !streamingContent && (
@@ -815,9 +802,6 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
           {/* ── Confirmation Gate (human-in-the-loop) ── */}
           {confirmations.length > 0 && (
             <div className="flex gap-3 mt-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-amber-700 dark:text-amber-400 mt-1">
-                <ShieldAlert className="size-4" />
-              </div>
               <div className="flex-1 min-w-0">
                 <ConfirmationGate
                   confirmations={confirmations}
@@ -831,9 +815,6 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
           {/* ── Inline Task Progress Cards (from streaming) ── */}
           {streamingJobIds.map((jid) => (
             <div key={jid} className="flex gap-3 mt-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-amber-700 dark:text-amber-400 mt-1">
-                <Zap className="size-4" />
-              </div>
               <div className="flex-1 min-w-0">
                 <TaskDetailCard jobId={jid} compact />
               </div>
@@ -847,7 +828,7 @@ export default function ChatPage({ activeConvId, onConversationCreated, compact,
       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background from-60% to-transparent pointer-events-none">
         <div className="mx-auto flex max-w-4xl flex-col items-center px-3 pb-4 pt-8 pointer-events-auto">
           {composer}
-          {!compact && <div className="text-center mt-2.5 text-xs text-muted-foreground/60 select-none">
+          {!compact && <div className="text-center mt-2 text-xs text-muted-foreground select-none">
             OpenGTM agents can make mistakes. Consider verifying important information.
           </div>}
         </div>

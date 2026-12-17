@@ -179,8 +179,7 @@
 }
 .records-search-group,
 .records-tools,
-.records-view-options,
-.records-actions {
+.records-view-options {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -202,9 +201,6 @@
   flex: 1;
   justify-content: space-between;
 }
-.records-actions {
-  margin-left: auto;
-}
 .records-view-options .workbench-toolbar-meta {
   margin-inline: 8px;
 }
@@ -224,11 +220,6 @@
     padding-block: 8px;
   }
 }
-@container records (max-width: 380px) {
-  .records-actions > button {
-    padding-inline: 7px;
-  }
-}
 .records-footer {
   flex-shrink: 0;
   display: flex;
@@ -237,7 +228,6 @@
   gap: 16px;
   padding: 4px var(--gtm-content-inset);
   min-height: 36px;
-  border-top: 1px solid var(--border);
   font-size: 0.75rem;
   color: var(--muted-foreground);
   background: var(--gtm-surface);
@@ -253,7 +243,6 @@
   gap: 12px;
   padding: 6px var(--gtm-content-inset);
   background: var(--gtm-selection);
-  border-bottom: 1px solid var(--border);
   font-size: 0.8125rem;
   flex-shrink: 0;
 }
@@ -317,11 +306,9 @@
 }
 
 .records-permission {
-  padding: 12px 24px;
+  padding: 8px var(--gtm-content-inset);
   color: var(--muted-foreground);
-  background: var(--muted);
   font-size: 0.8125rem;
-  border-bottom: 1px solid var(--border);
 }
 .records-permission button {
   color: var(--gtm-link);

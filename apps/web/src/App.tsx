@@ -162,12 +162,10 @@ function AppContent() {
     const frame = requestAnimationFrame(focusTitle)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
   }, [location.pathname])
-  // The chat home paints a sky; the toolbar continues it.
-  const isChatHome = location.pathname.replace(/\/$/, "") === "/chat" && !new URLSearchParams(location.search).get("id")
 
 
   return (
-    <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch overflow-hidden" data-sky={isChatHome || undefined}>
+    <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch overflow-hidden">
       <TopBar title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)}
         setTitleSlot={setTitleSlot} setActionsSlot={setActionsSlot} setChatSlot={setChatSlot} />
       <OfflineIndicator />

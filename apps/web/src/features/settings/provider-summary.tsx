@@ -1,5 +1,4 @@
-import { Check, ChevronDown, Star } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { ChevronDown } from "lucide-react"
 import { ProviderIcon } from "./provider-icon"
 
 interface SummaryProps {
@@ -10,20 +9,21 @@ interface SummaryProps {
   dirty: boolean
   expanded: boolean
   editor: string
+  /** A quiet second line, e.g. the free tier. */
+  detail?: string
   onToggle(): void
 }
 
-export function ProviderSummary({ name, icon, configured, isDefault, dirty, expanded, editor, onToggle }: SummaryProps) {
+/** One flat row. Only what needs attention gets a label: a default, an unsaved draft, a missing key. */
+export function ProviderSummary({ name, icon, configured, isDefault, dirty, expanded, editor, detail, onToggle }: SummaryProps) {
   return (
     <button type="button" className="provider-summary" aria-expanded={expanded}
       aria-controls={editor} onClick={onToggle}>
       <ProviderIcon icon={icon} />
-      <span className="min-w-0 flex-1 text-left font-medium [overflow-wrap:anywhere]">{name}</span>
-      {dirty && <span className="text-xs text-muted-foreground">Draft</span>}
-      {isDefault && <Badge variant="secondary"><Star className="size-3" /> Default</Badge>}
-      {configured
-        ? <Check className="size-4 text-[var(--t-color-green11)]" aria-label="Configured" role="img" />
-        : <span className="sr-only">Not configured</span>}
+      <span className="provider-summary-name">{name}{detail && <small>{detail}</small>}</span>
+      {dirty && <span className="provider-summary-meta">Draft</span>}
+      {isDefault && <span className="provider-summary-meta">Default</span>}
+      {!configured && <span className="provider-summary-meta">Not set</span>}
       <ChevronDown aria-hidden="true" className={`size-4 text-muted-foreground ${expanded ? "rotate-180" : ""}`} />
     </button>
   )
