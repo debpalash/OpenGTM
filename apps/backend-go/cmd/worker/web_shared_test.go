@@ -29,21 +29,25 @@ func TestWorkerLeadwebIsShared(t *testing.T) {
 }
 
 func TestWorkerLeadwebSeparatesProviderCredentials(t *testing.T) {
-	env := map[string]string{"FIRECRAWL_API_KEY": "fc-account-a"}
-	get := func(k string) string { return env[k] }
-	cfg := config.Config{AppEnv: "test"}
-	a, err := workerLeadweb(cfg, get)
-	if err != nil || !a.Web.Search.CanSearchWithoutBrowser() {
-		t.Fatal("API-only search not configured", err)
-	}
-	env["FIRECRAWL_API_KEY"] = "fc-account-b"
-	b, err := workerLeadweb(cfg, get)
-	if err != nil || b.Web == a.Web {
-		t.Fatal("different provider credentials reused a cached client", err)
-	}
-	c, err := workerLeadweb(cfg, get)
-	if err != nil || c.Web != b.Web {
-		t.Fatal("same credentials did not share the process client", err)
+	for _, key := range []string{"FIRECRAWL_API_KEY", "MONID_API_KEY"} {
+		t.Run(key, func(t *testing.T) {
+			env := map[string]string{key: "test-account-a"}
+			get := func(k string) string { return env[k] }
+			cfg := config.Config{AppEnv: "test"}
+			a, err := workerLeadweb(cfg, get)
+			if err != nil || !a.Web.Search.CanSearchWithoutBrowser() {
+				t.Fatal("API-only search not configured", err)
+			}
+			env[key] = "test-account-b"
+			b, err := workerLeadweb(cfg, get)
+			if err != nil || b.Web == a.Web {
+				t.Fatal("different provider credentials reused a cached client", err)
+			}
+			c, err := workerLeadweb(cfg, get)
+			if err != nil || c.Web != b.Web {
+				t.Fatal("same credentials did not share the process client", err)
+			}
+		})
 	}
 }
 

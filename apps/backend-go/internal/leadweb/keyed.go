@@ -129,6 +129,11 @@ var keyedRegistry = []keyedEngine{
 		configured: func(e *KeyedEngines) bool { return e.cfg.KeenableKey != "" || e.cfg.KeenableEnabled },
 		search:     keenableSearch,
 	},
+	{
+		name:       "monid",
+		configured: func(e *KeyedEngines) bool { return e.cfg.MonidKey != "" },
+		search:     monidSearch,
+	},
 }
 
 func obj(d map[string]any, k string) map[string]any {
