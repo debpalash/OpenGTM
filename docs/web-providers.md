@@ -5,6 +5,7 @@ The Go backend can use these operator-configured APIs independently:
 | Provider | Role | Setup |
 | --- | --- | --- |
 | Firecrawl | Opt-in fallback web search with plain snippets | [Firecrawl setup](providers/firecrawl.md) |
+| Monid | Opt-in Tavily web search with cited snippets | [Monid setup](providers/monid.md) |
 | Keenable | Opt-in fallback web search (key or explicit keyless flag) | [Keenable setup](providers/keenable.md) |
 | Spicrawl | Recommended page/PDF-to-markdown provider for research | [Spicrawl setup](providers/spicrawl.md) |
 

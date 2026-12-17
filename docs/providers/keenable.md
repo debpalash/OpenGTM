@@ -23,7 +23,7 @@ SEARCH_ENGINE_TIMEOUT=10
 Restart the API and worker after changing the server environment. If both are
 set, the key is used. A key alone enables the engine (the key is the opt-in).
 `keenable` is last in the default fallback order
-(`serpapi,bing,google_cse,brave,serpingapi,serply,firecrawl,keenable`); keyless
+(`serpapi,bing,google_cse,brave,serpingapi,serply,firecrawl,monid,keenable`); keyless
 browser results win first, and news never invokes this chain.
 
 ## What is sent, and when
