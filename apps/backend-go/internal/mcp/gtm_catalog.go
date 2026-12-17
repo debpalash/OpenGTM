@@ -109,3 +109,13 @@ func limitArg(a Args, def, max int64) (int, error) {
 	}
 	return int(n), nil
 }
+
+// stepCount is the number of steps in a stored sequence steps array (0 when it
+// is not an array).
+func stepCount(raw json.RawMessage) int {
+	var steps []json.RawMessage
+	if json.Unmarshal(raw, &steps) != nil {
+		return 0
+	}
+	return len(steps)
+}
