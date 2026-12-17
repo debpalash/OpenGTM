@@ -12,8 +12,9 @@
 </a>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow-teaser.mp4"><b>▶ Teaser · 24s</b></a>　 · 　
-  <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow.mp4"><b>▶ Full demo · 60s</b></a>　 · 　
+  <a href="https://youtu.be/eWu3FDSttCQ"><b>▶ Watch teaser on YouTube</b></a> ·
+  <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow-teaser.mp4">Teaser MP4 · 24s</a> ·
+  <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow.mp4"><b>Full demo · 60s</b></a> ·
   <a href="#self-host-with-docker">Self-host</a>　 · 　
   <a href="apps/native/README.md#downloads">Desktop &amp; mobile</a>
 </p>
