@@ -117,11 +117,14 @@ type Server struct {
 
 	inflightMu sync.Mutex
 	inflight   map[string]int
+
+	resources []ResourceSpec
+	prompts   []PromptSpec
 }
 
 // NewServer builds a Server over d and its tool registry.
 func NewServer(d Deps, tools Registry) *Server {
-	s := &Server{d: d, tools: tools, inflight: map[string]int{}}
+	s := &Server{d: d, tools: tools, inflight: map[string]int{}, resources: resourceSpecs(), prompts: promptSpecs()}
 	s.Execute = s.execute
 	return s
 }
@@ -171,7 +174,7 @@ func (s *Server) Handle(ctx context.Context, c Ctx, raw []byte) (resp []byte, re
 	case req.Method == "initialize":
 		return resultBytes(id, pyjson.NewObj(
 			"protocolVersion", initVersion(ctx, req),
-			"capabilities", pyjson.NewObj("tools", pyjson.NewObj("listChanged", false)),
+			"capabilities", s.initCapabilities(c),
 			"serverInfo", pyjson.NewObj("name", serverName, "version", serverVersion),
 		)), true
 	case strings.HasPrefix(req.Method, "notifications/"):
@@ -201,6 +204,28 @@ func (s *Server) Handle(ctx context.Context, c Ctx, raw []byte) (resp []byte, re
 		)), true
 	case req.Method == "ping":
 		return resultBytes(id, pyjson.NewObj()), true
+	case strings.HasPrefix(req.Method, "resources/") && len(s.visibleResources(c)) == 0,
+		strings.HasPrefix(req.Method, "prompts/") && len(s.visiblePrompts(c)) == 0:
+		// Not advertised to this token (initialize): the method does not exist
+		// for it, which keeps the Python wire answer for leads:read tokens.
+	case req.Method == "resources/list":
+		return resultBytes(id, s.listResources(c)), true
+	case req.Method == "resources/templates/list":
+		return resultBytes(id, pyjson.NewObj("resourceTemplates", []any{})), true
+	case req.Method == "resources/read":
+		out, rerr := s.readResource(ctx, c, req.Params)
+		if rerr != nil {
+			return errorBytes(id, *rerr), true
+		}
+		return resultBytes(id, out), true
+	case req.Method == "prompts/list":
+		return resultBytes(id, s.listPrompts(c)), true
+	case req.Method == "prompts/get":
+		out, rerr := s.getPrompt(c, req.Params)
+		if rerr != nil {
+			return errorBytes(id, *rerr), true
+		}
+		return resultBytes(id, out), true
 	}
 	return errorBytes(id, rpcError{codeMethodNotFound, "Method not found: " + req.Method}), true
 }

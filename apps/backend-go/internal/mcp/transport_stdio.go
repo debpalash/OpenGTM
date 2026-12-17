@@ -36,7 +36,7 @@ type stdioEvent struct {
 // ServeStdio serves line-delimited and Content-Length framed JSON-RPC over
 // in/out. It authenticates once with token (a refusal is reported on stderr and
 // returned as an error), then handles messages strictly in order, revalidating
-// the session before tools/list and tools/call at most every
+// the session before tools, resources and prompts calls at most every
 // Cfg.StdioRevalidateSeconds (D8). EOF and ctx cancellation return nil. Only
 // protocol bytes are written to out.
 func ServeStdio(ctx context.Context, s *Server, d Deps, in io.Reader, out io.Writer, token string) error {
@@ -79,7 +79,7 @@ func ServeStdio(ctx context.Context, s *Server, d Deps, in io.Reader, out io.Wri
 			continue
 		}
 		if t := now(); t.Sub(validated) >= interval {
-			if req, id, perr := parseRequest(ev.body); perr == nil && (req.Method == "tools/list" || req.Method == "tools/call") {
+			if req, id, perr := parseRequest(ev.body); perr == nil && sessionBound(req.Method) {
 				nc, rerr := resolveSession(ctx, d, token)
 				var ae *AuthError
 				switch {
@@ -241,4 +241,10 @@ func readStdio(ctx context.Context, br *bufio.Reader, events chan<- stdioEvent) 
 			return
 		}
 	}
+}
+
+// sessionBound reports whether method reads workspace data, so a stdio session
+// is revalidated before answering it.
+func sessionBound(method string) bool {
+	return strings.HasPrefix(method, "tools/") || strings.HasPrefix(method, "resources/") || strings.HasPrefix(method, "prompts/")
 }
