@@ -17,7 +17,7 @@ import (
 // gtmSpecs is the GTM tool catalog, in list order.
 func gtmSpecs() []ToolSpec {
 	var out []ToolSpec
-	for _, s := range [][]ToolSpec{contextSpecs, memorySpecs} {
+	for _, s := range [][]ToolSpec{contextSpecs, memorySpecs, peopleSpecs} {
 		out = append(out, s...)
 	}
 	return out
@@ -26,7 +26,7 @@ func gtmSpecs() []ToolSpec {
 // gtmReadTools and gtmWriteTools are the handlers for gtmSpecs.
 func gtmReadTools(d Deps) []Tool {
 	var out []Tool
-	for _, ts := range [][]Tool{contextReadTools(d), memoryReadTools(d)} {
+	for _, ts := range [][]Tool{contextReadTools(d), memoryReadTools(d), peopleReadTools(d)} {
 		out = append(out, ts...)
 	}
 	return out

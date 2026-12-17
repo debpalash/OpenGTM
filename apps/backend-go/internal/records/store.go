@@ -275,6 +275,12 @@ func (s Store) Get(ctx context.Context, ws string, k Kind, id string) (Record, e
 	err := tenancy.InWorkspace(ctx, s.Pool, ws, func(tx pgx.Tx) error { var e error; out, e = get(ctx, tx, ws, k, id, true); return e })
 	return out, err
 }
+// GetTx reads one record with its details (field owners, employments, external ids) under the caller's
+// workspace transaction.
+func GetTx(ctx context.Context, tx pgx.Tx, ws string, k Kind, id string) (Record, error) {
+	return get(ctx, tx, ws, k, id, true)
+}
+
 // CompanySummary reads the accepted values under the caller's workspace transaction.
 func CompanySummary(ctx context.Context, tx pgx.Tx, ws, id string) (Record, error) {
 	return get(ctx, tx, ws, Company, id, false)

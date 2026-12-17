@@ -129,3 +129,12 @@ func (e *gtmEnv) count(t *testing.T, ws, q string) int {
 	e.in(t, ws, func(tx pgx.Tx) error { return tx.QueryRow(context.Background(), q, ws).Scan(&n) })
 	return n
 }
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
