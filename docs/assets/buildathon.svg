@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="128" viewBox="0 0 1120 128" role="img" aria-labelledby="title">
+  <title id="title">Help us win the OpenUI Buildathon — Upvote OpenGTM</title>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".2">
+      <stop stop-color="#171a3d"/><stop offset=".54" stop-color="#0b101e"/><stop offset="1" stop-color="#103734"/>
+    </linearGradient>
+    <linearGradient id="ice" x2="1" y2="1">
+      <stop stop-color="#8485ff"/><stop offset="1" stop-color="#57f5d1"/>
+    </linearGradient>
+    <path id="arc" d="M416 162C709 128 608 -73 1000 -40" fill="none" stroke="url(#ice)"/>
+    <g id="fan">
+      <use href="#arc"/><use href="#arc" x="9"/><use href="#arc" x="18"/><use href="#arc" x="27"/>
+    </g>
+  </defs>
+  <rect width="1120" height="128" rx="18" fill="url(#night)"/>
+  <g opacity=".29">
+    <use href="#fan"/><use href="#fan" x="36"/><use href="#fan" x="72"/><use href="#fan" x="108"/>
+  </g>
+  <g transform="translate(30 18) scale(.72)" stroke="url(#ice)" fill="none" stroke-width="16" stroke-linecap="square">
+    <path d="M20 92V43C20 30 30 20 43 20H88 M108 36V85C108 98 98 108 85 108H40"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-weight="bold">
+    <text x="150" y="49" font-size="17" letter-spacing="3" fill="#83e9d9">OPENUI BUILDATHON</text>
+    <text x="148" y="91" font-size="36" fill="#fafbff">Help OpenGTM win</text>
+    <rect x="801" y="31" width="285" height="66" rx="33" fill="#82f7db"/>
+    <path d="M836 69l11-11 11 11" fill="none" stroke="#0c1d29" stroke-width="4"/>
+    <text x="875" y="72" font-size="22" fill="#0c1d29">Upvote OpenGTM</text>
+  </g>
+</svg>
