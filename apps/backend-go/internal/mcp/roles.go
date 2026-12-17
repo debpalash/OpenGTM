@@ -20,6 +20,13 @@ const (
 	CapOutreachSend     = "outreach:send"
 	CapLeadsDelete      = "leads:delete"
 	CapWorkbooksDelete  = "workbooks:delete"
+
+	// GTM agent capabilities (docs/plans/2026-12-17-mcp-gtm-agent-plan.md). They
+	// have no Python twin; no fixture token holds them.
+	CapMemoryRead     = "memory:read"
+	CapMemoryWrite    = "memory:write"
+	CapOutreachRead   = "outreach:read"
+	CapSequencesWrite = "sequences:write"
 )
 
 func capSet(c ...string) map[string]bool {
@@ -34,11 +41,13 @@ func capSet(c ...string) map[string]bool {
 var (
 	ReadCaps  = capSet(CapLeadsRead)
 	WriteCaps = capSet(CapLeadsWrite, CapSequencesEnroll, CapWorkbooksWrite,
-		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
+		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete,
+		CapMemoryWrite, CapSequencesWrite)
 	// AdminOnlyCaps demand the workspace admin role (owner passes).
 	AdminOnlyCaps = capSet(CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
 	AllCaps       = capSet(CapLeadsRead, CapRecordsRead, CapLeadsWrite, CapSequencesEnroll, CapWorkbooksWrite,
-		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete)
+		CapAutomationsWrite, CapOutreachSend, CapLeadsDelete, CapWorkbooksDelete,
+		CapMemoryRead, CapMemoryWrite, CapOutreachRead, CapSequencesWrite)
 )
 
 // Workspace roles allowed to perform a standard write / a destructive or send tool.

@@ -18,7 +18,7 @@ var publicSpecs = append(append(Specs[:len(Specs):len(Specs)], ToolSpec{
 	InputSchema: pyjson.NewObj("type", "object", "properties", pyjson.NewObj(
 		"company_id", pyjson.NewObj("type", "string", "description", "Shared Company record ID"),
 	), "required", []any{"company_id"}),
-}), extraReadSpecs...)
+}), append(extraReadSpecs[:len(extraReadSpecs):len(extraReadSpecs)], gtmSpecs()...)...)
 
 func companyTool(d Deps) Tool {
 	return Tool{Name: "get_company", Capability: CapRecordsRead, Handler: func(ctx context.Context, c Ctx, a Args) (string, error) {

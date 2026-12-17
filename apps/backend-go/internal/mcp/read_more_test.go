@@ -30,7 +30,7 @@ func TestExtraReadToolsRegisteredAndCataloged(t *testing.T) {
 	}
 	// They are public specs, after the 15 generated ones and get_company.
 	var cat []string
-	for _, s := range publicSpecs[len(Specs)+1:] {
+	for _, s := range publicSpecs[len(Specs)+1 : len(Specs)+1+len(extraReadSpecs)] {
 		cat = append(cat, s.Name)
 	}
 	sort.Strings(cat)

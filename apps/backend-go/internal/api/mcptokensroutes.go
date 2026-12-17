@@ -40,6 +40,8 @@ var allMCPCapabilities = map[string]bool{
 	"records:read": true,
 	"leads:read": true, "leads:write": true, "sequences:enroll": true, "workbooks:write": true,
 	"automations:write": true, "outreach:send": true, "leads:delete": true, "workbooks:delete": true,
+	// GTM agent capabilities (internal/mcp roles.go).
+	"memory:read": true, "memory:write": true, "outreach:read": true, "sequences:write": true,
 }
 
 // RegisterMCPTokens registers /api/mcp/tokens (workspace admin only).

@@ -38,8 +38,9 @@ func BuildRegistry(d Deps) Registry {
 	reads := append(readTools(d), enrichTools(d)...)
 	reads = append(reads, companyTool(d))
 	reads = append(reads, extraReadTools(d)...)
+	reads = append(reads, gtmReadTools(d)...)
 	var writes []WriteTool
-	for _, ws := range [][]WriteTool{leadWriteTools(d), workbookWriteTools(d), outreachWriteTools(d), automationWriteTools(d)} {
+	for _, ws := range [][]WriteTool{leadWriteTools(d), workbookWriteTools(d), outreachWriteTools(d), automationWriteTools(d), gtmWriteTools(d)} {
 		writes = append(writes, ws...)
 	}
 	r := NewRegistry(reads, writes)
