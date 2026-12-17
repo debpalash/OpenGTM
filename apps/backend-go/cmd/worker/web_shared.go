@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
 	"strings"
@@ -21,6 +23,11 @@ type sharedWeb struct {
 }
 
 var (
+	// Only this worker needs to compare cache entries across requests.
+	sharedWebKey = func() (key [32]byte) {
+		rand.Read(key[:])
+		return key
+	}()
 	sharedWebMu sync.Mutex
 	sharedWebs  = map[[32]byte]sharedWeb{}
 )
@@ -39,14 +46,15 @@ func workerLeadweb(cfg config.Config, get func(string) string) (sharedWeb, error
 	}
 	// Secret formatting is deliberately redacted. Fingerprint the actual
 	// credentials separately so different provider accounts never share a cache.
-	credentials := sha256.New()
-	for _, secret := range []config.Secret{lw.SerpAPIKey, lw.BingKey, lw.GoogleCSEID, lw.GoogleCSEKey,
+	credentials := hmac.New(sha256.New, sharedWebKey[:])
+	for _, secret := range []config.Secret{sc.BrowserToken, lw.SerpAPIKey, lw.BingKey, lw.GoogleCSEID, lw.GoogleCSEKey,
 		lw.BraveKey, lw.SerpingAPIKey, lw.SerplyKey, lw.FirecrawlKey, lw.MonidKey, lw.KeenableKey, lw.SpicrawlKey, lw.ProxyManagerURL, lw.ProxyList} {
 		_, _ = fmt.Fprintf(credentials, "%d:", len(secret.Reveal()))
 		_, _ = credentials.Write([]byte(secret.Reveal()))
 	}
-	key := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%s\x00%#v\x00%x", sc.BrowserURL, sc.BrowserToken.Reveal(),
-		cfg.AppEnv, strings.Join(cfg.EgressAllowHosts, ","), lw, credentials.Sum(nil))))
+	_, _ = fmt.Fprintf(credentials, "%s\x00%s\x00%s\x00%#v", sc.BrowserURL, cfg.AppEnv, strings.Join(cfg.EgressAllowHosts, ","), lw)
+	var key [sha256.Size]byte
+	credentials.Sum(key[:0])
 	sharedWebMu.Lock()
 	defer sharedWebMu.Unlock()
 	if w, ok := sharedWebs[key]; ok {
