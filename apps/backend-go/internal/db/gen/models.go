@@ -1384,6 +1384,25 @@ type WorkspaceMemberPermission struct {
 	UpdatedAt   float64
 }
 
+type WorkspaceMemory struct {
+	ID             pgtype.UUID
+	WorkspaceID    string
+	Kind           string
+	Title          string
+	Body           string
+	Tags           []string
+	SubjectType    pgtype.Text
+	SubjectID      pgtype.Text
+	Source         string
+	CreatedByToken pgtype.Text
+	CreatedByUser  pgtype.Int4
+	UpdatedByToken pgtype.Text
+	UpdatedByUser  pgtype.Int4
+	ArchivedAt     pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type WorkspaceOidcIdentity struct {
 	WorkspaceID string
 	Issuer      string

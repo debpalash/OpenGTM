@@ -20,8 +20,26 @@ type Observation struct {
 }
 
 func (s Store) History(ctx context.Context, ws string, k Kind, id string, before int64) ([]Observation, error) {
-	out := []Observation{}
+	var out []Observation
 	e := tenancy.InWorkspace(ctx, s.Pool, ws, func(tx pgx.Tx) error {
+		var e error
+		out, e = HistoryTx(ctx, tx, ws, k, id, before)
+		return e
+	})
+	if errors.Is(e, pgx.ErrNoRows) {
+		e = ErrNotFound
+	}
+	if out == nil {
+		out = []Observation{}
+	}
+	return out, e
+}
+
+// HistoryTx is History under the caller's workspace transaction: the newest 200 observations of the record
+// (with a person's employment observations), ids below before when before > 0.
+func HistoryTx(ctx context.Context, tx pgx.Tx, ws string, k Kind, id string, before int64) ([]Observation, error) {
+	out := []Observation{}
+	e := func() error {
 		if _, e := get(ctx, tx, ws, k, id, false); e != nil {
 			return e
 		}
@@ -38,9 +56,6 @@ func (s Store) History(ctx context.Context, ws string, k Kind, id string, before
 			out = append(out, o)
 		}
 		return rows.Err()
-	})
-	if errors.Is(e, pgx.ErrNoRows) {
-		e = ErrNotFound
-	}
+	}()
 	return out, e
 }

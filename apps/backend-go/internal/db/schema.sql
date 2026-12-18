@@ -3480,6 +3480,39 @@ CREATE TABLE public.workspace_members (
 );
 
 --
+-- Name: workspace_memory; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workspace_memory (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    workspace_id character varying NOT NULL,
+    kind text NOT NULL,
+    title text NOT NULL,
+    body text DEFAULT ''::text NOT NULL,
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    subject_type text,
+    subject_id text,
+    source text DEFAULT 'mcp'::text NOT NULL,
+    created_by_token text,
+    created_by_user integer,
+    updated_by_token text,
+    updated_by_user integer,
+    archived_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workspace_memory_body_check CHECK ((char_length(body) <= 8192)),
+    CONSTRAINT workspace_memory_check CHECK (((subject_type IS NULL) = (subject_id IS NULL))),
+    CONSTRAINT workspace_memory_kind_check CHECK ((kind = ANY (ARRAY['icp'::text, 'positioning'::text, 'persona'::text, 'playbook'::text, 'learning'::text, 'preference'::text, 'note'::text]))),
+    CONSTRAINT workspace_memory_source_check CHECK ((source = ANY (ARRAY['mcp'::text, 'ui'::text, 'api'::text, 'copilot'::text]))),
+    CONSTRAINT workspace_memory_subject_id_check CHECK ((char_length(subject_id) <= 255)),
+    CONSTRAINT workspace_memory_subject_type_check CHECK ((subject_type = ANY (ARRAY['company'::text, 'person'::text, 'lead'::text, 'sequence'::text, 'workbook'::text, 'audience'::text]))),
+    CONSTRAINT workspace_memory_tags_check CHECK ((cardinality(tags) <= 20)),
+    CONSTRAINT workspace_memory_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+);
+
+ALTER TABLE ONLY public.workspace_memory FORCE ROW LEVEL SECURITY;
+
+--
 -- Name: workspace_oidc_identities; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4648,6 +4681,13 @@ ALTER TABLE ONLY public.workspace_member_permissions
 
 ALTER TABLE ONLY public.workspace_members
     ADD CONSTRAINT workspace_members_pkey PRIMARY KEY (workspace_id, user_id);
+
+--
+-- Name: workspace_memory workspace_memory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_memory
+    ADD CONSTRAINT workspace_memory_pkey PRIMARY KEY (id);
 
 --
 -- Name: workspace_oidc_identities workspace_oidc_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -6016,6 +6056,18 @@ CREATE UNIQUE INDEX uq_leads_ws_company_city ON public.leads USING btree (worksp
 CREATE UNIQUE INDEX uq_leads_ws_person ON public.leads USING btree (workspace_id, company, city, person_entity_id) WHERE (person_entity_id IS NOT NULL);
 
 --
+-- Name: workspace_memory_active_title; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX workspace_memory_active_title ON public.workspace_memory USING btree (workspace_id, kind, lower(title)) WHERE (archived_at IS NULL);
+
+--
+-- Name: workspace_memory_recent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workspace_memory_recent ON public.workspace_memory USING btree (workspace_id, updated_at DESC) WHERE (archived_at IS NULL);
+
+--
 -- Name: workbook_enrichments a_cell_record_scope; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -6728,6 +6780,20 @@ ALTER TABLE ONLY public.workspace_member_permissions
 
 ALTER TABLE ONLY public.workspace_members
     ADD CONSTRAINT workspace_members_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
+
+--
+-- Name: workspace_memory workspace_memory_created_by_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_memory
+    ADD CONSTRAINT workspace_memory_created_by_user_fkey FOREIGN KEY (created_by_user) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: workspace_memory workspace_memory_updated_by_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_memory
+    ADD CONSTRAINT workspace_memory_updated_by_user_fkey FOREIGN KEY (updated_by_user) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: workspace_oidc_identities workspace_oidc_identities_workspace_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -7522,6 +7588,12 @@ CREATE POLICY workspace_isolation ON public.workspace_credits USING (((workspace
 CREATE POLICY workspace_isolation ON public.workspace_member_permissions USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
 
 --
+-- Name: workspace_memory workspace_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY workspace_isolation ON public.workspace_memory USING (((workspace_id)::text = current_setting('app.workspace_id'::text, true))) WITH CHECK (((workspace_id)::text = current_setting('app.workspace_id'::text, true)));
+
+--
 -- Name: workspace_scim_group_members workspace_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -7550,6 +7622,12 @@ CREATE POLICY workspace_isolation ON public.workspace_settings USING (((workspac
 --
 
 ALTER TABLE public.workspace_member_permissions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: workspace_memory; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.workspace_memory ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: workspace_scim_group_members; Type: ROW SECURITY; Schema: public; Owner: -
