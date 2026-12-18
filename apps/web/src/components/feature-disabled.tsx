@@ -6,7 +6,7 @@
 // `fromError()` picks the right variant + copy from a thrown ApiError so pages
 // never render blank.
 
-import { Lock, PlugZap } from "lucide-react"
+import { PageContent, PageHeader, ViewState } from "@/design-system/patterns/workbench"
 import { ApiError } from "@/lib/api"
 
 export type FeatureDisabledVariant = "flag-off" | "dependency"
@@ -25,7 +25,6 @@ export function FeatureDisabled({
   detail,
   docHref,
 }: FeatureDisabledProps) {
-  const Icon = variant === "dependency" ? PlugZap : Lock
   const title = variant === "dependency" ? `${feature} unavailable` : `${feature} disabled`
   const body =
     detail ??
@@ -34,22 +33,26 @@ export function FeatureDisabled({
       : "Ask your admin to enable it.")
 
   return (
-    <div className="flex h-full min-h-[40vh] flex-col items-center justify-center gap-3 p-8 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="size-5" />
-      </div>
-      <h1 className="text-base font-semibold">{title}</h1>
-      <p className="max-w-md text-xs text-muted-foreground">{body}</p>
-      {docHref && (
-        <a
-          href={docHref}
-          className="text-xs text-primary underline-offset-4 hover:underline"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Learn more
-        </a>
-      )}
+    <div className="workbench-page">
+      <PageHeader title={feature} />
+      <PageContent>
+        <ViewState
+          title={title}
+          description={body}
+          action={
+            docHref && (
+              <a
+                href={docHref}
+                className="text-primary underline-offset-4 hover:underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Learn more
+              </a>
+            )
+          }
+        />
+      </PageContent>
     </div>
   )
 }

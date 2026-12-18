@@ -8,12 +8,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Timer } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { PageContent, PageHeader } from "@/design-system/patterns/workbench"
 import { useConfirm } from "@/components/dialog-provider"
 import { useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import { ApiError, getSequence, saveSequenceDraft, type SeqStep, type Sequence } from "@/lib/api"
@@ -27,7 +23,8 @@ import {
 } from "@/lib/offline/outreach-drafts"
 import { refreshedLabel } from "@/lib/offline/query-persistence"
 import { queryKeys } from "@/lib/query-client"
-import { MAX_DELAY_HOURS, stepError } from "./sequence-validation"
+import { stepError } from "./sequence-validation"
+import { StepFields } from "./step-fields"
 
 const stepName = (index: number) => index === 0 ? "Initial email" : `Follow-up ${index}`
 
@@ -184,98 +181,67 @@ export function SequenceDraftEditor({ sequence, restored, scope, onSaved, onClos
 
   const keptLabel = typeof kept === "number" ? refreshedLabel(kept, Date.now()) : ""
   const blocked = found && found.kind !== "ready" && found.kind !== "unchanged" ? found as Review : null
-  return <section className="account-draft-composer sequence-draft-editor" aria-label="Edit sequence draft">
-    <h2 className="text-lg font-semibold">{sequence.name}</h2>
+  return <div className="workbench-page">
+    <PageHeader
+      title={sequence.name}
+      back={{
+        label: dirty ? "Close and keep edits" : "Close",
+        // Edits that could not be stored would be lost by closing: only Save or Discard then.
+        onClick: () => {
+          if (save.isPending) return
+          if (dirty && kept === false) void discard()
+          else { release(); onClose() }
+        },
+      }}
+      actions={<Button onClick={() => blocked ? setReview(blocked) : submit()} disabled={save.isPending || !online || !dirty}
+        aria-describedby={dirty ? "sequence-draft-status" : undefined}>Save changes</Button>}
+    />
+    <PageContent>
+      <section className="engage-form sequence-draft-editor" aria-label="Edit sequence draft">
+        {resumed && dirty && kept !== false && <p className="sequence-draft-note" role="status">
+          Restored your unsaved edits from this device, last changed {keptLabel}.
+        </p>}
 
-    {resumed && dirty && kept !== false && <p className="sequence-draft-note" role="status">
-      Restored your unsaved edits from this device, last changed {keptLabel}.
-    </p>}
+        <fieldset disabled={save.isPending} className="engage-steps min-w-0">
+          {steps.map((step, index) => (
+            <StepFields
+              key={index}
+              index={index}
+              step={step}
+              onChange={(field, value) => edit(index, field, value)}
+              bodyLabel={base.steps[index] && plainDraftBody(base.steps[index].body_html) === null ? "Body (HTML)" : "Body"}
+              fields={false}
+            />
+          ))}
+        </fieldset>
 
-    <fieldset disabled={save.isPending} className="min-w-0 space-y-3">
-      {steps.map((step, index) => (
-        <Card key={index}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-xs font-medium">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                  {index + 1}
-                </span>
-                {index === 0 ? "Initial Email" : `Follow-up ${index}`}
-              </CardTitle>
-              {index > 0 && (
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Timer className="size-3" />
-                  <Input
-                    type="number"
-                    min={0}
-                    max={MAX_DELAY_HOURS}
-                    aria-label={`Delay hours before step ${index + 1}`}
-                    value={step.delay_hours}
-                    onChange={(event) => edit(index, "delay_hours", Number(event.target.value))}
-                    className="h-6 w-14 text-center text-xs"
-                  />
-                  <span>hrs after prev</span>
-                </div>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="space-y-1">
-              <Label htmlFor={`step-subj-${index}`} className="text-xs text-muted-foreground">Subject</Label>
-              <Input
-                id={`step-subj-${index}`}
-                value={step.subject}
-                onChange={(event) => edit(index, "subject", event.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`step-body-${index}`} className="text-xs text-muted-foreground">
-                {base.steps[index] && plainDraftBody(base.steps[index].body_html) === null ? "Body (HTML)" : "Body"}
-              </Label>
-              <Textarea
-                id={`step-body-${index}`}
-                value={step.body_html}
-                onChange={(event) => edit(index, "body_html", event.target.value)}
-                className="account-draft-body"
-              />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </fieldset>
+        {blocked && <div className="engage-callout" role="status">
+          <p>{blocked.kind === "conflict"
+            ? "This draft changed in the workspace after you started editing."
+            : blockedReason(blocked)}</p>
+          <Button variant="outline" onClick={() => setReview(blocked)}>
+            {blocked.kind === "conflict" ? "Review changes" : "See your options"}
+          </Button>
+        </div>}
 
-    {blocked && <div className="sequence-draft-note" data-tone="attention" role="status">
-      <p>{blocked.kind === "conflict"
-        ? "This draft changed in the workspace after you started editing."
-        : blockedReason(blocked)}</p>
-      <Button variant="outline" onClick={() => setReview(blocked)}>
-        {blocked.kind === "conflict" ? "Review changes" : "See your options"}
-      </Button>
-    </div>}
+        {dirty && <p id="sequence-draft-status" className="sequence-draft-note" role="status"
+          data-tone={kept === false ? "attention" : undefined}>
+          {kept === false
+            ? "These edits could not be stored on this device. Save them before you leave this page."
+            : !online
+              ? `Edits saved on this device ${keptLabel}. Reconnect to save them to the workspace.`
+              : found?.kind === "ready" && resumed
+                ? `Edits saved on this device ${keptLabel}. The workspace copy has not changed since you started; save when you are ready.`
+                : `Edits saved on this device ${keptLabel}. Not yet saved to the workspace.`}
+        </p>}
 
-    {dirty && <p id="sequence-draft-status" className="sequence-draft-note" role="status"
-      data-tone={kept === false ? "attention" : undefined}>
-      {kept === false
-        ? "These edits could not be stored on this device. Save them before you leave this page."
-        : !online
-          ? `Edits saved on this device ${keptLabel}. Reconnect to save them to the workspace.`
-          : found?.kind === "ready" && resumed
-            ? `Edits saved on this device ${keptLabel}. The workspace copy has not changed since you started; save when you are ready.`
-            : `Edits saved on this device ${keptLabel}. Not yet saved to the workspace.`}
-    </p>}
-
-    {save.isError && <p role="alert">{saveError(save.error)}</p>}
-    <div className="sequence-draft-actions">
-      <Button onClick={() => blocked ? setReview(blocked) : submit()} disabled={save.isPending || !online || !dirty}
-        aria-describedby={dirty ? "sequence-draft-status" : undefined}>Save changes</Button>
-      {/* Edits that could not be stored would be lost by closing: only Save or Discard then. */}
-      {!(dirty && kept === false) && <Button variant="ghost" onClick={() => { release(); onClose() }} disabled={save.isPending}>
-        {dirty ? "Close and keep edits" : "Close"}
-      </Button>}
-      {dirty && <Button variant="ghost" onClick={() => void discard()} disabled={save.isPending}>Discard edits</Button>}
-    </div>
-  </section>
+        {save.isError && <p role="alert">{saveError(save.error)}</p>}
+        {dirty && <div className="sequence-draft-actions">
+          <Button variant="ghost" onClick={() => void discard()} disabled={save.isPending}>Discard edits</Button>
+        </div>}
+      </section>
+    </PageContent>
+  </div>
 }
 
 function saveError(error: unknown): string {
@@ -314,8 +280,9 @@ function DraftReview({ name, review, mine, pending, error, onKeepMine, onTakeSer
   onDiscard: () => void
   onBack: () => void
 }) {
+  const header = <PageHeader title={name} back={{ label: "Back to my draft", onClick: onBack }} />
   if (review.kind !== "conflict") {
-    return <section className="sequence-conflict" aria-labelledby="sequence-conflict-title">
+    return <div className="workbench-page">{header}<PageContent><section className="sequence-conflict" aria-labelledby="sequence-conflict-title">
       <h2 id="sequence-conflict-title">Your edits could not be applied</h2>
       <p role="status">{blockedReason(review)} Copy your text if you want to keep it.</p>
       <article className="sequence-conflict-step">
@@ -330,13 +297,13 @@ function DraftReview({ name, review, mine, pending, error, onKeepMine, onTakeSer
         <Button variant="outline" onClick={onBack}>Back to my draft</Button>
         <Button variant="ghost" onClick={onDiscard}>Discard my edits</Button>
       </div>
-    </section>
+    </section></PageContent></div>
   }
 
   const theirs = toEditorSteps(review.server.steps)
   const count = Math.max(mine.length, theirs.length)
   const changedAt = review.server.updated_at ? new Date(review.server.updated_at) : null
-  return <section className="sequence-conflict" aria-labelledby="sequence-conflict-title">
+  return <div className="workbench-page">{header}<PageContent><section className="sequence-conflict" aria-labelledby="sequence-conflict-title">
     <h2 id="sequence-conflict-title">Review changes before saving</h2>
     <p role="status">
       {name} changed in the workspace{changedAt && !Number.isNaN(changedAt.getTime())
@@ -369,5 +336,5 @@ function DraftReview({ name, review, mine, pending, error, onKeepMine, onTakeSer
       <Button variant="outline" onClick={onCopy} disabled={pending}>Copy my text</Button>
       <Button variant="ghost" onClick={onBack} disabled={pending}>Back to my draft</Button>
     </div>
-  </section>
+  </section></PageContent></div>
 }

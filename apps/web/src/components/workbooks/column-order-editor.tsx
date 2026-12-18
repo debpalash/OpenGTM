@@ -54,15 +54,11 @@ export function ColumnOrderEditor({
   return (
     <section
       aria-labelledby={label}
-      className="space-y-2 border-t border-b py-3"
+      className="grid gap-2"
     >
-      <h2 id={label} className="text-sm font-medium">
-        Column order
+      <h2 id={label} className="text-xs text-muted-foreground">
+        Position {index + 1} of {columns.length}
       </h2>
-      <p className="text-xs text-muted-foreground">
-        Position {index + 1} of {columns.length}, including hidden columns.
-        Record identity stays pinned.
-      </p>
       <div className="flex gap-2">
         <Button
           variant="outline"
@@ -92,8 +88,7 @@ export function ColumnOrderEditor({
         className="space-y-2"
       >
         <Field
-          label="Column position"
-          description="Choose any position, then save the order."
+          label="Move to"
           error={error || undefined}
         >
           {(control) => (

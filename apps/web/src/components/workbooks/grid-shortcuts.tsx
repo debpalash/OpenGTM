@@ -1,4 +1,3 @@
-import { Keyboard } from "lucide-react"
 import { Button, Dialog } from "@/design-system/primitives"
 import { Kbd } from "@/components/ui/kbd"
 
@@ -17,15 +16,12 @@ const shortcuts = [
   ["Fill down from the top row", "Ctrl / ⌘", "D"],
 ]
 
-export function WorkbookShortcuts() {
-  return <Dialog.Root>
-    <Dialog.Trigger render={<Button className="workbook-secondary" startIcon={<Keyboard aria-hidden="true" className="size-4" />} />}>
-      Shortcuts
-    </Dialog.Trigger>
+export function WorkbookShortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Popup size="sm">
       <Dialog.Header>
         <Dialog.Title>Workbook shortcuts</Dialog.Title>
-        <Dialog.Description>Focus a cell to start. Double-click an input to edit it.</Dialog.Description>
+        <Dialog.Description>Focus a cell first.</Dialog.Description>
       </Dialog.Header>
       <Dialog.Body>
         <dl className="divide-y text-sm">

@@ -1,0 +1,87 @@
+/* Signal rows extend the shared list row: unread reads bolder, read recedes. */
+.signal-row {
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.signal-row .workbench-row-icon {
+  margin-top: 3px;
+}
+.signal-row .workbench-row-meta {
+  margin-top: 2px;
+}
+.signal-row[data-read="true"] .workbench-row-title {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.signal-row:not([data-read="true"]) .workbench-row-title {
+  font-weight: 600;
+}
+.signal-row .workbench-row-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.signal-row-description {
+  margin: 4px 0 2px;
+  max-width: 65ch;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.signal-row-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--gtm-radius-control);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.signal-row-source:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+@media (max-width: 520px) {
+  .signal-row {
+    flex-wrap: wrap;
+  }
+  .signal-row-body {
+    flex-basis: calc(100% - 32px);
+  }
+  .signal-row .workbench-row-meta {
+    margin-left: 28px;
+  }
+}
+
+/* Signals page: one toolbar row, trends open on demand. */
+.signals-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -16px;
+}
+.signals-trends {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.signals-trends > .workbench-section-heading {
+  margin-bottom: 0;
+}
+.signals-charts {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 24px;
+}
+.signals-charts figcaption {
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+}
+.signals-chart {
+  height: 180px;
+}
+@media (max-width: 640px) {
+  .signals-charts {
+    grid-template-columns: 1fr;
+  }
+}

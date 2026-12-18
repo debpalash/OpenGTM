@@ -1,5 +1,4 @@
-import { SectionDisclosure } from "@/components/section-disclosure"
-import { PageHeader } from "@/design-system/patterns/workbench"
+import { ErrorState, List, ListRow, PageContent, PageHeader, SectionHeading, Stats, ViewState } from "@/design-system/patterns/workbench"
 import { useState, useEffect } from "react"
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/lib/notify"
@@ -7,11 +6,8 @@ import { useAuth } from "@/lib/auth-context"
 import { useRole } from "@/lib/automation-hooks"
 import type { WatchSignal } from "@/lib/api"
 import { SignalFeed } from "@/components/signal-feed"
-import { ErrorState } from "@/components/states"
-import { Activity, RefreshCw, Loader2, Filter, Bell, Check } from "lucide-react"
+import { RefreshCw, Loader2, Check, BarChart3 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -58,6 +54,7 @@ export default function SignalsPage() {
   const canScan = user?.is_admin || user?.role === "admin" || user?.role === "superadmin"
   const [filter, setFilter] = useState("all")
   const [period, setPeriod] = useState("30")
+  const [showTrends, setShowTrends] = useState(false)
   const feed = useInfiniteQuery({
     queryKey: ["signals", activeWorkspaceId, "feed", filter],
     initialPageParam: undefined as string | number | undefined,
@@ -93,12 +90,14 @@ export default function SignalsPage() {
   const unread = signals.filter(item => !item.read).map(item => item.id)
   const sourcesQuery = useQuery({
     queryKey: ["signals", activeWorkspaceId, "sources"],
+    enabled: showTrends,
     queryFn: ({ signal }) => request<{ sources: SignalSource[] }>("/sources", { signal }),
     retry: false,
   })
   const sources = Array.isArray(sourcesQuery.data?.sources) ? sourcesQuery.data.sources : []
   const trends = useQuery({
     queryKey: ["signals", activeWorkspaceId, "analytics", period],
+    enabled: showTrends,
     queryFn: async ({ signal }) => {
       const data = await request<SignalAnalytics>("/analytics?days=" + period, { signal })
       if (!data?.summary || ![data.summary.total, data.summary.weighted_score, data.summary.active_accounts].every(Number.isFinite) || !Array.isArray(data.by_type) || !Array.isArray(data.trend) || !Array.isArray(data.top_accounts)) {
@@ -145,104 +144,113 @@ export default function SignalsPage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-1 sm:px-6 py-3">
+    <div className="workbench-page">
       <PageHeader
         title="Signals"
         actions={
-          <>
-            {canEdit && unread.length > 0 && <Button variant="ghost" aria-label={`Mark read (${unread.length})`} title="Mark loaded signals as read" disabled={!unread.length || markRead.isPending || feed.isFetching}
-              onClick={() => markRead.mutate(unread)}>
-              <Check /> <span className="hidden sm:inline">Mark read</span>
-            </Button>}
-            {canScan && <Button aria-label="Scan Now" onClick={() => scan.mutate()} disabled={scan.isPending}>
-              {scan.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Scan
-            </Button>}
-          </>
+          canScan && <Button aria-label="Scan Now" onClick={() => scan.mutate()} disabled={scan.isPending}>
+            {scan.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            Scan
+          </Button>
         }
       />
-      <div className="flex flex-col gap-3 p-4">
-      {!!sources.length && <SectionDisclosure label="Signal sources"><div className="flex flex-wrap items-center gap-2">{sources.map(source => <Badge key={source.id} variant={source.maturity === "supported" ? "default" : "secondary"} title={source.signal_types?.join(", ")}>{source.id.replaceAll("_", " ")} · {source.maturity}</Badge>)}</div></SectionDisclosure>}
-
-      <SectionDisclosure label="Signal trends">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between"><div><h2 className="text-sm font-medium">Momentum</h2></div><Select value={period} onValueChange={value => setPeriod(value || "30")}><SelectTrigger aria-label="Signal history period" className="h-8 w-28 text-xs"><SelectValue>{period} days</SelectValue></SelectTrigger><SelectContent><SelectItem value="7">7 days</SelectItem><SelectItem value="30">30 days</SelectItem><SelectItem value="90">90 days</SelectItem></SelectContent></Select></div>
-        {trends.isError ? (
-          <div role="alert" className="text-sm">Signal trends are unavailable. <Button variant="outline" size="sm" disabled={trends.isFetching} onClick={() => void trends.refetch()}>Retry trends</Button></div>
-        ) : !analytics ? (
-          <p role="status" className="text-xs text-muted-foreground">Loading signal trends…</p>
-        ) : <>
-        {(analytics.summary.total > 0 || analytics.summary.momentum_pct !== null || analytics.by_type.length > 0 || analytics.trend.some(day => day.count || day.weight)) && <>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{[
-          ["Signals", analytics.summary.total.toLocaleString()], ["Weighted intent", analytics.summary.weighted_score.toLocaleString()], ["Active accounts", analytics.summary.active_accounts.toLocaleString()], ["Momentum", analytics.summary.momentum_pct === null ? "New" : `${analytics.summary.momentum_pct >= 0 ? "+" : ""}${analytics.summary.momentum_pct}%`],
-        ].map(([label, value]) => <Card key={label}><CardContent className="p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></CardContent></Card>)}</div>
-        <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
-          <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Daily weighted intent</CardTitle></CardHeader><CardContent className="h-48 p-2"><ResponsiveContainer width="100%" height="100%"><AreaChart data={analytics.trend}><defs><linearGradient id="signalWeight" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.25}/><stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2}/><XAxis dataKey="date" tickFormatter={value => value.slice(5)} tick={{ fontSize: 10 }} minTickGap={24}/><YAxis tick={{ fontSize: 10 }} width={28}/><Tooltip /><Area type="monotone" dataKey="weight" stroke="var(--muted-foreground)" fill="url(#signalWeight)" /></AreaChart></ResponsiveContainer></CardContent></Card>
-          <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Intent by type</CardTitle></CardHeader><CardContent className="h-48 p-2"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.by_type} layout="vertical"><XAxis type="number" hide/><YAxis type="category" dataKey="signal_type" width={85} tick={{ fontSize: 10 }}/><Tooltip /><Bar dataKey="weight" fill="var(--muted-foreground)" fillOpacity={0.45} radius={[0, 3, 3, 0]} /></BarChart></ResponsiveContainer></CardContent></Card>
-        </div>
-        </>}
-        {!analytics.summary.total && <p className="text-xs text-muted-foreground">No signals in this period.</p>}
-        {!!analytics.top_accounts.length && <Card><CardHeader className="pb-1"><CardTitle className="text-xs">Accounts with rising intent</CardTitle></CardHeader><CardContent className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">{analytics.top_accounts.slice(0, 5).map((account, index) => <a key={account.lead_id ?? index} href={account.lead_id ? `/leads/${account.lead_id}` : undefined} className="rounded-md border p-2 hover:bg-muted/50"><p className="truncate text-xs font-medium">{index + 1}. {account.company}</p><p className="mt-1 text-xs text-muted-foreground">{account.count} signals · {account.weight} intent</p></a>)}</CardContent></Card>}
-        </>}
-      </div>
-      </SectionDisclosure>
-
-      {/* Stats */}
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        {counts && <>
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <Bell className="size-3" />
-          <span className="font-medium text-foreground">{counts.unread}</span> unread
-        </span>
-        <span className="sr-only">
-          {counts.total} {counts.total === 1 ? "signal" : "signals"}{filter !== "all" && " across all types"}
-        </span>
-        </>}
-        <div className="ml-auto">
+      <PageContent>
+        <div className="signals-toolbar">
           <Select value={filter} onValueChange={(v) => setFilter(v ?? "all")}>
-            <SelectTrigger aria-label="Signal type" className="w-[140px] h-8 text-xs">
-              <Filter className="size-3 mr-1" />
-              <SelectValue />
+            <SelectTrigger aria-label="Signal type" className="w-40">
+              <SelectValue>{filter === "all" ? "All types" : (types as Record<string, string>)[filter] ?? filter}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
               {Object.entries(types).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Button variant="ghost" aria-pressed={showTrends} onClick={() => setShowTrends(!showTrends)}>
+            <BarChart3 /> Trends
+          </Button>
+          <span className="workbench-toolbar-spacer" />
+          {counts && <>
+            {counts.unread > 0 && <span className="workbench-toolbar-meta">{counts.unread} unread</span>}
+            <span className="sr-only">
+              {counts.total} {counts.total === 1 ? "signal" : "signals"}{filter !== "all" && " across all types"}
+            </span>
+          </>}
+          {canEdit && unread.length > 0 && <Button variant="ghost" aria-label={`Mark read (${unread.length})`} title="Mark loaded signals as read" disabled={markRead.isPending || feed.isFetching}
+            onClick={() => markRead.mutate(unread)}>
+            <Check /> Mark read
+          </Button>}
         </div>
-      </div>
 
-      {/* Signal Feed */}
-      {feed.isError && !signals.length ? (
-        <ErrorState error={feed.error} onRetry={() => feed.refetch()} />
-      ) : feed.isPending ? (
-        <div className="text-sm text-muted-foreground py-8 text-center">Loading signals...</div>
-      ) : signals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Activity className="size-10 text-muted-foreground/20 mb-4" />
-          <p className="text-sm text-muted-foreground mb-1">{filter === "all" ? "No signals yet" : "No matching signals"}</p>
+        {showTrends && <section aria-label="Signal trends" className="signals-trends">
+          <SectionHeading title="Signal trends" action={
+            <Select value={period} onValueChange={value => setPeriod(value || "30")}>
+              <SelectTrigger aria-label="Signal history period" className="w-28"><SelectValue>{period} days</SelectValue></SelectTrigger>
+              <SelectContent><SelectItem value="7">7 days</SelectItem><SelectItem value="30">30 days</SelectItem><SelectItem value="90">90 days</SelectItem></SelectContent>
+            </Select>
+          } />
+          {trends.isError ? (
+            <div role="alert" className="flex items-center gap-3">Signal trends are unavailable. <Button variant="outline" disabled={trends.isFetching} onClick={() => void trends.refetch()}>Retry trends</Button></div>
+          ) : !analytics ? (
+            <p role="status" className="text-muted-foreground">Loading signal trends…</p>
+          ) : <>
+            {(analytics.summary.total > 0 || analytics.summary.momentum_pct !== null || analytics.by_type.length > 0 || analytics.trend.some(day => day.count || day.weight)) && <>
+              <Stats items={[
+                { label: "Signals", value: analytics.summary.total.toLocaleString() },
+                { label: "Weighted intent", value: analytics.summary.weighted_score.toLocaleString() },
+                { label: "Active accounts", value: analytics.summary.active_accounts.toLocaleString() },
+                { label: "Momentum", value: analytics.summary.momentum_pct === null ? "New" : `${analytics.summary.momentum_pct >= 0 ? "+" : ""}${analytics.summary.momentum_pct}%` },
+              ]} />
+              <div className="signals-charts">
+                <figure>
+                  <figcaption>Daily weighted intent</figcaption>
+                  <div className="signals-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={analytics.trend}><defs><linearGradient id="signalWeight" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.25}/><stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2}/><XAxis dataKey="date" tickFormatter={value => value.slice(5)} tick={{ fontSize: 11 }} minTickGap={24}/><YAxis tick={{ fontSize: 11 }} width={28}/><Tooltip /><Area type="monotone" dataKey="weight" stroke="var(--muted-foreground)" fill="url(#signalWeight)" /></AreaChart></ResponsiveContainer></div>
+                </figure>
+                <figure>
+                  <figcaption>Intent by type</figcaption>
+                  <div className="signals-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.by_type} layout="vertical"><XAxis type="number" hide/><YAxis type="category" dataKey="signal_type" width={85} tick={{ fontSize: 11 }}/><Tooltip /><Bar dataKey="weight" fill="var(--muted-foreground)" fillOpacity={0.45} radius={[0, 3, 3, 0]} /></BarChart></ResponsiveContainer></div>
+                </figure>
+              </div>
+            </>}
+            {!analytics.summary.total && <p className="text-muted-foreground">No signals in this period.</p>}
+            {!!analytics.top_accounts.length && <div>
+              <SectionHeading title="Rising intent" />
+              <List label="Accounts with rising intent">
+                {analytics.top_accounts.slice(0, 5).map((account, index) => <ListRow key={account.lead_id ?? index}
+                  title={account.company} to={account.lead_id ? `/leads/${account.lead_id}` : undefined}
+                  meta={`${account.count} signals · ${account.weight} intent`} />)}
+              </List>
+            </div>}
+          </>}
+          {!!sources.length && <p className="text-muted-foreground">
+            Sources: {sources.map(source => `${source.id.replaceAll("_", " ")}${source.maturity === "beta" ? " (beta)" : ""}`).join(", ")}
+          </p>}
+        </section>}
 
-        </div>
-      ) : (
-        <div className="space-y-1.5">
-          <SignalFeed signals={signals} />
-          {feed.isError && <p role="alert" className="text-sm">Could not refresh the signal feed. Showing previously loaded signals.</p>}
-          {(feed.hasNextPage || feed.isError) && (
-            <div className="flex justify-center pt-3">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={feed.isFetching || markRead.isPending}
-                onClick={() => feed.isError && !feed.isFetchNextPageError ? void feed.refetch() : void feed.fetchNextPage()}
-              >
-                {feed.isFetching && <Loader2 className="mr-1 size-3 animate-spin" />}
-                {feed.isError ? "Try again" : "Load more signals"}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-      </div>
+        {feed.isError && !signals.length ? (
+          <ErrorState error={feed.error} retry={() => feed.refetch()} />
+        ) : feed.isPending ? (
+          <ViewState kind="loading" title="Loading signals…" />
+        ) : signals.length === 0 ? (
+          <ViewState title={filter === "all" ? "No signals yet" : "No matching signals"} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <SignalFeed signals={signals} />
+            {feed.isError && <p role="alert">Could not refresh the signal feed. Showing previously loaded signals.</p>}
+            {(feed.hasNextPage || feed.isError) && (
+              <div className="flex justify-center">
+                <Button
+                  variant="outline"
+                  disabled={feed.isFetching || markRead.isPending}
+                  onClick={() => feed.isError && !feed.isFetchNextPageError ? void feed.refetch() : void feed.fetchNextPage()}
+                >
+                  {feed.isFetching && <Loader2 className="animate-spin" />}
+                  {feed.isError ? "Try again" : "Load more signals"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </PageContent>
     </div>
   )
 }

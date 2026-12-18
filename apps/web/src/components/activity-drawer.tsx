@@ -5,7 +5,6 @@ import {
   Check,
   AlertCircle,
   Clock,
-  Activity,
   Zap,
   Trash2
 } from "lucide-react"
@@ -245,8 +244,7 @@ export function ActivityDrawer({
       </div>
       <div className="activity-panel-context">
         <span>
-          {rows.length.toLocaleString()} loaded{" "}
-          {rows.length === 1 ? "row" : "rows"} ·{" "}
+          {rows.length.toLocaleString()} {rows.length === 1 ? "row" : "rows"} ·{" "}
           {connected ? "Updates connected" : "Updates disconnected"}
         </span>
         {activeTab === "live" && (
@@ -274,10 +272,7 @@ export function ActivityDrawer({
       </div>
       <div className="activity-drawer-content" ref={scrollRef}>
         <TabsContent value="live">
-          <p className="activity-panel-note">
-            Changes observed on loaded rows while this workbook is open. Reload
-            clears this feed.
-          </p>
+          <p className="activity-panel-note">Since you opened this workbook.</p>
           <LiveTab events={filteredEvents} filtered={!!filter.trim()} />
         </TabsContent>
         <TabsContent value="columns">
@@ -303,17 +298,7 @@ function LiveTab({
   if (events.length === 0) {
     return (
       <div className="activity-drawer-empty">
-        <Activity className="size-8 text-muted-foreground/20" />
-        <p>
-          {filtered
-            ? "No activity matches this filter"
-            : "No changes observed yet"}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {filtered
-            ? "Change or clear the filter to see other observed events."
-            : "Changes will appear here as loaded cells update."}
-        </p>
+        <p>{filtered ? "No matching events" : "No changes yet"}</p>
       </div>
     )
   }
@@ -376,8 +361,7 @@ function ColumnsTab({ colStats }: { colStats: ColumnStat[] }) {
   if (colStats.length === 0) {
     return (
       <div className="activity-drawer-empty">
-        <Zap className="size-8 text-muted-foreground/20" />
-        <p>No enrichment columns configured</p>
+        <p>No enrichment columns</p>
       </div>
     )
   }
@@ -436,10 +420,7 @@ function ColumnsTab({ colStats }: { colStats: ColumnStat[] }) {
                   {col.skipped} skipped
                 </span>
               )}
-              <span className="text-muted-foreground">
-                <Clock className="size-2.5 inline" /> {col.pending} not run /
-                pending
-              </span>
+              <span className="text-muted-foreground">{col.pending} pending</span>
               <span className="text-muted-foreground ml-auto tabular-nums">
                 {pct}% complete
               </span>
@@ -468,11 +449,7 @@ function ErrorsTab({
   if (errors.length === 0) {
     return (
       <div className="activity-drawer-empty">
-        <Check className="size-8 text-[var(--gtm-success)]/20" />
         <p>No errors in loaded rows</p>
-        <p className="text-xs text-muted-foreground">
-          No loaded cells have an error status.
-        </p>
       </div>
     )
   }

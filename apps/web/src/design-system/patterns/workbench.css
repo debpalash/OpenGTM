@@ -6,6 +6,7 @@
   background: var(--gtm-surface);
   container-type: inline-size;
 }
+/* Only outside the app shell; inside it the top bar is the page header. */
 .workbench-page-header {
   display: flex;
   align-items: center;
@@ -18,15 +19,178 @@
   flex-shrink: 0;
 }
 .workbench-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 .workbench-heading h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--gtm-page-title-size);
-  line-height: 1.2;
+  line-height: 1.4;
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
   outline: none;
   margin: 0;
+}
+.workbench-heading > [data-slot="button"],
+.workbench-heading > a {
+  margin-left: -6px;
+  flex: none;
+}
+.workbench-heading-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* Page body */
+.workbench-content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: 100%;
+  max-width: calc(var(--gtm-reading-width) + 2 * var(--gtm-content-inset));
+  margin-inline: auto;
+  padding: 16px var(--gtm-content-inset) 64px;
+}
+.workbench-content[data-width="wide"] {
+  max-width: calc(var(--gtm-wide-width) + 2 * var(--gtm-content-inset));
+}
+.workbench-content[data-width="full"] {
+  max-width: none;
+}
+
+/* Figures */
+.workbench-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-inline: -12px;
+}
+.workbench-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--gtm-radius-control);
+}
+a.workbench-stat:hover {
+  background: var(--gtm-hover);
+}
+.workbench-stat-label {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.workbench-stat-value {
+  font-family: var(--gtm-font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.workbench-stat-value small {
+  margin-left: 6px;
+  color: var(--muted-foreground);
+  font-family: var(--gtm-font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Lists: row padding is pulled outward so names line up with headings. */
+.workbench-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -12px;
+  padding: 0;
+  list-style: none;
+}
+.workbench-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--gtm-radius-control);
+}
+.workbench-row:has(> .workbench-row-body > :is(a, button)):hover,
+.workbench-row:has([data-popup-open]) {
+  background: var(--gtm-hover);
+}
+.workbench-row-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.workbench-row-icon > svg {
+  width: 16px;
+  height: 16px;
+}
+.workbench-row-body {
+  flex: 1;
+  min-width: 0;
+}
+.workbench-row-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+/* The name's hit area covers the row; trailing controls sit above it. */
+:is(a, button).workbench-row-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+:is(a, button).workbench-row-title:focus-visible {
+  outline: none;
+}
+.workbench-row:has(> .workbench-row-body > .workbench-row-title:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.workbench-row-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.workbench-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.workbench-row-trailing {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
 /* Route changes move focus to the page title so screen readers announce it.
  * A programmatic focus on a non-interactive heading draws no box; real
@@ -34,19 +198,6 @@
 h1[tabindex="-1"]:focus,
 h1[tabindex="-1"]:focus-visible {
   outline: none;
-}
-.workbench-description {
-  margin: 2px 0 0;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  max-width: 64ch;
-}
-.workbench-eyebrow {
-  margin: 0 0 8px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--muted-foreground);
 }
 .workbench-header-actions {
   display: flex;
@@ -100,44 +251,39 @@ h1[tabindex="-1"]:focus-visible {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
+  gap: 8px;
   padding: 64px 24px;
   min-height: 260px;
-  max-width: 600px;
+  max-width: 480px;
   margin: auto;
 }
 .workbench-state-icon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--muted);
+  margin-bottom: 4px;
   color: var(--muted-foreground);
 }
 .workbench-state-icon svg {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 .workbench-state h2 {
-  font-size: 1.125rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   margin: 0;
 }
 .workbench-state p {
   color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.6;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   margin: 0;
   max-width: 46ch;
 }
 .workbench-state-error .workbench-state-icon {
   color: var(--gtm-danger);
-  background: var(--gtm-danger-surface);
 }
 .workbench-state-success .workbench-state-icon {
   color: var(--gtm-success);
-  background: var(--gtm-success-surface);
 }
 .workbench-state-action {
   margin-top: 8px;
@@ -216,11 +362,7 @@ h1[tabindex="-1"]:focus-visible {
   text-underline-offset: 3px;
 }
 .workbench-panel {
-  background: var(--gtm-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--gtm-radius-card);
-  overflow: hidden;
-  box-shadow: var(--gtm-shadow-card);
+  min-width: 0;
 }
 .gtm-skip-link {
   position: fixed;
@@ -255,31 +397,11 @@ h1[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-/* A single heading line gives wide work areas back to records and tools.
- * Wrapping remains intrinsic, including with larger text and long titles. */
-@container (min-width: 900px) {
-  .workbench-heading:not(:has(.workbench-eyebrow)) {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px 12px;
-  }
-  .workbench-heading:not(:has(.workbench-eyebrow)) .workbench-description {
-    margin: 0;
-  }
-}
 @media (max-width: 767px) {
   .workbench-page-header {
     gap: 12px;
     padding: 8px 12px;
     min-height: 56px;
-  }
-  .workbench-heading h1 {
-    font-size: 1.125rem;
-    line-height: 1.5rem;
-  }
-  .workbench-description {
-    display: none;
   }
   .workbench-header-actions {
     gap: 6px;
@@ -359,6 +481,28 @@ h1[tabindex="-1"]:focus-visible {
   border-radius: 8px;
   font-size: 0.8125rem;
   line-height: 1.6;
+}
+
+/* Touch rows keep a full-height target and let long names wrap. */
+@media (pointer: coarse) {
+  .workbench-row {
+    min-height: 52px;
+  }
+  /* The whole row opens the item; the name's own box also meets 32px. */
+  :is(a, button).workbench-row-title {
+    padding-block: 6px;
+    margin-block: -6px;
+  }
+}
+@media (max-width: 767px) {
+  .workbench-content {
+    gap: 24px;
+    padding-top: 8px;
+  }
+  .workbench-row-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* One control height per toolbar: buttons, selects and icon buttons in page

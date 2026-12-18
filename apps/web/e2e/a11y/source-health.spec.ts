@@ -66,7 +66,7 @@ test("search evidence distinguishes failures, outages, overrides and unchecked s
   expect(report.sources).toHaveLength(6)
   expect(report.sources[0]).toMatchObject({ id: "fiverr", enabled: false, check: null })
   expect(report.sources[3].check).toMatchObject({ state: "healthy", last_yield: 0 })
-  expect(await page.locator(".sources-scroll").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  expect(await page.locator("#main-content").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   expect(externalRequests(page)).toEqual([])
 })
 

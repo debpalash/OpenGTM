@@ -10,7 +10,7 @@ import { copyText } from "@/lib/insecure-context"
 
 import { useState, useMemo, useCallback, useRef, useEffect, useDeferredValue, createContext, useContext } from "react"
 import { useConfirm } from "@/components/dialog-provider"
-import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useParams, useSearchParams } from "react-router-dom"
 import {
   useTable, tableFeatures, createSortedRowModel, sortFns,
   columnVisibilityFeature, rowSelectionFeature, rowSortingFeature,
@@ -33,23 +33,25 @@ import {
 import type { ColumnConfig, WorkbookLeadRow, Provenance, AiColumnPreset, RunCostEstimate, WorkbookView } from "@/lib/workbook-api"
 import { exportWorkbookCsv, fetchAiColumnPresets, fetchRunEstimate, fetchWorkbookCost, generateColumn } from "@/lib/workbook-api"
 import {
-  ArrowLeft, Plus, Download, Upload,
+  Plus, Download, Upload,
   Sparkles, Type, Layers, Brain, GitBranch, Send, Globe,
   Loader2, X, AlertCircle, Clock,
   FileSpreadsheet, ExternalLink, Filter, Search, Trash2, Copy,
   ChevronRight, ArrowUp, ArrowDown, EyeOff, Eye, Pencil, Settings, GripVertical,
   ChevronDown, ChevronUp, Zap, Columns3, Webhook, Calculator,
   DollarSign, RefreshCw, Mail, MailCheck, Smartphone, Building2, Users,
-  ChartColumn, Target, PenLine, Lightbulb,
+  ChartColumn, Target, PenLine, Lightbulb, MoreHorizontal, History, Keyboard,
 } from "lucide-react"
 import { reviewWorkbookEmails, workbookEmailKind, workbookEmailResult, type WorkbookEmailResult } from "@/lib/workbook-email"
 import { cellOutcome, runNeedsAttention } from "@/lib/workbook-outcomes"
 import { LinkedInIcon } from "@/components/semantic-icons"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { PageHeader } from "@/design-system/patterns/workbench"
 import { NativeSelect } from "@/components/ui/native-select"
 import { WorkbookViewBar, sortToSortingState } from "@/components/workbook-view-bar"
 import { WorkbookSelectionBar } from "@/components/workbooks/selection-bar"
-import { WorkbookRunReview } from "@/components/workbooks/run-review"
+import { WorkbookRunReview, type RunReviewHandle } from "@/components/workbooks/run-review"
 import { WorkbookRunHistory } from "@/components/workbooks/run-history"
 import { WorkbookGridCell } from "@/components/workbooks/grid-cell"
 import { WorkbookShortcuts } from "@/components/workbooks/grid-shortcuts"
@@ -612,7 +614,6 @@ type WorkbookEditorProps = {
 
 function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [] }: WorkbookEditorProps) {
   const confirm = useConfirm()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [workbookPage, setWorkbookPage] = useState(1)
   const [activeViewId, setActiveViewId] = useState<string | null>(null)
@@ -662,7 +663,11 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [csvImportDraft, setCsvImportDraft] = useState<CsvImportDraft | null>(null)
-  const [moreActions, setMoreActions] = useState(false)
+  const moreTrigger = useRef<HTMLButtonElement>(null)
+  const reviewHandle = useRef<RunReviewHandle>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [qualityOpen, setQualityOpen] = useState(false)
   const [showSourcePanel, setShowSourcePanel] = useState(false)
   const [sourcePanelTab, setSourcePanelTab] = useState<"source" | "cost">("source")
   const [SourceEnginePanel, setSourceEnginePanel] = useState<typeof SourceEnginePanelType | null>(null)
@@ -1598,6 +1603,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
     const notFound = status === 404 || status === 403 || (!error && !workbook)
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3">
+        <PageHeader title="Workbook" back={publicDemo ? undefined : { label: "Back to workbooks", to: "/workbooks" }} />
         <AlertCircle className="size-8 text-destructive" />
         <p className="text-sm text-muted-foreground">
           {notFound ? "Workbook not found or you don't have access" : "Couldn't load this workbook"}
@@ -1608,9 +1614,6 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               <RefreshCw /> Retry
             </Button>
           )}
-          {!publicDemo && <Button variant="ghost" size="sm" onClick={() => navigate("/workbooks")}>
-            <ArrowLeft /> Back to workbooks
-          </Button>}
         </div>
       </div>
     )
@@ -1626,11 +1629,10 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
 
   return (
     <div className="workbook-editor flex flex-col h-full overflow-hidden">
-      {runNeedsAttention(workbook.status) && <div role="alert" className="flex items-start gap-2 border-b border-destructive/30 bg-background px-3 py-3 text-sm shrink-0">
-        <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
-        <div><p className="font-medium">Run needs attention</p>
-          <p className="text-muted-foreground">{workbook.status === "failed" ? "The run failed." : "Some cells ended in errors."} Open Run history and inspect cell errors before retrying. Successful cells may remain; avoid re-sending completed outputs.</p>
-        </div>
+      {runNeedsAttention(workbook.status) && <div role="alert" className="workbook-attention">
+        <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-destructive" />
+        <p><strong>Run needs attention.</strong> {workbook.status === "failed" ? "The run failed." : "Some cells ended in errors."} Check run history and cell errors before retrying; avoid re-sending completed outputs.</p>
+        {!publicDemo && <Button variant="ghost" onClick={() => setHistoryOpen(true)}>Run history</Button>}
       </div>}
       {/* ── Selection Toolbar ─────────────────────────────────────────── */}
       <WorkbookSelectionBar count={selectedCount} visibleCount={table.getSelectedRowModel().rows.length}
@@ -1645,32 +1647,79 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
           : { kind: "rows", rowIds: selectedWorkbookRowIds(rowSelection) }}
         onDelete={handleDeleteSelected} />
 
-      {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      <div className="workbook-toolbar">
-        {!publicDemo && <button
-          onClick={() => navigate("/workbooks")}
-          aria-label="Back to workbooks" className="size-8 inline-flex items-center justify-center rounded-md hover:bg-muted transition-colors"
-        >
-          <ArrowLeft className="size-4" />
-        </button>}
+      <PageHeader title={workbook.name} back={publicDemo ? undefined : { label: "Back to workbooks", to: "/workbooks" }}
+        meta={!scopeChanging && rows.length > 0 ? (
+          <a href="#workbook-grid" className="gtm-skip-link" onClick={event => {
+            event.preventDefault()
+            setSelectionAnchor(null)
+            focusGridCell(0, 2)
+          }}>Skip to first row</a>
+        ) : undefined}
+        actions={publicDemo ? <Button variant="ghost" onClick={handleExport} disabled={exportingCsv || scopeChanging || !queryTotalRows}
+          title="Export every row matching the current search">
+          {exportingCsv ? <Loader2 className="animate-spin" /> : <Download />}
+          {exportingCsv ? "Exporting…" : "Export CSV"}
+        </Button> : <>
+          <DropdownMenu>
+            <DropdownMenuTrigger ref={moreTrigger} render={<Button variant="ghost" size="icon" aria-label="More" title="More" />}>
+              <MoreHorizontal aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}><Upload aria-hidden="true" /> Import</DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExport} disabled={exportingCsv || scopeChanging}>
+                {exportingCsv ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}{exportingCsv ? "Exporting…" : "Export"}
+              </DropdownMenuItem>
+              {emailColumns.length > 0 && <DropdownMenuItem disabled={emailReviewBusy} onClick={() => setQualityOpen(true)}><MailCheck aria-hidden="true" /> Email quality</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={sourcePanelLoading} onClick={() => void openSourcePanel("source")}>
+                {sourcePanelLoading ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Zap aria-hidden="true" />}{sourcePanelLoading ? "Loading Source Engine…" : "Source Engine"}
+              </DropdownMenuItem>
+              {!isRunning && <DropdownMenuItem disabled={isFetching || runMut.isPending || scopeChanging || (!!activeViewId && !activeView)}
+                onClick={() => reviewHandle.current?.openFillMissing(moreTrigger.current)}><Sparkles aria-hidden="true" /> Fill missing</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => setHistoryOpen(true)}><History aria-hidden="true" /> Run history</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setShortcutsOpen(true)}><Keyboard aria-hidden="true" /> Shortcuts</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <WorkbookRunReview key={id} handle={reviewHandle} workbookId={id!} initiallyOpen={searchParams.get("review")==="1"} viewId={activeViewId}
+            viewName={activeView?.name || (activeViewId ? "Selected view unavailable" : "All rows")} search={deferredGlobalFilter}
+            running={isRunning} busy={isFetching || runMut.isPending || scopeChanging || (!!activeViewId && !activeView)}
+            outputColumns={columns.filter(column => column.type === "output").map(column => column.name)}
+            columnNames={Object.fromEntries(columns.map(column => [column.id, column.name]))} />
+        </>} />
+      <input ref={fileInputRef} type="file" accept=".csv" onChange={handleCSVImport} className="hidden" />
+      {!publicDemo && <>
+        <WorkbookRunHistory key={`history-${id}`} workbookId={id!} open={historyOpen} onOpenChange={setHistoryOpen} />
+        <WorkbookShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        {emailColumns.length > 0 && <Dialog.Root open={qualityOpen} onOpenChange={setQualityOpen}>
+          <Dialog.Popup size="sm" finalFocus={() => {
+            const target = reviewCell.current
+            reviewCell.current = null
+            if (!target) return moreTrigger.current?.isConnected ? moreTrigger.current : true
+            const row = table.getRowModel().rows.findIndex(r => r.index === target.index)
+            const column = table.getVisibleLeafColumns().findIndex(c => c.id === target.column)
+            if (row < 0 || column < 0) return true
+            setSelectionAnchor(null)
+            focusGridCell(row, column)
+            return false
+          }}>
+            <EmailQualityReview columns={emailColumns} page={displayedWorkbookPage}
+              rows={selectedCount ? table.getSelectedRowModel().rows : table.getRowModel().rows}
+              selected={!!selectedCount || allMatchingSelected} busy={emailReviewBusy}
+              onVisit={(index, column) => { reviewCell.current = { index, column } }} />
+          </Dialog.Popup>
+        </Dialog.Root>}
+        {SourceEnginePanel && <SourceEnginePanel
+          workbookId={id!}
+          initialTab={sourcePanelTab}
+          open={showSourcePanel}
+          onOpenChange={setShowSourcePanel}
+          onChanged={() => refetch()}
+        />}
+      </>}
 
-        <div className="workbook-toolbar-heading">
-          <h1 tabIndex={-1} data-page-title title={workbook.name} className="text-lg font-semibold truncate">{workbook.name}</h1>
-          {publicDemo && <p className="text-xs text-muted-foreground">Read-only · {workbook.description} Sorts apply to this page.</p>}
-          {!scopeChanging && rows.length > 0 && (
-            <a href="#workbook-grid" className="gtm-skip-link" onClick={event => {
-              event.preventDefault()
-              setSelectionAnchor(null)
-              focusGridCell(0, 2)
-            }}>Skip to first row</a>
-          )}
-          {filterDesc && <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Filter aria-hidden="true" className="size-3 shrink-0" />
-            <span className="truncate" title={filterDesc}>{filterDesc}</span>
-          </div>}
-        </div>
-
-        {/* Saved views: switcher + filter builder */}
+      {/* ── Toolbar: view, search, spend ────────────────────────────────── */}
+      <div className="workbench-toolbar workbook-toolbar">
         {!publicDemo && <WorkbookViewBar
           workbookId={id!}
           columns={columns}
@@ -1680,7 +1729,6 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
           hiddenColumns={hiddenColumns}
         />}
 
-        {/* Search Bar */}
         <div className="workbook-search relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
           <input
@@ -1690,7 +1738,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
             placeholder="Search"
             value={globalFilter}
             onChange={e => { setGlobalFilter(e.target.value); resetScope() }}
-            className="h-8 w-44 pl-8 pr-6 rounded-md border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground"
+            className="h-8 w-full pl-8 pr-6 rounded-md bg-[var(--gtm-well)] text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground"
           />
           {globalFilter && (
             <button
@@ -1703,7 +1751,6 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
           )}
         </div>
 
-        {/* Column Visibility Toggle */}
         {hiddenColumns.size > 0 && (
           <div className="relative">
             <button
@@ -1715,8 +1762,8 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               <ChevronDown className="size-2.5" />
             </button>
             {showColumnVisibility && (
-              <div className="absolute right-0 top-7 z-50 w-52 rounded-lg border bg-card shadow-xl py-1 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-1.5 text-xs text-muted-foreground font-medium uppercase tracking-wide">Hidden Columns</div>
+              <div className="absolute left-0 top-8 z-50 w-52 rounded-lg border bg-card shadow-xl py-1 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-3 py-1.5 text-xs text-muted-foreground font-medium">Hidden columns</div>
                 {[...hiddenColumns].map(colId => {
                   const col = columns.find(c => c.id === colId)
                   if (!col) return null
@@ -1742,101 +1789,21 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                   onClick={() => { setHiddenColumns(new Set()); setShowColumnVisibility(false) }}
                   className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-primary hover:bg-muted transition-colors"
                 >
-                  <Eye className="size-3" /> Show All
+                  <Eye className="size-3" /> Show all
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Actions */}
-        <div className="workbook-toolbar-actions" role="group" aria-label="Workbook actions" data-expanded={moreActions}>
-          {!publicDemo && <>
-          <Button className="workbook-more" variant="ghost" aria-expanded={moreActions}
-            onClick={() => setMoreActions(value => !value)}>
-            {moreActions ? "Less" : "More"} <ChevronDown aria-hidden="true" />
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv"
-            onChange={handleCSVImport}
-            className="hidden"
-          />
-          <Button
-            variant="ghost"
-            onClick={() => fileInputRef.current?.click()}
-            className="workbook-secondary"
-            title="Import a CSV or Clay table export"
-          >
-            <Upload />
-            Import
-          </Button>
-          </>}
-
-          <Button
-            variant="ghost"
-            onClick={handleExport}
-            disabled={exportingCsv || scopeChanging || (publicDemo && !queryTotalRows)}
-            className={publicDemo ? undefined : "workbook-secondary"}
-            title={publicDemo ? "Export every row matching the current search" : "Export every row matching the current search and saved view"}
-          >
-            {exportingCsv ? <Loader2 className="animate-spin" /> : <Download />}
-            {exportingCsv ? "Exporting…" : publicDemo ? "Export CSV" : "Export"}
-          </Button>
-
-          {!publicDemo && <>
-          {emailColumns.length > 0 && <Dialog.Root>
-            <Dialog.Trigger render={<DesignButton className="workbook-secondary" disabled={emailReviewBusy}
-              startIcon={<MailCheck aria-hidden="true" className="size-4" />} />}>Email quality</Dialog.Trigger>
-            <Dialog.Popup size="sm" finalFocus={() => {
-              const target = reviewCell.current
-              reviewCell.current = null
-              if (!target) return true
-              const row = table.getRowModel().rows.findIndex(r => r.index === target.index)
-              const column = table.getVisibleLeafColumns().findIndex(c => c.id === target.column)
-              if (row < 0 || column < 0) return true
-              setSelectionAnchor(null)
-              focusGridCell(row, column)
-              return false
-            }}>
-              <EmailQualityReview columns={emailColumns} page={displayedWorkbookPage}
-                rows={selectedCount ? table.getSelectedRowModel().rows : table.getRowModel().rows}
-                selected={!!selectedCount || allMatchingSelected} busy={emailReviewBusy}
-                onVisit={(index, column) => { reviewCell.current = { index, column } }} />
-            </Dialog.Popup>
-          </Dialog.Root>}
-
+        {filterDesc && <span className="workbench-toolbar-meta flex items-center gap-1 min-w-0">
+          <Filter aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate" title={filterDesc}>{filterDesc}</span>
+        </span>}
+        {publicDemo && <span className="workbench-toolbar-meta !block">Read-only · {workbook.description} Sorts apply to this page.</span>}
+        {!publicDemo && <div className="workbook-toolbar-end">
           <CostChip workbookId={id!} isRunning={isRunning} viewId={activeViewId} search={deferredGlobalFilter} onClick={() => openSourcePanel("cost")} />
-
-          <Button
-            variant="outline"
-            onClick={() => openSourcePanel("source")}
-            disabled={sourcePanelLoading}
-            aria-busy={sourcePanelLoading}
-            className="workbook-secondary"
-            title="Source leads, set a budget, make this workbook living"
-          >
-            {sourcePanelLoading ? <Loader2 className="animate-spin" /> : <Zap />}
-            {sourcePanelLoading ? "Loading Source Engine…" : "Source Engine"}
-          </Button>
-          {SourceEnginePanel && <SourceEnginePanel
-            workbookId={id!}
-            initialTab={sourcePanelTab}
-            open={showSourcePanel}
-            onOpenChange={setShowSourcePanel}
-            onChanged={() => refetch()}
-          />}
-
-          <WorkbookRunReview key={id} workbookId={id!} initiallyOpen={searchParams.get("review")==="1"} viewId={activeViewId}
-            viewName={activeView?.name || (activeViewId ? "Selected view unavailable" : "All rows")} search={deferredGlobalFilter}
-            running={isRunning} busy={isFetching || runMut.isPending || scopeChanging || (!!activeViewId && !activeView)}
-            outputColumns={columns.filter(column => column.type === "output").map(column => column.name)}
-            columnNames={Object.fromEntries(columns.map(column => [column.id, column.name]))} />
-          <WorkbookRunHistory key={`history-${id}`} workbookId={id!} />
-          <WorkbookShortcuts />
-          </>}
-        </div>
+        </div>}
       </div>
 
       {/* ── Table ───────────────────────────────────────────────────────── */}
@@ -1845,7 +1812,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
           items={columns.filter(c => !hiddenColumns.has(c.id)).map(c => c.id)}
           strategy={horizontalListSortingStrategy}
         >
-      <div id="workbook-grid" ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="flex-1 overflow-auto">
+      <div id="workbook-grid" ref={tableContainerRef} tabIndex={-1} inert={scopeChanging} aria-busy={scopeChanging} aria-label="Workbook grid region" className="workbook-canvas flex-1 overflow-auto">
         <table className="workbook-grid border-collapse text-sm" data-compact={compactGrid} role="grid" aria-readonly={publicDemo || undefined} aria-label="Workbook data grid, loaded page" aria-rowcount={table.getRowModel().rows.length + 1} aria-colcount={gridColumnCount} style={{ tableLayout: "fixed", width: Math.max(horizontalViewport.width, gridColumnWidths.reduce((sum, width) => sum + width, publicDemo ? 0 : 40)) }}>
           <caption className="sr-only">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded on this page, {queryTotalRows} matching {queryTotalRows === 1 ? "row" : "rows"}. {publicDemo ? "Use arrows to move and Space to preview a company." : "Use arrows to move, Enter to edit an input, and Space to preview. Workbook shortcuts are under More."}</caption>
           <thead className="sticky top-0 z-10 bg-muted">
@@ -1920,140 +1887,112 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                       <Dialog.Title>Add column</Dialog.Title>
                       {addColumnMut.isPending && <p role="status" className="text-xs text-muted-foreground">Saving column…</p>}
                       {addColumnMut.isError && <p role="alert" className="text-xs text-destructive">{addColumnMut.error.message} Your draft has been kept.</p>}
-                      <fieldset disabled={addColumnMut.isPending} className="space-y-2.5 disabled:opacity-60">
+                      <fieldset disabled={addColumnMut.isPending} className="grid gap-3 disabled:opacity-60">
 
                       {/* ── Generate with AI (NL → column) ── */}
                       <div className="space-y-1">
-                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Generate with AI</div>
-                        <div className="flex gap-1">
+                        <div className="flex gap-1.5">
                           <input
+                            aria-label="Describe a column to generate"
                             value={nlInstruction}
                             onChange={e => setNlInstruction(e.target.value)}
                             onKeyDown={e => { if (e.key === "Enter") handleGenerateColumn() }}
-                            placeholder="Describe it: extract the domain from the website URL"
-                            className="flex-1 px-2.5 py-1.5 rounded-md border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-primary/50"
+                            placeholder="Describe it: extract the domain from the website"
+                            className="gtm-add-field flex-1"
                           />
                           <Button
                             variant="outline"
                             size="icon-sm"
                             onClick={handleGenerateColumn}
                             disabled={nlBusy || !nlInstruction.trim()}
-                            title="Generate a column config from your description"
+                            title="Generate a column from your description"
                             aria-label="Generate column from description"
                           >
                             {nlBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
                           </Button>
                         </div>
                         {nlExplanation && (
-                          <p className="px-0.5 text-xs text-muted-foreground">
-                            <Sparkles className="inline size-2.5 mr-0.5 text-primary" />
-                            {nlExplanation} — review the pre-filled config below, then Add Column.
-                          </p>
+                          <p className="text-xs text-muted-foreground">{nlExplanation} Review the pre-filled column below, then add it.</p>
                         )}
                       </div>
 
-                      {/* ── Quick Presets (Clay-style) ── */}
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Quick Add — Enrichment</div>
-                        <div className="grid grid-cols-2 gap-1">
-                          {[
-                            { label: "Find Email", icon: Mail, target: "email", providers: ["hunter_io", "apollo_io", "crosslinked", "ddg_email"], desc: "4-provider waterfall" },
-                            { label: "Find Phone", icon: Smartphone, target: "phone", providers: ["apollo_io", "website_scraper"], desc: "2-provider waterfall" },
-                            { label: "Find LinkedIn", icon: LinkedInIcon, target: "linkedin_url", providers: ["social_finder", "crosslinked"], desc: "Profile lookup" },
-                            { label: "Verify Email", icon: MailCheck, target: "email", providers: ["mailscout"], desc: "SMTP verification" },
-                            { label: "Company Info", icon: Building2, target: "description", providers: ["website_scraper", "ddg_company"], desc: "Website + DDG" },
-                            { label: "Decision Makers", icon: Users, target: "decision_makers", providers: ["crosslinked", "decision_maker"], desc: "Find contacts" },
-                            { label: "Hiring Signals", icon: ChartColumn, target: "hiring_signals", providers: ["jobspy_signals"], desc: "Job postings" },
-                            { label: "Social Profiles", icon: Globe, target: "facebook_url", providers: ["social_finder", "facebook_pages"], desc: "FB + socials" },
-                          ].map(preset => (
-                            <button
-                              key={preset.label}
-                              onClick={async () => {
-                                const colId = preset.label.toLowerCase().replace(/\s+/g, "_")
-                                const newCol: any = {
-                                  id: colId, name: preset.label, type: "waterfall",
-                                  width: 200, waterfall: preset.providers,
-                                  target_field: preset.target,
-                                }
-                                if (await persistNewColumn(newCol)) setShowColPicker(false)
-                              }}
-                              className="flex items-start gap-2 p-2 rounded-md text-left hover:bg-accent border border-transparent hover:border-border transition-colors"
-                            >
-                              <preset.icon aria-hidden="true" className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
-                              <div className="min-w-0">
-                                <div className="text-xs font-medium truncate">{preset.label}</div>
-                                <div className="text-xs text-muted-foreground">{preset.desc}</div>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
+                      {/* ── Quick add: one click, one column ── */}
+                      <div role="group" aria-label="Quick add" className="gtm-add-chips">
+                        {[
+                          { label: "Find Email", icon: Mail, target: "email", providers: ["hunter_io", "apollo_io", "crosslinked", "ddg_email"], desc: "4-provider waterfall" },
+                          { label: "Find Phone", icon: Smartphone, target: "phone", providers: ["apollo_io", "website_scraper"], desc: "2-provider waterfall" },
+                          { label: "Find LinkedIn", icon: LinkedInIcon, target: "linkedin_url", providers: ["social_finder", "crosslinked"], desc: "Profile lookup" },
+                          { label: "Verify Email", icon: MailCheck, target: "email", providers: ["mailscout"], desc: "SMTP verification" },
+                          { label: "Company Info", icon: Building2, target: "description", providers: ["website_scraper", "ddg_company"], desc: "Website + DDG" },
+                          { label: "Decision Makers", icon: Users, target: "decision_makers", providers: ["crosslinked", "decision_maker"], desc: "Find contacts" },
+                          { label: "Hiring Signals", icon: ChartColumn, target: "hiring_signals", providers: ["jobspy_signals"], desc: "Job postings" },
+                          { label: "Social Profiles", icon: Globe, target: "facebook_url", providers: ["social_finder", "facebook_pages"], desc: "FB + socials" },
+                        ].map(preset => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            title={preset.desc}
+                            onClick={async () => {
+                              const colId = preset.label.toLowerCase().replace(/\s+/g, "_")
+                              const newCol: any = {
+                                id: colId, name: preset.label, type: "waterfall",
+                                width: 200, waterfall: preset.providers,
+                                target_field: preset.target,
+                              }
+                              if (await persistNewColumn(newCol)) setShowColPicker(false)
+                            }}
+                            className="gtm-add-chip"
+                          >
+                            <preset.icon aria-hidden="true" className="size-3.5 shrink-0" />
+                            {preset.label}
+                          </button>
+                        ))}
+                        {[
+                          { label: "AI Research", prompt: "Research {company} at {website}. Write a 2-sentence summary of what they do, their size, and key products.", icon: Brain },
+                          { label: "ICP Match", prompt: "Score how well {company} ({specialization}, {company_size}) matches an ideal customer profile for a B2B SaaS tool. Return: High/Medium/Low with one reason.", icon: Target },
+                          { label: "Personalized Intro", prompt: "Write a personalized 1-sentence intro for a cold email to {contact_person} at {company}. Reference their {specialization} work.", icon: PenLine },
+                          { label: "Pain Points", prompt: "Based on {company}'s industry ({specialization}) and size ({company_size}), list their top 3 likely business pain points in bullet form.", icon: Lightbulb },
+                        ].map(preset => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            title="AI column"
+                            onClick={async () => {
+                              const colId = preset.label.toLowerCase().replace(/\s+/g, "_")
+                              const newCol: any = {
+                                id: colId, name: preset.label, type: "ai_formula",
+                                width: 300, prompt: preset.prompt,
+                              }
+                              if (await persistNewColumn(newCol)) setShowColPicker(false)
+                            }}
+                            className="gtm-add-chip"
+                          >
+                            <preset.icon aria-hidden="true" className="size-3.5 shrink-0" />
+                            {preset.label}
+                          </button>
+                        ))}
                       </div>
 
-                      {/* ── AI Presets ── */}
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">AI Columns</div>
-                        <div className="grid grid-cols-2 gap-1">
-                          {[
-                            { label: "AI Research", prompt: "Research {company} at {website}. Write a 2-sentence summary of what they do, their size, and key products.", icon: Brain },
-                            { label: "ICP Match", prompt: "Score how well {company} ({specialization}, {company_size}) matches an ideal customer profile for a B2B SaaS tool. Return: High/Medium/Low with one reason.", icon: Target },
-                            { label: "Personalized Intro", prompt: "Write a personalized 1-sentence intro for a cold email to {contact_person} at {company}. Reference their {specialization} work.", icon: PenLine },
-                            { label: "Pain Points", prompt: "Based on {company}'s industry ({specialization}) and size ({company_size}), list their top 3 likely business pain points in bullet form.", icon: Lightbulb },
-                          ].map(preset => (
-                            <button
-                              key={preset.label}
-                              onClick={async () => {
-                                const colId = preset.label.toLowerCase().replace(/\s+/g, "_")
-                                const newCol: any = {
-                                  id: colId, name: preset.label, type: "ai_formula",
-                                  width: 300, prompt: preset.prompt,
-                                }
-                                if (await persistNewColumn(newCol)) setShowColPicker(false)
-                              }}
-                              className="flex items-center gap-2 p-2 rounded-md text-left hover:bg-accent border border-transparent hover:border-border transition-colors"
-                            >
-                              <preset.icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                              <div className="text-xs font-medium truncate">{preset.label}</div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* ── Divider ── */}
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-px bg-border" />
-                        <span className="text-xs text-muted-foreground uppercase">or build custom</span>
-                        <div className="flex-1 h-px bg-border" />
-                      </div>
-
-                      {/* ── Custom Column Builder ── */}
-                      <input
-                        placeholder="Column name..."
-                        value={newColName}
-                        onChange={e => setNewColName(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-md border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary/50"
-                      />
-
-                      <div className="grid grid-cols-2 gap-1">
-                        {(["lead_field", "enrichment", "waterfall", "ai_formula", "research", "formula", "http", "output"] as const).map(t => {
-                          const m = COL_TYPE_META[t]
-                          const Icon = m.icon
-                          return (
-                            <button key={t} onClick={() => setNewColType(t)}
-                              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-colors ${
-                                newColType === t ? "bg-primary/10 border border-primary/30" : "hover:bg-muted border border-transparent"
-                              }`}
-                            >
-                              <Icon className={`size-3 ${m.color}`} />
-                              {m.label}
-                            </button>
-                          )
-                        })}
-                      </div>
+                      {/* ── Custom column: name, type, inputs, Advanced ── */}
+                      <div className="gtm-add-section">Custom column</div>
+                      <label className="gtm-add-label">Name
+                        <input
+                          value={newColName}
+                          onChange={e => setNewColName(e.target.value)}
+                          className="gtm-add-field"
+                        />
+                      </label>
+                      <label className="gtm-add-label">Type
+                        <NativeSelect value={newColType} onChange={e => setNewColType(e.target.value as typeof newColType)} className="w-full">
+                          {(["lead_field", "enrichment", "waterfall", "ai_formula", "research", "formula", "http", "output"] as const).map(t =>
+                            <option key={t} value={t}>{COL_TYPE_META[t].label}</option>)}
+                        </NativeSelect>
+                      </label>
 
                       {newColType === "lead_field" && (
-                        <NativeSelect value={newColLeadField} onChange={e => setNewColLeadField(e.target.value)}
+                        <NativeSelect aria-label="Lead field" value={newColLeadField} onChange={e => setNewColLeadField(e.target.value)}
                           className="w-full">
-                          <option value="">Map to field...</option>
+                          <option value="">Map to field</option>
                           {["company","website","email","phone","contact_person","contact_title","decision_makers","city","state","address","specialization","company_size","description","linkedin_url","twitter_url","facebook_url","hiring_signals","score","score_tier","status","notes"].map(f => (
                             <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
                           ))}
@@ -2073,7 +2012,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               ))}
                             </NativeSelect>
                           )}
-                          <textarea value={newColPrompt} onChange={e => setNewColPrompt(e.target.value)}
+                          <textarea aria-label="Prompt" value={newColPrompt} onChange={e => setNewColPrompt(e.target.value)}
                             placeholder="Summarize what {company} does based on {website}"
                             rows={3} className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs resize-none" />
                         </div>
@@ -2092,39 +2031,38 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               ))}
                             </NativeSelect>
                           )}
-                          <textarea value={newColPrompt} onChange={e => setNewColPrompt(e.target.value)}
+                          <textarea aria-label="Prompt" value={newColPrompt} onChange={e => setNewColPrompt(e.target.value)}
                             placeholder="Does {company} use Kubernetes? Cite a source."
                             rows={2} className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs resize-none" />
                           <label className="flex items-center justify-between text-xs text-muted-foreground px-0.5">
-                            <span>Max web steps (search/fetch)</span>
+                            <span>Max web steps</span>
                             <input type="number" min={1} max={6} value={newColMaxSteps}
                               onChange={e => setNewColMaxSteps(Math.max(1, Math.min(6, Number(e.target.value) || 4)))}
                               className="w-14 px-1.5 py-0.5 rounded border bg-background text-xs text-right" />
                           </label>
-                          <p className="px-0.5 text-xs text-muted-foreground">Agent searches the web + reads pages to answer per row. Higher steps = deeper but slower/costlier.</p>
+                          <p className="px-0.5 text-xs text-muted-foreground">Searches the web for every row. More steps is slower and costs more.</p>
                         </div>
                       )}
 
                       {newColType === "formula" && (
                         <div className="space-y-1">
-                          <input value={newColFormula} onChange={e => setNewColFormula(e.target.value)}
+                          <input aria-label="Formula" value={newColFormula} onChange={e => setNewColFormula(e.target.value)}
                             placeholder={'{Email}.split("@")[1]'}
-                            className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono" />
-                          <p className="px-0.5 text-xs text-muted-foreground">Compute from other columns. Supports split/upper/lower/replace/default()/concat + math. Safe — no code execution.</p>
+                            className="gtm-add-field font-mono" />
                         </div>
                       )}
 
                       {newColType === "http" && (
                         <div className="space-y-1">
                           <div className="flex gap-1">
-                            <NativeSelect value={newColHttpMethod} onChange={e => setNewColHttpMethod(e.target.value as any)}
+                            <NativeSelect aria-label="HTTP method" value={newColHttpMethod} onChange={e => setNewColHttpMethod(e.target.value as any)}
                             >
                               <option value="GET">GET</option>
                               <option value="POST">POST</option>
                             </NativeSelect>
-                            <input value={newColHttpUrl} onChange={e => setNewColHttpUrl(e.target.value)}
+                            <input aria-label="URL" value={newColHttpUrl} onChange={e => setNewColHttpUrl(e.target.value)}
                               placeholder="https://api.example.com/find?domain={website}"
-                              className="flex-1 px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono" />
+                              className="gtm-add-field flex-1 font-mono" />
                           </div>
                           {newColHttpMethod === "POST" && (
                             <textarea value={newColHttpBody} onChange={e => setNewColHttpBody(e.target.value)}
@@ -2132,16 +2070,16 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               rows={2} className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono resize-none" />
                           )}
                           <input value={newColHttpExtract} onChange={e => setNewColHttpExtract(e.target.value)}
-                            placeholder="Extract: $.data.email (JSONPath; blank = raw text)"
-                            className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono" />
-                          <p className="px-0.5 text-xs text-muted-foreground">Calls an API per row. {'{column}'} placeholders resolve to row values. URLs are SSRF-guarded.</p>
+                            aria-label="Extract path" placeholder="Extract: $.data.email (blank = raw text)"
+                            className="gtm-add-field font-mono" />
+                          <p className="px-0.5 text-xs text-muted-foreground">Calls the API once per row. {'{column}'} fills from the row.</p>
                         </div>
                       )}
 
                       {newColType === "enrichment" && (
-                        <NativeSelect value={newColProvider} onChange={e => setNewColProvider(e.target.value)}
+                        <NativeSelect aria-label="Provider" value={newColProvider} onChange={e => setNewColProvider(e.target.value)}
                           className="w-full">
-                          <option value="">Select provider...</option>
+                          <option value="">Select provider</option>
                           {availableProviders.map(p => (
                             <option key={p.name} value={p.name}>{p.name} · {p.maturity} ({p.capabilities.join(", ")})</option>
                           ))}
@@ -2157,9 +2095,9 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               <button onClick={() => setNewColWaterfall(prev => prev.filter((_, j) => j !== i))} className="p-0.5 hover:text-destructive"><X className="size-2.5" /></button>
                             </div>
                           ))}
-                          <NativeSelect value="" onChange={e => { if (e.target.value && !newColWaterfall.includes(e.target.value)) setNewColWaterfall(prev => [...prev, e.target.value]) }}
+                          <NativeSelect aria-label="Add provider" value="" onChange={e => { if (e.target.value && !newColWaterfall.includes(e.target.value)) setNewColWaterfall(prev => [...prev, e.target.value]) }}
                             className="w-full">
-                            <option value="">+ Add provider...</option>
+                            <option value="">Add provider…</option>
                             {availableProviders.filter(p => !newColWaterfall.includes(p.name)).map(p => (
                               <option key={p.name} value={p.name}>{p.name}</option>
                             ))}
@@ -2168,9 +2106,9 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                       )}
 
                       {(newColType === "enrichment" || newColType === "waterfall") && (
-                        <NativeSelect value={newColTargetField} onChange={e => setNewColTargetField(e.target.value)}
+                        <NativeSelect aria-label="Target field" value={newColTargetField} onChange={e => setNewColTargetField(e.target.value)}
                           className="w-full">
-                          <option value="">Target field (writes to Lead)...</option>
+                          <option value="">Writes to lead field…</option>
                           {["email","phone","website","contact_person","contact_title","linkedin_url","twitter_url","facebook_url","description","company_size","decision_makers","hiring_signals"].map(f => (
                             <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
                           ))}
@@ -2179,7 +2117,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
 
                       {newColType === "output" && (
                         <div className="space-y-1">
-                          <NativeSelect value={newColDest} onChange={e => setNewColDest(e.target.value as any)}
+                          <NativeSelect aria-label="Destination" value={newColDest} onChange={e => setNewColDest(e.target.value as any)}
                             className="w-full">
                             <option value="webhook">Webhook (HTTP POST)</option>
                             <option value="crm">CRM (HubSpot / Salesforce)</option>
@@ -2205,7 +2143,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                                 <option value="salesforce">Salesforce</option>
                               </NativeSelect>
                               <p className="px-1 text-xs text-muted-foreground">
-                                Pushes the row as a {newColCrmType === "hubspot" ? "HubSpot contact" : "Salesforce lead"} (set the token in Settings).
+                                Sends the row as a {newColCrmType === "hubspot" ? "HubSpot contact" : "Salesforce lead"}. Needs a token in Settings.
                               </p>
                             </>
                           )}
@@ -2222,7 +2160,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               <input value={newColAirtableTable} onChange={e => setNewColAirtableTable(e.target.value)}
                                 placeholder="Table name or ID"
                                 className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono" />
-                              <p className="px-1 text-xs text-muted-foreground">Appends Company/Email/Phone/Website/City (set AIRTABLE_TOKEN in Settings).</p>
+                              <p className="px-1 text-xs text-muted-foreground">Appends company, email, phone, website and city. Needs AIRTABLE_TOKEN in Settings.</p>
                             </>
                           )}
                           {newColDest === "sheets" && (
@@ -2233,16 +2171,21 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                               <input value={newColSheetRange} onChange={e => setNewColSheetRange(e.target.value)}
                                 placeholder="Sheet/tab name (e.g. Sheet1)"
                                 className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono" />
-                              <p className="px-1 text-xs text-muted-foreground">Appends a row (set GOOGLE_SHEETS_TOKEN in Settings).</p>
+                              <p className="px-1 text-xs text-muted-foreground">Appends a row. Needs GOOGLE_SHEETS_TOKEN in Settings.</p>
                             </>
                           )}
                         </div>
                       )}
 
                       {newColType !== "lead_field" && (
-                        <input value={newColCondition} onChange={e => setNewColCondition(e.target.value)}
-                          placeholder='Run if: {email} == "" AND {website} != ""'
-                          className="w-full px-2.5 py-1 rounded-md border bg-background text-xs font-mono" />
+                        <details className="gtm-add-advanced">
+                          <summary>Advanced</summary>
+                          <label className="gtm-add-label">Only run if
+                            <input value={newColCondition} onChange={e => setNewColCondition(e.target.value)}
+                              placeholder='{email} == "" AND {website} != ""'
+                              className="gtm-add-field font-mono" />
+                          </label>
+                        </details>
                       )}
 
                       <div className="flex gap-2 justify-end pt-0.5">
@@ -2300,7 +2243,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                             setNlInstruction(""); setNlExplanation("")
                           }}
                           disabled={!newColName.trim() || addColumnMut.isPending}
-                        >Add Column</Button>
+                        >Add column</Button>
                       </div>
                       </fieldset>
                     </Dialog.Popup>
@@ -2542,10 +2485,11 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               || (configTrigger.current?.isConnected ? configTrigger.current : tableContainerRef.current)
           }}>
             {/* Header */}
-            <div className="flex items-center justify-between px-3 py-3 border-b">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between px-3 py-3">
+              <div className="flex min-w-0 items-center gap-2">
                 <Icon className={`size-4 ${meta.color}`} />
                 <Dialog.Title className="text-sm font-semibold truncate">{col.name} column settings</Dialog.Title>
+                <span className="text-xs text-muted-foreground shrink-0">{meta.label}</span>
               </div>
               <button aria-label="Close column settings" onClick={() => setConfigPanelColId(null)}
                 className="size-8 inline-flex items-center justify-center rounded hover:bg-muted"><X className="size-4" /></button>
@@ -2553,20 +2497,6 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
 
             {/* Body */}
             <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
-              <ColumnWidthEditor key={`${id}:${col.id}`} workbookId={id!} columnId={col.id}
-                width={getColWidth(col.id, col.width || 180)} onSaved={width => {
-                  columnWidthsRef.current[col.id] = width
-                  forceResizeRender(n => n + 1)
-                }} />
-              <ColumnOrderEditor key={`order:${id}:${col.id}`} workbookId={id!} columnId={col.id} columns={columns} />
-              {/* Type badge */}
-              <div className="flex items-center gap-2">
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${meta.color} bg-muted/50`}>
-                  <Icon className="size-3" /> {meta.label}
-                </span>
-                <span className="text-xs text-muted-foreground">ID: {col.id}</span>
-              </div>
-
               {/* Column Name */}
               {settingsSave.isSuccess && settingsSave.variables?.columnId === col.id && <p role="status" className="text-xs text-muted-foreground">Column settings saved.</p>}
               {settingsSave.isPending && <p role="status" className="text-xs text-muted-foreground">Saving column settings…</p>}
@@ -2587,7 +2517,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               </div>}
               <fieldset disabled={settingsSave.isPending || settingsSave.isError} className="space-y-3 disabled:opacity-60">
               <div className="space-y-1.5">
-                <label htmlFor="column-settings-name" className="text-xs text-muted-foreground font-medium">Column Name</label>
+                <label htmlFor="column-settings-name" className="text-xs text-muted-foreground">Name</label>
                 <input
                   id="column-settings-name"
                   defaultValue={col.name}
@@ -2599,7 +2529,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               {/* Lead Field mapping */}
               {(col.type === "lead_field" || col.type === "input") && (
                 <div className="space-y-1.5">
-                  <label htmlFor="column-settings-mapped-field" className="text-xs text-muted-foreground font-medium">Mapped Lead Field</label>
+                  <label htmlFor="column-settings-mapped-field" className="text-xs text-muted-foreground">Lead field</label>
                   <NativeSelect
                     id="column-settings-mapped-field"
                     defaultValue={col.lead_field || ""}
@@ -2620,14 +2550,14 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               {/* Provider (enrichment) */}
               {col.type === "enrichment" && (
                 <div className="space-y-1.5">
-                  <label htmlFor="column-settings-provider" className="text-xs text-muted-foreground font-medium">Provider</label>
+                  <label htmlFor="column-settings-provider" className="text-xs text-muted-foreground">Provider</label>
                   <NativeSelect
                     id="column-settings-provider"
                     defaultValue={col.provider || ""}
                     onChange={e => updateCol({ provider: e.target.value })}
                     className="w-full"
                   >
-                    <option value="">Select provider...</option>
+                    <option value="">Select provider</option>
                     {availableProviders.map(p => (
                       <option key={p.name} value={p.name}>{p.name} · {p.maturity} ({p.capabilities.join(", ")})</option>
                     ))}
@@ -2639,7 +2569,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               {col.type === "waterfall" && (
                 <div className="space-y-1.5">
                   <label htmlFor="column-settings-chain" className="text-xs text-muted-foreground font-medium">
-                    Provider Chain <span className="text-muted-foreground">(first match wins)</span>
+                    Providers <span className="text-muted-foreground">(first match wins)</span>
                   </label>
                   <div className="space-y-1">
                     {(col.waterfall || []).map((pName: string, i: number) => (
@@ -2670,7 +2600,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                     }}
                     className="w-full"
                   >
-                    <option value="">+ Add provider...</option>
+                    <option value="">Add provider…</option>
                     {availableProviders
                       .filter(p => !(col.waterfall || []).includes(p.name))
                       .map(p => (
@@ -2683,14 +2613,14 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               {/* Target field (enrichment/waterfall) */}
               {(col.type === "enrichment" || col.type === "waterfall") && (
                 <div className="space-y-1.5">
-                  <label htmlFor="column-settings-target-field" className="text-xs text-muted-foreground font-medium">Target Lead Field</label>
+                  <label htmlFor="column-settings-target-field" className="text-xs text-muted-foreground">Writes to</label>
                   <NativeSelect
                     id="column-settings-target-field"
                     defaultValue={col.target_field || ""}
                     onChange={e => updateCol({ target_field: e.target.value || undefined })}
                     className="w-full"
                   >
-                    <option value="">Same as column name</option>
+                    <option value="">Same as column</option>
                     {["email", "phone", "website", "contact_person", "contact_title",
                       "linkedin_url", "twitter_url", "facebook_url",
                       "description", "company_size", "industry_tags",
@@ -2705,7 +2635,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
               {col.type === "ai_formula" && (
                 <div className="space-y-1.5">
                   <label htmlFor="column-settings-prompt" className="text-xs text-muted-foreground font-medium">
-                    AI Prompt <span className="text-muted-foreground">— use {"{column}"} placeholders</span>
+                    Prompt <span className="text-muted-foreground">— {"{column}"} fills from the row</span>
                   </label>
                   <textarea
                     id="column-settings-prompt"
@@ -2718,10 +2648,13 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                 </div>
               )}
 
+              <details className="gtm-add-advanced">
+                <summary>Advanced</summary>
+                <div className="grid gap-3 pt-1">
               {/* Condition (all non-lead_field) */}
               {col.type !== "lead_field" && col.type !== "input" && (
                 <div className="space-y-1.5">
-                  <label htmlFor="column-settings-condition" className="text-xs text-muted-foreground font-medium">Only Run If</label>
+                  <label htmlFor="column-settings-condition" className="text-xs text-muted-foreground">Only run if</label>
                   <input
                     id="column-settings-condition"
                     aria-describedby="column-settings-condition-help"
@@ -2731,14 +2664,14 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                     className="w-full px-2.5 py-1.5 rounded-md border bg-background text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary/50"
                   />
                   <p id="column-settings-condition-help" className="text-xs text-muted-foreground">
-                    Leave empty to always run. Supports ==, !=, &gt;, &lt;, AND, OR.
+                    Empty runs always. Supports ==, !=, &gt;, &lt;, AND, OR.
                   </p>
                 </div>
               )}
 
               {/* Reactive dependency policy */}
               {col.type !== "lead_field" && col.type !== "input" && (
-                <div className="space-y-1.5 rounded-md border p-2.5">
+                <div className="space-y-1">
                   <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                     <input
                       type="checkbox"
@@ -2750,16 +2683,25 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                     Recompute after API edits
                   </label>
                   <p id="column-settings-reactive-help" className="text-xs leading-relaxed text-muted-foreground">
-                    Applies to API updates with recompute enabled. Grid edits only save inputs. Review a run to refresh results.
+                    Only for API updates. Grid edits save inputs only; review a run to refresh results.
                   </p>
                 </div>
               )}
 
+              <ColumnWidthEditor key={`${id}:${col.id}`} workbookId={id!} columnId={col.id}
+                width={getColWidth(col.id, col.width || 180)} onSaved={width => {
+                  columnWidthsRef.current[col.id] = width
+                  forceResizeRender(n => n + 1)
+                }} />
+              <ColumnOrderEditor key={`order:${id}:${col.id}`} workbookId={id!} columnId={col.id} columns={columns} />
+              <p className="text-xs text-muted-foreground">ID: {col.id}</p>
+                </div>
+              </details>
               </fieldset>
             </div>
 
             {/* Footer */}
-            <div className="px-3 py-3 border-t flex items-center justify-between">
+            <div className="px-3 py-3 flex items-center justify-between">
               <Button
                 variant="destructive"
                 size="sm"
@@ -2774,7 +2716,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
                   disabled={settingsSave.isPending || settingsSave.isError}
                   onClick={() => { handleRunSingleColumn(configPanelColId); setConfigPanelColId(null) }}
                 >
-                  <Zap /> Run Column
+                  <Zap /> Run column
                 </Button>
               )}
             </div>
@@ -2818,7 +2760,7 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
       />}
 
       {/* ── Status Bar ───────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1 border-t text-xs text-muted-foreground bg-muted/30 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1 text-xs text-muted-foreground bg-[var(--gtm-surface)] shrink-0">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <span className="tabular-nums">
             {totalPages > 1 && `${(displayedWorkbookPage - 1) * workbookPageSize + 1}–${Math.min(displayedWorkbookPage * workbookPageSize, queryTotalRows)} of `}{queryTotalRows} {queryTotalRows === 1 ? "row" : "rows"}

@@ -6,19 +6,14 @@ import { toast } from "@/lib/notify"
 import {
   ExternalLink,
   Loader2,
-  TestTube2,
   Eye,
   EyeOff,
   CircleCheck,
   CircleX
 } from "lucide-react"
-import {
-  Card,
-  CardContent
-} from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Row, Actions } from "./settings-ui"
 import {
   Dialog,
   DialogContent,
@@ -207,8 +202,8 @@ export function ProviderCard({ provider }: { provider: Provider }) {
       )
       toast.success(
         kind === "default"
-          ? `${provider.name} set as default`
-          : `${provider.name} updated`
+          ? `${provider.name} is the default`
+          : "Saved"
       )
       void qc.invalidateQueries({ queryKey: queryKeys.providers })
     } catch (error) {
@@ -282,30 +277,24 @@ export function ProviderCard({ provider }: { provider: Provider }) {
 
   return (
     <>
-      <Card
+      <div
         role="region"
         className="provider-settings-card"
         aria-label={`${provider.name} provider settings`}
       >
         <ProviderSummary name={provider.name} icon={provider.icon} configured={provider.configured}
           isDefault={provider.is_default} dirty={dirty} expanded={expanded} editor={`provider-${provider.id}-editor`}
+          detail={provider.free_tier}
           onToggle={() => {
             setShowKey(false)
             setExpanded(!expanded)
           }} />
-        <CardContent id={`provider-${provider.id}-editor`} hidden={!expanded} className="provider-editor space-y-3">
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>{provider.free_tier}</span>
-            <a href={provider.docs_url} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline" aria-label={`Docs for ${provider.name}`}>
-              Docs <ExternalLink aria-hidden="true" className="size-3" />
-            </a>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`provider-${provider.id}-key`} className="text-xs">
-              API Key
-            </Label>
-            <div className="flex items-center gap-1">
+        <div id={`provider-${provider.id}-editor`} hidden={!expanded} className="provider-editor">
+          <Row label="API key" htmlFor={`provider-${provider.id}-key`} hintId={`provider-${provider.id}-key-help`}
+            hint={provider.api_key_masked || (provider.configured && !baseURLEditable)
+              ? "Leave blank to keep your key."
+              : baseURLEditable ? "Optional for local servers." : null}>
+            <div className="settings-inline">
               <Input
                 id={`provider-${provider.id}-key`}
                 type={showKey ? "text" : "password"}
@@ -340,24 +329,15 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 )}
               </Button>
             </div>
-            <p
-              id={`provider-${provider.id}-key-help`}
-              className="text-xs text-muted-foreground"
-            >
-              {provider.api_key_masked || (provider.configured && !baseURLEditable)
-                ? "Leave blank to keep your key."
-                : baseURLEditable ? "Optional for local servers." : null}
-            </p>
-          </div>
+          </Row>
 
           {baseURLEditable && (
-            <div className="space-y-1.5">
-              <Label
-                htmlFor={`provider-${provider.id}-base-url`}
-                className="text-xs"
-              >
-                Base URL
-              </Label>
+            <Row label="Base URL" htmlFor={`provider-${provider.id}-base-url`} hintId={`provider-${provider.id}-base-url-help`}
+              hint={<>
+                OpenAI-compatible URL with /v1. Model ID required.
+                {(baseUrl !== baseUrlDraft.baseline || unknown) && baseUrlDraft.baseline &&
+                  ` Saved base URL: ${baseUrlDraft.baseline}.`}
+              </>}>
               <Input
                 id={`provider-${provider.id}-base-url`}
                 value={baseUrl}
@@ -374,24 +354,16 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 aria-describedby={`provider-${provider.id}-base-url-help`}
                 className="font-mono text-xs"
               />
-              <p
-                id={`provider-${provider.id}-base-url-help`}
-                className="text-xs text-muted-foreground break-words"
-              >
-                OpenAI-compatible URL with /v1. Model ID required.
-                {(baseUrl !== baseUrlDraft.baseline || unknown) && baseUrlDraft.baseline &&
-                  ` Saved base URL: ${baseUrlDraft.baseline}.`}
-              </p>
-            </div>
+            </Row>
           )}
 
-          <div className="space-y-1.5">
-            <Label
-              htmlFor={`provider-${provider.id}-model`}
-              className="text-xs"
-            >
-              Model
-            </Label>
+          <Row label="Model" htmlFor={`provider-${provider.id}-model`} hintId={`provider-${provider.id}-model-help`}
+            hint={((model !== modelDraft.baseline || unknown) && modelDraft.baseline) || (!model && provider.default_model)
+              ? <>
+                  {(model !== modelDraft.baseline || unknown) && modelDraft.baseline && `Saved model: ${modelDraft.baseline}.`}
+                  {!model && provider.default_model && ` Default: ${provider.default_model}`}
+                </>
+              : null}>
             <Input
               id={`provider-${provider.id}-model`}
               value={model}
@@ -408,16 +380,9 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               aria-describedby={`provider-${provider.id}-model-help`}
               className="text-xs"
             />
-            <p
-              id={`provider-${provider.id}-model-help`}
-              className="text-xs text-muted-foreground break-words"
-            >
-              {(model !== modelDraft.baseline || unknown) && modelDraft.baseline && `Saved model: ${modelDraft.baseline}.`}
-              {!model && provider.default_model && ` Default: ${provider.default_model}`}
-            </p>
-          </div>
+          </Row>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Actions>
             <Button
               size="sm"
               onClick={() => void write("save")}
@@ -442,11 +407,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               aria-busy={testing}
               className="min-w-16"
             >
-              {testing ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <TestTube2 className="size-3" />
-              )}{" "}
+              {testing && <Loader2 className="size-3 animate-spin" />}
               Test
             </Button>
             {!provider.is_default && provider.configured && (
@@ -476,17 +437,21 @@ export function ProviderCard({ provider }: { provider: Provider }) {
                 Discard draft
               </Button>
             )}
-          </div>
+            <a href={provider.docs_url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground hover:underline" aria-label={`Docs for ${provider.name}`}>
+              Docs <ExternalLink aria-hidden="true" className="size-3" />
+            </a>
+          </Actions>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="settings-hint mt-2">
             {unknown
               ? "Check the last save before testing. "
               : dirty ? "Save before testing. " : ""}
             Provider tests may incur charges.
           </p>
           {unknown && (
-            <div className="space-y-2 rounded-md border bg-muted/30 p-2">
-              <p className="text-xs">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="settings-hint">
                 Check before retrying. Discarding won’t undo a save.
               </p>
               <Button
@@ -508,13 +473,13 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               ref={receiptRef}
               tabIndex={-1}
               role="status"
-              className="text-xs text-muted-foreground"
+              className="settings-hint mt-2"
             >
               {receipt}
             </p>
           )}
           {!canManage && (
-            <p role="status" className="text-xs text-muted-foreground">
+            <p role="status" className="settings-hint mt-2">
               View only. Instance admins can edit.
               {dirty
                 ? " Your draft is kept."
@@ -526,7 +491,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               ref={errorRef}
               tabIndex={-1}
               role="alert"
-              className="text-xs text-destructive"
+              className="settings-error mt-2"
             >
               {saveError}
             </p>
@@ -534,7 +499,7 @@ export function ProviderCard({ provider }: { provider: Provider }) {
           {testResult && (
             <div
               role="status"
-              className={`flex items-start gap-1.5 rounded-md p-2 text-xs ${testResult.ok ? "bg-[var(--t-color-green3)] text-[var(--t-color-green11)]" : "bg-destructive/10 text-destructive"}`}
+              className={`mt-2 flex items-start gap-1.5 text-[0.8125rem] ${testResult.ok ? "text-[var(--t-color-green11)]" : "text-destructive"}`}
             >
               {testResult.ok ? (
                 <CircleCheck
@@ -550,8 +515,8 @@ export function ProviderCard({ provider }: { provider: Provider }) {
               <span className="min-w-0 break-words">{testResult.message}</span>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <DialogContent
           finalFocus={() =>

@@ -132,3 +132,35 @@
 .workbook-column-head[data-narrow="true"] .workbook-column-sort > span {
   display: none;
 }
+
+.gtm-column-add { padding: 16px; }
+.gtm-add-field {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--gtm-radius-control);
+  background: var(--gtm-well);
+  font-size: 0.8125rem;
+}
+.gtm-add-field:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.gtm-add-label { display: grid; gap: 4px; font-size: 0.75rem; color: var(--muted-foreground); }
+.gtm-add-section { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); margin-top: 4px; }
+.gtm-add-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gtm-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--gtm-well);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.gtm-add-chip:hover { background: var(--gtm-hover); }
+.gtm-add-advanced > summary { cursor: pointer; font-size: 0.75rem; color: var(--muted-foreground); padding: 4px 0; }
+.gtm-add-advanced[open] > summary { margin-bottom: 6px; }
+@media (max-width: 640px) {
+  .gtm-column-add button, .gtm-column-add input, .gtm-column-add select, .gtm-add-advanced > summary { min-height: 44px; }
+  .gtm-column-add input, .gtm-column-add select, .gtm-column-add textarea { font-size: 16px; }
+}

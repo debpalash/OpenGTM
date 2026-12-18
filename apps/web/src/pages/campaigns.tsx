@@ -1,17 +1,13 @@
 import { copyText } from "@/lib/insecure-context"
-import { PageHeader } from "@/design-system/patterns/workbench"
+import { PageContent, PageHeader, SectionHeading } from "@/design-system/patterns/workbench"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/lib/auth-context"
 import { useConnectivity } from "@/lib/offline"
 import { toast } from "@/lib/notify"
-import {
-  Zap, Copy, RefreshCw,
-  Mail, CheckCircle2,
-} from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Zap, Copy, RefreshCw, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { SectionDisclosure } from "@/components/section-disclosure"
+import { Disclosure } from "@/components/builder-primitives"
 import { Textarea } from "@/components/ui/textarea"
 import { TierIcon } from "@/components/semantic-icons"
 import {
@@ -104,12 +100,19 @@ export default function CampaignsPage() {
     setTimeout(() => setCopied(current => current === idx ? null : current), 2000)
   }
 
+  const note = recipients.isError && online
+    ? null
+    : !online ? "Reconnect to draft."
+    : loading ? "Loading leads…"
+    : !leads.length ? "No leads with email"
+    : leads.length > 5 ? `First 5 of ${leads.length} leads` : null
+
   return (
-    <div className="flex flex-col">
+    <div className="workbench-page">
       <PageHeader title="Campaigns" />
-      <div className="mx-auto w-full max-w-2xl space-y-6 p-4 sm:pt-8">
-        <Card className="gap-4 p-4 sm:p-6">
-          <div className="space-y-2">
+      <PageContent>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void generateEmails() }}>
+          <div className="space-y-1.5">
             <label className="block text-sm font-medium" htmlFor="campaign-value">Your offer</label>
             <Textarea
               id="campaign-value"
@@ -121,9 +124,9 @@ export default function CampaignsPage() {
               onChange={(e) => setValueProp(e.target.value)}
             />
           </div>
-          <div className="flex flex-wrap gap-3">
-            <div className="min-w-0 flex-[1_1_130px] space-y-2">
-              <label className="block text-xs font-medium" htmlFor="campaign-tier">Tier</label>
+          <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+            <div className="min-w-0 space-y-1.5">
+              <label className="block text-sm font-medium" htmlFor="campaign-tier">Tier</label>
               <Select disabled={generating} value={selectedTier} onValueChange={(v) => {
                 if (!v || v === selectedTier) return
                 setSelectedTier(v)
@@ -140,9 +143,8 @@ export default function CampaignsPage() {
                 </SelectContent>
               </Select>
             </div>
-
-            <div className="min-w-0 flex-[1_1_130px] space-y-2">
-              <label className="block text-xs font-medium" htmlFor="campaign-tone">Tone</label>
+            <div className="min-w-0 space-y-1.5">
+              <label className="block text-sm font-medium" htmlFor="campaign-tone">Tone</label>
               <Select disabled={generating} value={tone} onValueChange={(v) => setTone(v ?? "")}>
                 <SelectTrigger id="campaign-tone" aria-label="Tone" className="w-full">
                   <SelectValue />
@@ -157,7 +159,7 @@ export default function CampaignsPage() {
             </div>
           </div>
 
-          <SectionDisclosure label={context.trim() ? "Context added" : "Add context"}>
+          <Disclosure label={context.trim() ? "Context added" : "Add context"}>
             <Textarea
               aria-label="Additional context"
               maxLength={4000}
@@ -167,16 +169,14 @@ export default function CampaignsPage() {
               value={context}
               onChange={(e) => setContext(e.target.value)}
             />
-          </SectionDisclosure>
+          </Disclosure>
 
           <div className="flex flex-wrap items-center justify-end gap-3">
             {recipients.isError && online ? <div role="alert" className="mr-auto text-sm">
-              Could not load leads. <Button variant="outline" size="sm" onClick={() => void recipients.refetch()}>Try again</Button>
-            </div> : <p role="status" className="mr-auto text-xs text-muted-foreground empty:hidden">
-              {!online ? "Reconnect to draft." : loading ? "Loading leads…" : !leads.length ? "No leads with email" : leads.length > 5 ? `First 5 of ${leads.length} leads` : null}
-            </p>}
+              Could not load leads. <Button type="button" variant="outline" size="sm" onClick={() => void recipients.refetch()}>Try again</Button>
+            </div> : <p role="status" className="mr-auto text-xs text-muted-foreground empty:hidden">{note}</p>}
             <Button
-              onClick={generateEmails}
+              type="submit"
               disabled={generating || !online || loading || recipients.isError || !leads.length || !valueProp.trim()}
               className="max-sm:w-full"
             >
@@ -187,27 +187,20 @@ export default function CampaignsPage() {
               )}
             </Button>
           </div>
-        </Card>
+        </form>
 
-        {/* Generated Emails */}
         {emails.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-sm font-medium flex items-center gap-2">
-              <Mail className="size-4" />
-              Drafts ({emails.length})
-            </h2>
-
-            {emails.map((email, idx) => (
-              <Card key={idx} className="relative">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-medium">
-                      {email.company}
-                    </CardTitle>
+          <section aria-label="Drafts">
+            <SectionHeading title={`Drafts (${emails.length})`} />
+            <ul className="flex flex-col gap-6">
+              {emails.map((email, idx) => (
+                <li key={idx} className="min-w-0">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="min-w-0 truncate text-sm font-medium">{email.company}</h3>
                     <Button
                       aria-label={`Copy email for ${email.company}`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => copyEmail(idx, email)}
                     >
                       {copied === idx ? (
@@ -217,21 +210,14 @@ export default function CampaignsPage() {
                       )}
                     </Button>
                   </div>
-                  <CardDescription className="font-medium text-foreground">
-                    Subject: {email.subject}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <pre className="text-sm whitespace-pre-wrap font-sans text-muted-foreground leading-relaxed">
-                    {email.body}
-                  </pre>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                  <p className="text-sm font-medium">Subject: {email.subject}</p>
+                  <pre className="mt-1 whitespace-pre-wrap font-sans text-sm leading-relaxed text-muted-foreground">{email.body}</pre>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-
-      </div>
+      </PageContent>
     </div>
   )
 }

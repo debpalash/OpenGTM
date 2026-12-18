@@ -1,4 +1,3 @@
-import { ArrowUpRight, FileSpreadsheet, Radar, Workflow } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { AppNotification } from "@/lib/notifications"
 import "./notifications.css"
@@ -9,11 +8,7 @@ type NotificationRowProps = {
   onNavigate?: () => void
 }
 
-const sources = {
-  task: { label: "Task", icon: Workflow },
-  workbook: { label: "Workbook", icon: FileSpreadsheet },
-  signal: { label: "Signal", icon: Radar },
-} as const
+const sources = { task: "Task", workbook: "Workbook", signal: "Signal" } as const
 
 function notificationTime(createdAt: number | null) {
   if (createdAt === null) return null
@@ -27,27 +22,20 @@ function notificationTime(createdAt: number | null) {
   return { label, full: date.toLocaleString(), iso: date.toISOString() }
 }
 
+/** One flat row: a severity dot, the title, and when. The source is read aloud, not shown. */
 export function NotificationRow({ notification, compact = false, onNavigate }: NotificationRowProps) {
-  const source = sources[notification.category]
-  const Icon = source.icon
   const time = notificationTime(notification.createdAt)
 
-  return <Link
-    to={notification.href}
-    onClick={onNavigate}
-    className={`gtm-notification-row${compact ? " gtm-notification-row--compact" : ""}`}
-    data-severity={notification.severity}
-  >
-    <span className="gtm-notification-row__icon" aria-hidden="true"><Icon size={18} /></span>
-    <span className="gtm-notification-row__body">
-      <span className="gtm-notification-row__meta">
-        <span className="gtm-notification-row__severity">{notification.severity}</span>
-        <span className="gtm-notification-row__source">{source.label}</span>
-        {time && <time dateTime={time.iso} title={time.full} className="gtm-notification-row__time">{time.label}</time>}
-      </span>
-      <span className="gtm-notification-row__title">{notification.title}</span>
-      {notification.category === "signal" && notification.description && <span className="sr-only">{notification.description}</span>}
-    </span>
-    <ArrowUpRight size={17} className="gtm-notification-row__arrow" aria-hidden="true" />
-  </Link>
+  const Row = compact ? "div" : "li"
+  return <Row className="workbench-row gtm-notification-row" data-severity={notification.severity} data-compact={compact || undefined}>
+    <span className="gtm-notification-row__dot" aria-hidden="true" />
+    <div className="workbench-row-body">
+      <Link to={notification.href} onClick={onNavigate} className="workbench-row-title gtm-notification-row__title" data-nav-item>
+        <span className="sr-only">{notification.severity}, {sources[notification.category]}: </span>
+        {notification.title}
+        {notification.category === "signal" && notification.description && <span className="sr-only">. {notification.description}</span>}
+      </Link>
+    </div>
+    {time && <time dateTime={time.iso} title={time.full} className="workbench-row-meta">{time.label}</time>}
+  </Row>
 }

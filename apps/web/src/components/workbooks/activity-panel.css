@@ -6,7 +6,6 @@
   gap: 0;
   min-height: 160px;
   overflow: hidden;
-  border-top: 1px solid var(--border);
   background: var(--gtm-surface);
   font-size: 0.8125rem;
 }
@@ -35,8 +34,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 12px 6px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 var(--gtm-content-inset) 6px;
   flex: none;
 }
 .workbook-activity .activity-drawer-tab-list [role="tab"] {
@@ -59,7 +57,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
-  padding: 4px 12px;
+  padding: 4px var(--gtm-content-inset);
   color: var(--muted-foreground);
   font-size: 0.75rem;
   flex: none;
@@ -69,9 +67,8 @@
   height: 28px;
   min-width: 0;
   padding: 0 8px;
-  border: 1px solid var(--input);
   border-radius: 6px;
-  background: var(--background);
+  background: var(--gtm-well);
   color: var(--foreground);
 }
 .activity-drawer-content {
@@ -89,12 +86,12 @@
   color: var(--muted-foreground);
 }
 .activity-panel-note {
-  padding: 8px 12px 0;
+  padding: 4px var(--gtm-content-inset) 0;
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 .activity-drawer-feed {
-  padding: 4px 8px;
+  padding: 4px calc(var(--gtm-content-inset) - 8px);
 }
 .activity-event {
   display: flex;
@@ -141,17 +138,14 @@
 .activity-drawer-columns {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 16px 24px;
+  padding: 8px var(--gtm-content-inset);
 }
 .activity-col-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px;
+  gap: 6px;
 }
 .activity-col-header {
   display: flex;
@@ -205,7 +199,6 @@
   justify-content: center;
   min-height: 28px;
   gap: 4px;
-  border-left: 1px solid var(--border);
   padding-inline: 8px;
   color: var(--muted-foreground);
   font-size: 0.75rem;

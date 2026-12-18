@@ -188,7 +188,7 @@ export function AudienceControls({
   return (
     <div className="audience-controls">
       <div
-        className="flex flex-wrap items-center gap-2 audience-schedule-actions"
+        className="audience-schedule-actions"
         role="group"
         aria-label="Audience refresh and schedule"
       >
@@ -210,8 +210,7 @@ export function AudienceControls({
           <option value={10080}>Weekly</option>
         </NativeSelect>}
         <Button
-          variant="outline"
-          size="sm"
+          variant="ghost"
           disabled={!canWrite || phase !== "ready"}
           onClick={() =>
             void (audience.refresh_enabled
@@ -222,7 +221,6 @@ export function AudienceControls({
           {audience.refresh_enabled ? "Pause schedule" : "Resume schedule"}
         </Button>
         <Button
-          size="sm"
           disabled={!canWrite || phase !== "ready"}
           onClick={() => void review({ kind: "refresh" })}
         >
@@ -291,14 +289,14 @@ export function AudienceControls({
                 <p>
                   {change?.kind === "refresh"
                     ? "Refresh using saved filters. Changes can trigger automatic syncs."
-                    : `Refresh every ${change?.kind === "schedule" && change.refresh_interval_minutes ? change.refresh_interval_minutes : context.audience.refresh_interval_minutes} minutes. Changes can trigger automatic syncs.`}
-                </p>
-                <p className="destination-muted">
-                  {context.audience.member_count} current member{context.audience.member_count === 1 ? "" : "s"}.
-                  Eligibility can change before the refresh runs.
+                    : `Refresh every ${change?.kind === "schedule" && change.refresh_interval_minutes ? change.refresh_interval_minutes : context.audience.refresh_interval_minutes} minutes. Changes can trigger automatic syncs.`}{" "}
+                  <span className="destination-muted">
+                    {context.audience.member_count} current member{context.audience.member_count === 1 ? "" : "s"};
+                    eligibility can change before the refresh runs.
+                  </span>
                 </p>
                 <section>
-                  <h3 className="font-semibold">
+                  <h3 className="destination-section">
                     Enabled destinations ({enabled.length})
                   </h3>
                   {enabled.length ? (
@@ -313,12 +311,9 @@ export function AudienceControls({
                       ))}
                     </ul>
                   ) : (
-                    <p>No destinations are currently enabled.</p>
+                    <p className="destination-muted">No destinations are currently enabled.</p>
                   )}
                 </section>
-                <p className="destination-muted">
-                  Check destination run history to confirm delivery.
-                </p>
               </>
             )}
             {error && (

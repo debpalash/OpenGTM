@@ -1,18 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Building2,
-  Check,
-  ChevronDown,
-  Clock3,
-  MailCheck,
-  RefreshCw,
-  Table2,
-  Upload,
-  Users
-} from "lucide-react"
+import { Building2, MoreHorizontal, RefreshCw, Table2, TriangleAlert, Upload, Users } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/lib/auth-context"
@@ -20,8 +8,12 @@ import { recordAPI } from "@/lib/records"
 import { parseRecordOverview, relativeTime } from "@/lib/record-overview"
 import {
   ErrorState,
+  List,
+  ListRow,
+  PageContent,
   PageHeader,
   SectionHeading,
+  Stats,
   StatusBadge
 } from "@/design-system/patterns/workbench"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
@@ -30,15 +22,16 @@ import { GlobalDemoAction, useGlobalDemo } from "@/features/onboarding/global-de
 import "./overview.css"
 
 const number = new Intl.NumberFormat()
-function executionTone(status: string) {
-  return status === "failed" || status === "completed_with_errors"
-    ? ("danger" as const)
-    : status === "running"
-      ? ("accent" as const)
-      : status === "complete"
-        ? ("positive" as const)
-        : ("neutral" as const)
+const count = (value: number, one: string, many: string) => `${number.format(value)} ${value === 1 ? one : many}`
+
+/** Finished and idle workbooks need no label; only work in progress and problems do. */
+function WorkbookStatus({ status }: { status: string }) {
+  if (status === "running") return <StatusBadge tone="accent">Running</StatusBadge>
+  if (status === "failed") return <StatusBadge tone="danger">Failed</StatusBadge>
+  if (status === "completed_with_errors") return <StatusBadge tone="danger">Has errors</StatusBadge>
+  return null
 }
+
 export default function OverviewPage() {
   const { activeWorkspaceId } = useAuth()
   const demo = useGlobalDemo()
@@ -52,35 +45,43 @@ export default function OverviewPage() {
   const query = useQuery({
     queryKey: ["record-overview", activeWorkspaceId],
     queryFn: async ({ signal }) =>
-      parseRecordOverview(
-        await recordAPI<unknown>("records/summary", undefined, "GET", signal)
-      ),
+      parseRecordOverview(await recordAPI<unknown>("records/summary", undefined, "GET", signal)),
     staleTime: 15000,
     refetchInterval: 30000
   })
   const data = query.data
   const gaps = data ? data.people - data.people_with_email : 0
-  const coverage =
-    data && data.people > 0
-      ? Math.round((data.verified_emails / data.people) * 100)
-      : null
+  const attention = data
+    ? [
+        data.failed_workbooks > 0 && {
+          to: "/workbooks?status=failed",
+          icon: <TriangleAlert />,
+          title: count(data.failed_workbooks, "failed workbook", "failed workbooks")
+        },
+        gaps > 0 && {
+          to: "/people?filter=needs_email",
+          icon: <Users />,
+          title: `${count(gaps, "person", "people")} without email`
+        },
+        data.companies_needing_domain > 0 && {
+          to: "/companies?filter=needs_domain",
+          icon: <Building2 />,
+          title: `${count(data.companies_needing_domain, "company", "companies")} without domain`
+        }
+      ].filter((item) => item !== false)
+    : []
+
   return (
-    <div className="workbench-page overview-page">
+    <div className="workbench-page">
       <PageHeader
         title="Overview"
         actions={
           <>
-            {canWrite && <Link
-              to="/companies?import=1"
-              className={buttonVariants({ variant: "outline" })}
-              aria-label="Import records"
-            >
-              <Upload aria-hidden="true" />
-              Import
-            </Link>}
             <Popover>
-              <PopoverTrigger render={<Button variant="ghost" aria-label="Demo and Overview options" />}>
-                Demo <ChevronDown aria-hidden="true" />
+              <PopoverTrigger
+                render={<Button variant="ghost" size="icon" aria-label="Overview options" title="Overview options" />}
+              >
+                <MoreHorizontal aria-hidden="true" />
               </PopoverTrigger>
               <PopoverContent align="end" className="w-64">
                 <PopoverTitle className="sr-only">Overview options</PopoverTitle>
@@ -88,236 +89,144 @@ export default function OverviewPage() {
                   <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
                   Refresh
                 </Button>
-                {data && <span className="text-xs text-center text-muted-foreground">Updated {relativeTime(data.sampled_at).toLowerCase()}</span>}
                 <GlobalDemoAction demo={demo} />
               </PopoverContent>
             </Popover>
+            {canWrite && (
+              <Link
+                to="/companies?import=1"
+                className={buttonVariants({ variant: "outline" })}
+                aria-label="Import records"
+              >
+                <Upload aria-hidden="true" />
+                Import
+              </Link>
+            )}
           </>
         }
       />
-      {canWrite && <GetStartedCard key={activeWorkspaceId} overview={query.isError ? undefined : data} demo={demo} />}
-      {access.isError && (
-        <div className="overview-notice" role="alert">
-          Could not check editing access.{" "}
-          <button onClick={() => void access.refetch()}>Try again</button>
-        </div>
-      )}
-      {!data && query.isError ? (
-        <ErrorState
-          title="Your overview is temporarily unavailable"
-          error={query.error}
-          retry={() => void query.refetch()}
-        />
-      ) : !data ? (
-        <div
-          className="overview-content"
-          aria-label="Loading workspace overview"
-          role="status"
-        >
-          <div className="overview-metrics">
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton className="h-32 rounded-xl" key={i} />
-            ))}
+      <PageContent className="overview-content">
+        {canWrite && (
+          <GetStartedCard key={activeWorkspaceId} overview={query.isError ? undefined : data} demo={demo} />
+        )}
+        {access.isError && (
+          <div className="overview-notice" role="alert">
+            Could not check editing access.{" "}
+            <button onClick={() => void access.refetch()}>Try again</button>
           </div>
-          <Skeleton className="h-80 rounded-xl" />
-          <span className="sr-only">Loading your workspace…</span>
-        </div>
-      ) : (
-        <div className="overview-content">
-          {query.isError && (
-            <div className="overview-notice" role="alert">
-              The latest update failed. Showing the last successful summary.{" "}
-              <button onClick={() => void query.refetch()}>Try again</button>
-            </div>
-          )}
-          <div className="overview-metrics">
-            {[
-              {
-                label: "Companies",
-                value: data.companies,
-                icon: Building2,
-                to: "/companies"
-              },
-              {
-                label: "People",
-                value: data.people,
-                icon: Users,
-                to: "/people"
-              },
-              {
-                label: "Verified emails",
-                value: data.verified_emails,
-                icon: MailCheck,
-                sub:
-                  coverage === null
-                    ? undefined
-                    : `${coverage}%`,
-                to: "/analytics"
-              },
-              {
-                label: "Running",
-                value: data.running_workbooks,
-                icon: Table2,
-                to: "/workbooks?status=running"
-              }
-            ].map((metric) => (
-              <Link
-                to={metric.to}
-                className="overview-metric"
-                key={metric.label}
-              >
-                <div className="overview-metric-label">
-                  <span>{metric.label}</span>
-                  <metric.icon aria-hidden="true" />
-                </div>
-                <div className="overview-metric-value">
-                  <strong>{number.format(metric.value)}</strong>
-                  {metric.sub && <span>{metric.sub}</span>}
-                </div>
-              </Link>
-            ))}
+        )}
+        {!data && query.isError ? (
+          <ErrorState
+            title="Could not load the overview"
+            error={query.error}
+            retry={() => void query.refetch()}
+          />
+        ) : !data ? (
+          <div className="overview-data" aria-label="Loading workspace overview" role="status">
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-48 rounded-lg" />
+            <span className="sr-only">Loading your workspace…</span>
           </div>
-          <div className="overview-columns">
-            <div className="overview-main">
-              <section className="workbench-panel overview-workbooks">
-                <SectionHeading
-                  title="Workbooks"
-                  action={
+        ) : (
+          <div className="overview-data">
+            {query.isError && (
+              <div className="overview-notice" role="alert">
+                Showing the last saved numbers.{" "}
+                <button onClick={() => void query.refetch()}>Try again</button>
+              </div>
+            )}
+            <Stats
+              items={[
+                { label: "Companies", value: number.format(data.companies), to: "/companies" },
+                { label: "People", value: number.format(data.people), to: "/people" },
+                {
+                  label: "Verified emails",
+                  value: number.format(data.verified_emails),
+                  note: data.people > 0 ? `${Math.round((data.verified_emails / data.people) * 100)}%` : undefined,
+                  to: "/analytics"
+                },
+                {
+                  label: "Running",
+                  value: number.format(data.running_workbooks),
+                  to: "/workbooks?status=running"
+                }
+              ]}
+            />
+            {attention.length > 0 && (
+              <section>
+                <SectionHeading title="Needs attention" />
+                <List>
+                  {attention.map((item) => (
+                    <ListRow key={item.to} {...item} />
+                  ))}
+                </List>
+              </section>
+            )}
+            <section>
+              <SectionHeading
+                title="Workbooks"
+                action={
+                  data.workbooks.length > 0 && (
                     <Link to="/workbooks" className="workbench-text-action">
                       View all
-                      <ArrowUpRight />
                     </Link>
-                  }
-                />
-                {data.workbooks.length ? (
-                  <div className="overview-workbook-list">
-                    {data.workbooks.map((workbook) => (
-                      <Link
-                        to={`/workbooks/${workbook.id}`}
-                        className="overview-workbook"
-                        key={workbook.id}
-                      >
-                        <span className="overview-workbook-icon">
-                          <Table2 aria-hidden="true" />
-                        </span>
-                        <div>
-                          <strong>{workbook.name}</strong>
-                          <span title={relativeTime(workbook.updated_at)}>{number.format(workbook.total_rows)} records</span>
-                        </div>
-                        <StatusBadge tone={executionTone(workbook.status)} dot>
-                          {workbook.status === "complete"
-                            ? "Complete"
-                            : workbook.status === "completed_with_errors"
-                            ? "Complete with errors"
-                            : workbook.status.charAt(0).toUpperCase() +
-                              workbook.status.slice(1)}
-                        </StatusBadge>
-                        <ArrowUpRight aria-hidden="true" />
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="overview-workbook-empty">
-                    <Table2 aria-hidden="true" />
-                    <h3>No workbooks yet</h3>
-                    <Link to={data.people && !data.companies ? "/people" : "/companies"} className="workbench-text-action">
-                      {data.people && !data.companies ? "View people" : "View companies"}
-                      <ArrowRight />
-                    </Link>
-                  </div>
-                )}
-              </section>
-            </div>
-            <aside className="overview-sidebar">
-              {(data.failed_workbooks > 0 || gaps > 0 || data.companies_needing_domain > 0) && (
-                <section className="workbench-panel overview-attention">
-                <SectionHeading title="Needs attention" />
-                {data.failed_workbooks > 0 && (
-                  <Link
-                    to="/workbooks?status=failed"
-                    className="overview-attention-item"
-                    data-tone="warning"
-                  >
-                    <Clock3 aria-hidden="true" />
-                    <span>
-                      <strong>
-                        {number.format(data.failed_workbooks)} failed{" "}
-                        {data.failed_workbooks === 1 ? "workbook" : "workbooks"}
-                      </strong>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" />
+                  )
+                }
+              />
+              {data.workbooks.length ? (
+                <List>
+                  {data.workbooks.map((workbook) => (
+                    <ListRow
+                      key={workbook.id}
+                      to={`/workbooks/${workbook.id}`}
+                      icon={<Table2 />}
+                      title={workbook.name}
+                      meta={
+                        <>
+                          <WorkbookStatus status={workbook.status} />
+                          <span title={relativeTime(workbook.updated_at)}>
+                            {count(workbook.total_rows, "record", "records")}
+                          </span>
+                        </>
+                      }
+                    />
+                  ))}
+                </List>
+              ) : (
+                <p className="overview-empty">
+                  No workbooks yet.{" "}
+                  <Link to={data.people && !data.companies ? "/people" : "/companies"}>
+                    {data.people && !data.companies ? "View people" : "View companies"}
                   </Link>
-                )}
-                {gaps > 0 && (
-                  <Link
-                    to="/people?filter=needs_email"
-                    className="overview-attention-item"
-                  >
-                    <Users aria-hidden="true" />
-                    <span>
-                      <strong>
-                        {number.format(gaps)} {gaps === 1 ? "person" : "people"}{" "}
-                        without email
-                      </strong>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link>
-                )}
-                {data.companies_needing_domain > 0 && (
-                  <Link
-                    to="/companies?filter=needs_domain"
-                    className="overview-attention-item"
-                  >
-                    <Building2 aria-hidden="true" />
-                    <span>
-                      <strong>
-                        {number.format(data.companies_needing_domain)}{" "}
-                        {data.companies_needing_domain === 1
-                          ? "company"
-                          : "companies"}{" "}
-                        without domain
-                      </strong>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link>
-                )}
-                </section>
+                </p>
               )}
-              {data.imports.length > 0 && (
-                <details className="workbench-panel overview-shortcuts overview-imports">
-                  <summary><h2>Imports</h2><ChevronDown aria-hidden="true" /></summary>
-                  <div className="overview-import-list">
-                    {data.imports.map((batch, index) => (
-                      <div
-                        className="overview-import"
-                        key={`${batch.source}:${batch.created_at}:${index}`}
-                      >
-                        <span className="overview-import-icon">
-                          <Check aria-hidden="true" />
-                        </span>
-                        <div>
-                          <strong>
-                            {batch.source.replace(/^import:/, "")}
-                          </strong>
+            </section>
+            {data.imports.length > 0 && (
+              <section>
+                <SectionHeading title="Recent imports" />
+                <List>
+                  {data.imports.map((batch, index) => (
+                    <ListRow
+                      key={`${batch.source}:${batch.created_at}:${index}`}
+                      icon={<Upload />}
+                      title={batch.source.replace(/^import:/, "")}
+                      meta={
+                        <>
                           <span>
                             {number.format(batch.imported)} accepted
-                            {batch.rejected
-                              ? ` · ${number.format(batch.rejected)} rejected`
-                              : ""}
+                            {batch.rejected ? ` · ${number.format(batch.rejected)} rejected` : ""}
                           </span>
-                        </div>
-                        <time dateTime={batch.created_at}>
-                          {relativeTime(batch.created_at)}
-                        </time>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-            </aside>
+                          <time dateTime={batch.created_at}>{relativeTime(batch.created_at)}</time>
+                        </>
+                      }
+                    />
+                  ))}
+                </List>
+              </section>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </PageContent>
     </div>
   )
 }

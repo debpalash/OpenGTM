@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Play, Sparkles, Square } from "lucide-react"
+import { Play, Square } from "lucide-react"
 import { toast } from "@/lib/notify"
 import { Button, Dialog } from "@/design-system/primitives"
 import { fetchRunEstimate, type RunCostEstimate } from "@/lib/workbook-api"
@@ -9,7 +9,10 @@ import "./run-review.css"
 
 type Scope = { fillMissing: boolean; viewId: string | null; viewName: string; search: string }
 
-export function WorkbookRunReview({ workbookId, viewId, viewName, search, running, busy, outputColumns, columnNames = {}, initiallyOpen=false }: {
+export type RunReviewHandle = { openFillMissing: (returnFocus?: HTMLElement | null) => void }
+
+export function WorkbookRunReview({ workbookId, viewId, viewName, search, running, busy, outputColumns, columnNames = {}, initiallyOpen=false, handle }: {
+  handle?: Ref<RunReviewHandle>
   workbookId: string; viewId: string | null; viewName: string; search: string
   running: boolean; busy: boolean; outputColumns: string[]; columnNames?: Record<string, string>; initiallyOpen?: boolean
 }) {
@@ -18,6 +21,7 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
   const [needsReview, setNeedsReview] = useState(false)
   const submitting = useRef(false)
   const trigger = useRef<HTMLButtonElement | null>(null)
+  const menuFocus = useRef<HTMLElement | null>(null)
   const stopButton = useRef<HTMLButtonElement | null>(null)
   const errorMessage = useRef<HTMLParagraphElement | null>(null)
   const run = useRunWorkbook(workbookId)
@@ -36,12 +40,15 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
       ? `Estimate excludes ${unpriced.length} unpriced provider${unpriced.length === 1 ? "" : "s"}. Check rates before starting.`
       : "Pricing coverage unknown. Even a $0 estimate may incur charges."
 
-  function open(fillMissing: boolean, button: HTMLButtonElement) {
-    trigger.current = button
+  function open(fillMissing: boolean, button: HTMLElement | null) {
+    menuFocus.current = button
     setError("")
     setNeedsReview(false)
     setScope({ fillMissing, viewId, viewName, search: search.trim() })
   }
+  useImperativeHandle(handle, () => ({
+    openFillMissing: returnFocus => { if (!busy && !run.isPending) open(true, returnFocus ?? null) },
+  }))
   async function start() {
     if (!scope || !estimate.data || estimate.isFetching || estimate.isError || needsReview || submitting.current || running) return
     submitting.current = true
@@ -62,29 +69,26 @@ export function WorkbookRunReview({ workbookId, viewId, viewName, search, runnin
   return <>
     {running ? <Button ref={stopButton} color="danger" loading={stop.isPending} startIcon={<Square aria-hidden="true" className="size-4" />} onClick={() => stop.mutate(undefined, {
       onSuccess: () => toast.success("Stop requested"), onError: () => toast.error("Could not stop the run. Try again."),
-    })}>Stop</Button> : <>
-      <Button className="workbook-secondary" disabled={busy || run.isPending} onClick={event => open(true, event.currentTarget)} startIcon={<Sparkles aria-hidden="true" className="size-4" />}>Fill missing</Button>
-      <Button ref={trigger} disabled={busy || run.isPending} variant="solid" onClick={event => open(false, event.currentTarget)} startIcon={<Play aria-hidden="true" className="size-4" />}>Review run</Button>
-    </>}
+    })}>Stop</Button> : <Button ref={trigger} disabled={busy || run.isPending} variant="solid" onClick={() => open(false, null)} startIcon={<Play aria-hidden="true" className="size-4" />}>Review run</Button>}
     <Dialog.Root open={!!scope} onOpenChange={(open, details) => {
       if (submitting.current) { details.cancel(); return }
       if (!open) setScope(null)
     }}>
-      <Dialog.Popup size="lg" className="gtm-run-review" finalFocus={() => trigger.current?.isConnected ? trigger.current : stopButton.current}>
-        <Dialog.Header><Dialog.Title>{scope?.fillMissing ? "Review fill missing" : "Review workbook run"}</Dialog.Title><Dialog.Description>All matches across pages, regardless of selection.</Dialog.Description>
+      <Dialog.Popup size="lg" className="gtm-run-review" finalFocus={() => menuFocus.current?.isConnected ? menuFocus.current : trigger.current?.isConnected ? trigger.current : stopButton.current}>
+        <Dialog.Header><Dialog.Title>{scope?.fillMissing ? "Review fill missing" : "Review run"}</Dialog.Title><Dialog.Description>Covers every matching row, not just the selection.</Dialog.Description>
           {outputColumns.length > 0 && <p className="text-sm font-medium">Includes external sends from {outputColumns.length} output {outputColumns.length === 1 ? "column" : "columns"}.</p>}
         </Dialog.Header>
         <Dialog.Body className="gtm-run-review-body">
-          <dl className="gtm-run-facts"><dt>Saved view</dt><dd>{scope?.viewName || "All rows"}</dd><dt>Search</dt><dd>{scope?.search || "None"}</dd><dt>Mode</dt><dd>{scope?.fillMissing ? "Fill incomplete cells only" : "Normal run; may skip successful cells"}</dd></dl>
+          <dl className="gtm-run-facts"><dt>Saved view</dt><dd>{scope?.viewName || "All rows"}</dd><dt>Search</dt><dd>{scope?.search || "None"}</dd><dt>Mode</dt><dd>{scope?.fillMissing ? "Fill incomplete cells only" : "Normal; may skip successful cells"}</dd></dl>
           {estimate.isFetching ? <p role="status" className="mt-4 text-sm">Loading current estimate…</p> : estimate.isError ? <p role="alert" className="mt-4 text-sm text-destructive">{estimate.error.message}</p> : estimate.data && <>
-            <dl className="gtm-run-facts mt-4"><dt>Matching rows</dt><dd>{estimate.data.rows.toLocaleString()}</dd><dt>Catalog provider estimate</dt><dd>${estimate.data.best_usd.toFixed(4)}–${estimate.data.worst_usd.toFixed(4)}</dd></dl>
+            <dl className="gtm-run-facts mt-4"><dt>Matching rows</dt><dd>{estimate.data.rows.toLocaleString()}</dd><dt>Estimated cost</dt><dd>${estimate.data.best_usd.toFixed(4)}–${estimate.data.worst_usd.toFixed(4)}</dd></dl>
             {unpriced.length > 0 && <p className="mt-3 text-sm break-words">Excluded from estimate — {unpriced.join(", ")}</p>}
             {estimate.data.breakdown.length > 0 && <RunBreakdown rows={estimate.data.rows} breakdown={estimate.data.breakdown} columnNames={columnNames} />}
-            <p className="mt-3 text-sm text-muted-foreground">Estimates don’t cap spending. AI, research, HTTP and destinations may cost extra.{scope?.fillMissing && " Estimate includes completed cells."}</p>
+            <p className="mt-3 text-sm text-muted-foreground">Estimates don’t cap spending. AI, research, HTTP and destinations may cost extra.{scope?.fillMissing && " Includes completed cells."}</p>
             {estimate.data.rows === 0 && <p role="status" className="mt-3 text-sm">No matching stored rows. Migrate legacy lead-backed workbooks before review.</p>}
           </>}
-          {outputColumns.length > 0 && <p className="mt-4 text-sm">These columns may send eligible rows to configured destinations: {outputColumns.join(", ")}. No forced resends.</p>}
-          <p className="mt-3 text-xs text-muted-foreground">Rows are matched at start. Count changes require another review.</p>
+          {outputColumns.length > 0 && <p className="mt-4 text-sm">May send eligible rows to their destinations: {outputColumns.join(", ")}. No forced resends.</p>}
+          <p className="mt-3 text-xs text-muted-foreground">Rows are matched at start; a changed count needs another review.</p>
           {error && <p ref={errorMessage} tabIndex={-1} role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
           {(estimate.isError || needsReview) && <Button className="mt-3" disabled={estimate.isFetching} onClick={async () => {
             const result = await estimate.refetch()

@@ -15,22 +15,20 @@ import {
 } from "@/features/activation/audience-subject"
 import {
   PageHeader,
+  PageContent,
   ErrorState,
+  List,
+  ListRow,
+  Stats,
   ViewState,
   StatusBadge
 } from "@/design-system/patterns/workbench"
 import "./audiences.css"
 import { useState } from "react"
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Building2
-} from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react"
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   useAudienceDestinations,
@@ -134,16 +132,16 @@ export default function AudiencesPage() {
       <PageHeader
         title="Audiences"
         actions={!!audiences.data?.length &&
-          <Button
-            variant="outline"
-            render={<Link to="/people" />}
-            nativeButton={false}
+          <Link
+            to="/people"
+            className={buttonVariants({ variant: "outline" })}
+            aria-label="New audience from people"
           >
-            Create from people
-          </Button>
+            New audience
+          </Link>
         }
       />
-      <div className={audiences.data?.length ? "audiences-layout" : undefined}>
+      <PageContent width="wide" className={audiences.data?.length ? "audiences-layout" : undefined}>
         {!!audiences.data?.length && <aside className="audiences-list" aria-label="Saved audiences">
           <label className="sr-only" htmlFor="audience-picker">
             Saved audiences
@@ -174,16 +172,12 @@ export default function AudiencesPage() {
               key={audience.id}
               onClick={() => setSelectedId(audience.id)}
               aria-current={selectedId === audience.id ? "true" : undefined}
-              className={`audiences-list-item w-full rounded-lg text-left transition-colors ${selectedId === audience.id ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"}`}
+              className="audiences-list-item"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium">
-                  {audience.name}
-                </span>
-                <Badge variant="secondary">
-                  {audience.refreshed_at ? audience.member_count : <span aria-label="Not refreshed">—</span>}
-                </Badge>
-              </div>
+              <span className="audiences-list-name">{audience.name}</span>
+              <span className="audiences-list-count">
+                {audience.refreshed_at ? audience.member_count : <span aria-label="Not refreshed">—</span>}
+              </span>
             </button>
           ))}
         </aside>}
@@ -214,36 +208,23 @@ export default function AudiencesPage() {
               )}
             />
           ) : (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-semibold">{selected.name}</h2>
-                    <StatusBadge
-                      tone={
-                        selected.refresh_health === "healthy"
-                          ? "positive"
-                          : selected.refresh_health === "degraded"
-                            ? "warning"
-                            : "neutral"
-                      }
-                    >
-                      {selected.refresh_health === "healthy"
-                        ? "Healthy"
-                        : selected.refresh_health === "degraded"
-                          ? "Needs review"
-                          : "Not refreshed"}
-                    </StatusBadge>
+            <div className="audiences-selected">
+              <div className="audiences-head">
+                <div className="audiences-title">
+                  <div className="audiences-title-row">
+                    <h2>{selected.name}</h2>
+                    {selected.refresh_health !== "healthy" && (
+                      <StatusBadge tone={selected.refresh_health === "degraded" ? "warning" : "neutral"}>
+                        {selected.refresh_health === "degraded" ? "Needs review" : "Not refreshed"}
+                      </StatusBadge>
+                    )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="audiences-sub">
                     {audienceScope(selected.filters)}
                     {selected.refreshed_at && ` · Updated ${ago(selected.refreshed_at)}`}
                   </p>
                   {selected.last_refresh_error && (
-                    <p
-                      className="mt-1 text-xs text-destructive"
-                      title={selected.last_refresh_error}
-                    >
+                    <p className="audiences-fail" title={selected.last_refresh_error}>
                       Refresh failed {selected.consecutive_refresh_failures}×:{" "}
                       {selected.last_refresh_error}
                     </p>
@@ -266,14 +247,13 @@ export default function AudiencesPage() {
               </div>
 
               {refreshReceipt?.id === selected.id && (
-                <div role="status" className="audiences-receipt">
+                <p role="status" className="audiences-receipt">
                   <strong>Refreshed {relativeTime(refreshReceipt.refreshed_at)}</strong>
-                  <span>
-                    {refreshReceipt.entered} entered · {refreshReceipt.exited}{" "}
-                    exited · {refreshReceipt.changed} changed ·{" "}
-                    {refreshReceipt.unchanged} unchanged
-                  </span>
-                </div>
+                  {" · "}
+                  {refreshReceipt.entered} entered · {refreshReceipt.exited}{" "}
+                  exited · {refreshReceipt.changed} changed ·{" "}
+                  {refreshReceipt.unchanged} unchanged
+                </p>
               )}
               {accountQuery.isError && (
                 <ErrorState
@@ -282,134 +262,64 @@ export default function AudiencesPage() {
                 />
               )}
               <Tabs key={selected.id} defaultValue="members">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <TabsList variant="line" aria-label="Audience views" className="min-w-0 flex-[1_1_19rem]">
-                    <TabsTrigger value="members">Members {selected.refreshed_at && selected.member_count}</TabsTrigger>
-                    <TabsTrigger value="destinations">Destinations
-                      {(destinations.isError || destinations.data?.some(item => item.last_error)) && (
-                        <span className="text-destructive" aria-label="Needs review">!</span>
-                      )}
-                    </TabsTrigger>
-                    <TabsTrigger value="activity">Activity</TabsTrigger>
-                    {accountRollup && <TabsTrigger value="accounts">Accounts</TabsTrigger>}
-                  </TabsList>
-                  <DestinationSetup
-                    key={selected.id}
-                    audience={selected}
-                    catalog={destinationTypes}
-                  />
-                </div>
+                <TabsList variant="line" aria-label="Audience views" className="audiences-tabs">
+                  <TabsTrigger value="members">Members {selected.refreshed_at && selected.member_count}</TabsTrigger>
+                  <TabsTrigger value="destinations">Destinations
+                    {(destinations.isError || destinations.data?.some(item => item.last_error)) && (
+                      <span className="text-destructive" aria-label="Needs review">!</span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="activity">Activity</TabsTrigger>
+                  {accountRollup && <TabsTrigger value="accounts">Accounts</TabsTrigger>}
+                </TabsList>
                 {accountRollup && (
-                  <TabsContent value="accounts">
-                    <Card>
-                      <CardHeader>
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="flex items-center gap-2 text-sm">
-                            <Building2 className="size-4" /> Account rollup
-                          </CardTitle>
-                          <div className="flex flex-wrap gap-2">
-                            <Badge variant="outline">
-                              {accountRollup.summary.account_count} accounts
-                            </Badge>
-                            <Badge variant="outline">
-                              {accountRollup.summary.accounts_with_signals}{" "}
-                              signaling
-                            </Badge>
-                            <Badge variant="outline">
-                              {
-                                accountRollup.summary
-                                  .accounts_with_decision_makers
-                              }{" "}
-                              with decision makers
-                            </Badge>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                  <TabsContent value="accounts" className="audiences-panel">
+                    <Stats
+                      items={[
+                        { label: "Accounts", value: accountRollup.summary.account_count },
+                        { label: "Signaling", value: accountRollup.summary.accounts_with_signals },
+                        { label: "With decision makers", value: accountRollup.summary.accounts_with_decision_makers }
+                      ]}
+                    />
+                    {accountRollup.accounts.length ? (
+                      <List label="Accounts">
                         {accountRollup.accounts.slice(0, 12).map((account) => (
-                          <div
+                          <ListRow
                             key={account.key}
-                            className="rounded-md border p-3"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium">
-                                  {account.company}
-                                </p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {account.key}
-                                </p>
-                              </div>
-                              <Badge
-                                variant={
-                                  account.signal_weight > 0
-                                    ? "default"
-                                    : "secondary"
-                                }
+                            title={account.company}
+                            detail={[
+                              `${account.contacts} contact${account.contacts === 1 ? "" : "s"}`,
+                              account.decision_makers ? `${account.decision_makers} decision makers` : "",
+                              `avg score ${account.avg_score}`,
+                              `${account.email_coverage_pct}% email`,
+                              `${account.phone_coverage_pct}% phone`,
+                              account.signal_count ? `${account.signal_count} signals` : ""
+                            ].filter(Boolean).join(" · ")}
+                            meta={account.signal_weight > 0 ? <StatusBadge tone="accent">{account.signal_weight} intent</StatusBadge> : undefined}
+                            trailing={account.profiles.slice(0, 4).map((profile) => (
+                              <a
+                                key={profile.lead_id}
+                                href={`/leads/${profile.lead_id}`}
+                                title={`${profile.name}${profile.title ? ` · ${profile.title}` : ""}`}
+                                className="audiences-avatar"
                               >
-                                {account.signal_weight} intent
-                              </Badge>
-                            </div>
-                            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                              <div>
-                                <p className="font-semibold">
-                                  {account.contacts}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  contacts
-                                </p>
-                              </div>
-                              <div>
-                                <p className="font-semibold">
-                                  {account.decision_makers}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  decision makers
-                                </p>
-                              </div>
-                              <div>
-                                <p className="font-semibold">
-                                  {account.avg_score}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  avg score
-                                </p>
-                              </div>
-                            </div>
-                            <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
-                              <span>{account.email_coverage_pct}% email</span>
-                              <span>{account.phone_coverage_pct}% phone</span>
-                              <span>{account.signal_count} signals</span>
-                            </div>
-                            <div className="mt-2 flex -space-x-1">
-                              {account.profiles.slice(0, 4).map((profile) => (
-                                <a
-                                  key={profile.lead_id}
-                                  href={`/leads/${profile.lead_id}`}
-                                  title={`${profile.name}${profile.title ? ` · ${profile.title}` : ""}`}
-                                  className="grid size-7 place-items-center rounded-full border bg-background text-xs font-medium hover:z-10 hover:border-primary"
-                                >
-                                  {profile.name
-                                    .split(/\s+/)
-                                    .map((part) => part[0])
-                                    .join("")
-                                    .slice(0, 2)
-                                    .toUpperCase()}
-                                </a>
-                              ))}
-                            </div>
-                          </div>
+                                {profile.name
+                                  .split(/\s+/)
+                                  .map((part) => part[0])
+                                  .join("")
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </a>
+                            ))}
+                          />
                         ))}
-                        {!accountRollup.accounts.length && (
-                          <p className="py-3 text-xs text-muted-foreground">
-                            No accounts in this audience yet.
-                          </p>
-                        )}
-                      </CardContent>
-                    </Card>
+                      </List>
+                    ) : (
+                      <p className="audiences-note">No accounts in this audience yet.</p>
+                    )}
                   </TabsContent>
                 )}
-                <TabsContent value="members" className="divide-y divide-border">
+                <TabsContent value="members" className="audiences-panel">
                   {members.isLoading && <Skeleton className="h-28 w-full" />}
                   {members.isError && (
                     <ErrorState
@@ -417,11 +327,15 @@ export default function AudiencesPage() {
                       retry={() => void members.refetch()}
                     />
                   )}
-                  {members.data?.map((member) => (
-                    <AudienceMemberItem member={member} key={member.id} />
-                  ))}
+                  {!!members.data?.length && (
+                    <List label="Members">
+                      {members.data.map((member) => (
+                        <AudienceMemberItem member={member} key={member.id} />
+                      ))}
+                    </List>
+                  )}
                   {!members.isLoading && !members.data?.length && (!members.isError || offset > 0) && (
-                      <div className="space-y-2 py-8 text-center text-xs text-muted-foreground">
+                      <div className="audiences-note">
                         {!members.isError && <p>No records on this page. Refresh membership.</p>}
                         {offset > 0 && (
                           <Button size="sm" variant="outline" onClick={() => setOffset(0)}>
@@ -438,7 +352,7 @@ export default function AudiencesPage() {
                       </span>
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         disabled={!offset || members.isFetching}
                         onClick={() => setOffset(Math.max(0, offset - 100))}
                       >
@@ -446,7 +360,7 @@ export default function AudiencesPage() {
                       </Button>
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         disabled={
                           offset + 100 >= selected.member_count ||
                           members.isFetching ||
@@ -459,7 +373,7 @@ export default function AudiencesPage() {
                     </div>
                   )}
                 </TabsContent>
-                <TabsContent value="activity" className="divide-y divide-border">
+                <TabsContent value="activity" className="audiences-panel">
                   {events.isLoading && <Skeleton className="h-28 w-full" />}
                   {events.isError && (
                     <ErrorState
@@ -467,35 +381,29 @@ export default function AudiencesPage() {
                       retry={() => void events.refetch()}
                     />
                   )}
-                  {events.data?.map((event) => (
-                    <div
-                      key={event.id}
-                      className="flex gap-2 p-3 text-sm"
-                    >
-                      {event.event_type === "entered" ? (
-                        <ArrowDownLeft className="size-4 shrink-0 text-[var(--gtm-success)]" />
-                      ) : (
-                        <ArrowUpRight className="size-4 shrink-0 text-[var(--gtm-warning)]" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">
-                          {audienceSubject(event).name}
-                        </p>
-                        <p className="text-muted-foreground">
-                          {event.event_type} · {ago(event.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                  {!!events.data?.length && (
+                    <List label="Membership changes">
+                      {events.data.map((event) => (
+                        <ListRow
+                          key={event.id}
+                          icon={event.event_type === "entered" ? (
+                            <ArrowDownLeft className="text-[var(--gtm-success)]" />
+                          ) : (
+                            <ArrowUpRight className="text-[var(--gtm-warning)]" />
+                          )}
+                          title={audienceSubject(event).name}
+                          meta={`${event.event_type} · ${ago(event.created_at)}`}
+                        />
+                      ))}
+                    </List>
+                  )}
                   {!events.isLoading &&
                     !events.isError &&
                     !events.data?.length && (
-                      <p className="py-8 text-center text-xs text-muted-foreground">
-                        No changes yet.
-                      </p>
+                      <p className="audiences-note">No changes yet.</p>
                     )}
                 </TabsContent>
-                <TabsContent value="destinations" className="space-y-3">
+                <TabsContent value="destinations" className="audiences-panel">
                   {destinations.isLoading && <Skeleton className="h-28 w-full" />}
                   {destinations.isError && (
                     <ErrorState
@@ -516,12 +424,12 @@ export default function AudiencesPage() {
                     </div>
                   )}
                   {activationAccess.isPending && (
-                    <p role="status" className="text-xs text-muted-foreground">
+                    <p role="status" className="destination-muted">
                       Checking activation permissions…
                     </p>
                   )}
                   {activationAccess.isError && (
-                    <div role="alert" className="text-xs text-destructive">
+                    <div role="alert" className="destination-error">
                       Activation permissions could not be checked.{" "}
                       <button
                         type="button"
@@ -535,41 +443,45 @@ export default function AudiencesPage() {
                   {!activationAccess.isPending &&
                     !activationAccess.isError &&
                     !canActivate && (
-                      <p
-                        role="status"
-                        className="text-xs text-muted-foreground"
-                      >
+                      <p role="status" className="destination-muted">
                         View only. Activation access is required to sync.
                       </p>
                     )}
-                  {destinations.data?.map((destination) => (
-                    <DestinationWorkbench
-                      key={destination.id}
-                      destination={destination}
-                      audience={selected}
-                      maturity={
-                        destinationTypes.isFetching
-                          ? "Checking status"
-                          : currentDestinationType(
-                              destinationTypes.isSuccess ? destinationTypes.data : undefined,
-                              destination.destination_type
-                            )?.maturity ?? "Status unavailable"
-                      }
-                    />
-                  ))}
+                  <DestinationSetup
+                    key={selected.id}
+                    audience={selected}
+                    catalog={destinationTypes}
+                  />
+                  {!!destinations.data?.length && (
+                    <div className="destination-list">
+                      {destinations.data.map((destination) => (
+                        <DestinationWorkbench
+                          key={destination.id}
+                          destination={destination}
+                          audience={selected}
+                          maturity={
+                            destinationTypes.isFetching
+                              ? "Checking status"
+                              : currentDestinationType(
+                                  destinationTypes.isSuccess ? destinationTypes.data : undefined,
+                                  destination.destination_type
+                                )?.maturity ?? "Status unavailable"
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
                   {!destinations.isLoading &&
                     !destinations.isError &&
                     !destinations.data?.length && (
-                      <p className="py-3 text-center text-xs text-muted-foreground">
-                        No destinations yet.
-                      </p>
+                      <p className="audiences-note">No destinations yet.</p>
                     )}
                 </TabsContent>
               </Tabs>
             </div>
           )}
         </section>
-      </div>
+      </PageContent>
     </div>
   )
 }

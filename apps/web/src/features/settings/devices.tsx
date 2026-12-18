@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Globe, Monitor, Smartphone } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { List, ListRow } from "@/design-system/patterns/workbench"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/dialog-provider"
 import { useAuth } from "@/lib/auth-context"
@@ -20,7 +20,7 @@ export function Devices() {
 
 function PlatformIcon({ platform }: { platform: DeviceSession["platform"] }) {
   const Icon = platform === "ios" || platform === "android" ? Smartphone : platform === "desktop" ? Monitor : Globe
-  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+  return <Icon aria-hidden="true" />
 }
 
 function DeviceList({ userId }: { userId: number }) {
@@ -71,28 +71,20 @@ function DeviceList({ userId }: { userId: number }) {
   return (
     <section className="space-y-4" aria-label="Device sessions">
       {devices.isPending ? <p role="status">Loading devices…</p> : devices.isError ? <p role="alert">{devices.error.message}</p> : <>
-        <ul className="divide-y divide-border" aria-label="Signed-in devices">
-          {devices.data.map(device => <li key={device.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-sm">
-            <PlatformIcon platform={device.platform} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <strong className="break-words">{deviceName(device)}</strong>
-                {device.current && <Badge variant="secondary">This device</Badge>}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {signInMethod(device)} · Signed in {new Date(device.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
-                {" · "}{device.current ? "Active now" : `Last active ${lastActive(device.last_used_at)}`}
-              </div>
-            </div>
-            {device.current
-              ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void logout()}>Sign out</Button>
-              : <Button variant="outline" size="sm" disabled={busy} aria-label={`Sign out ${deviceName(device)}`} onClick={() => void revoke(device)}>Sign out</Button>}
-          </li>)}
-        </ul>
-        {devices.data.length === 0 && <p className="text-sm text-muted-foreground">No devices listed.</p>}
+        <List label="Signed-in devices">
+          {devices.data.map(device => <ListRow key={device.id}
+            icon={<PlatformIcon platform={device.platform} />}
+            title={<>{deviceName(device)}{device.current && <span className="provider-summary-meta"> · This device</span>}</>}
+            detail={<>{signInMethod(device)} · Signed in {new Date(device.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+              {" · "}{device.current ? "Active now" : `Last active ${lastActive(device.last_used_at)}`}</>}
+            trailing={device.current
+              ? <Button variant="ghost" disabled={busy} onClick={() => void logout()}>Sign out</Button>
+              : <Button variant="ghost" disabled={busy} aria-label={`Sign out ${deviceName(device)}`} onClick={() => void revoke(device)}>Sign out</Button>} />)}
+        </List>
+        {devices.data.length === 0 && <p className="settings-hint">No devices listed.</p>}
         {others.length > 0 && <Button variant="outline" disabled={busy} onClick={() => void revokeOthers()}>Sign out all other devices</Button>}
       </>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="settings-error">{error}</p>}
       {devices.isSuccess && user && <PairDevice account={user.username} onPaired={refreshDevices} />}
     </section>
   )

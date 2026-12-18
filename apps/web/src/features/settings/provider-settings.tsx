@@ -46,7 +46,7 @@ export function ProviderSettingsPanel() {
   return (
     <section
       aria-label="AI providers"
-      className="provider-settings space-y-3"
+      className="provider-settings space-y-2"
     >
       {isError && data && (
         <div role="alert" className="text-xs text-destructive">
@@ -82,13 +82,13 @@ export function ProviderSettingsPanel() {
                 <div className="relative">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-2 top-2.5 size-3.5 text-muted-foreground"
+                    className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground"
                   />
                   <Input
                     id="provider-search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    className="pl-7"
+                    className="pl-8"
                     placeholder="Search"
                   />
                 </div>
@@ -113,17 +113,14 @@ export function ProviderSettingsPanel() {
             </div>
           )}
           {providers.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              No AI providers are available.
-            </p>
+            <p className="settings-hint">No AI providers are available.</p>
           ) : (
             matching.size === 0 && (
-              <div className="rounded-md border p-4 text-sm">
+              <div className="flex items-center gap-2 text-sm">
                 <p>No matching providers</p>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-2"
                   onClick={() => {
                     setSearch("")
                     setFilter("all")
@@ -142,7 +139,7 @@ export function ProviderSettingsPanel() {
             ))}
           </div>
           {expandable && (
-            <Button variant="ghost" size="sm" aria-expanded={showAll} aria-controls="provider-list" onClick={() => setShowAll(!showAll)}>
+            <Button variant="ghost" size="sm" className="-ml-2" aria-expanded={showAll} aria-controls="provider-list" onClick={() => setShowAll(!showAll)}>
               {showAll ? "Show fewer" : "Show all " + sorted.length + " providers"}
             </Button>
           )}

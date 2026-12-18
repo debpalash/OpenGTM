@@ -63,7 +63,8 @@ for (const route of routes) {
       const count = (el: Element, text: string | null | undefined) => {
         const n = text?.match(/[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu)?.length ?? 0
         words += n
-        if (!root.contains(el) || el.closest(".gtm-topbar")) shellWords += n
+        // The top bar also carries the page's own title and actions: those are page copy.
+        if (!root.contains(el) || (el.closest(".gtm-topbar") && !el.closest(".gtm-title-slot, .gtm-actions-slot"))) shellWords += n
         if (n >= 5 && !el.closest("table, [role=grid]")) longTextWords += n
       }
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)

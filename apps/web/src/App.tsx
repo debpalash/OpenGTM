@@ -1,5 +1,5 @@
 import { createBrowserRouter, RouterProvider, Outlet, Routes, Route, Navigate, Link, useLocation } from "react-router-dom"
-import { Fragment, lazy, Suspense, useState, useEffect } from "react"
+import { Fragment, lazy, Suspense, useMemo, useState, useEffect } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { setNavigator } from "@/lib/notify"
 import { clearSSORecipe, loginReturnPath, ssoRecipePath } from "@/lib/login-return"
@@ -10,8 +10,9 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { WorkspaceAssistant } from "@/components/quick-chat/workspace-assistant"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { getBreadcrumbRoot, getPageTitle } from "@/components/app-shell/navigation"
-import { ArrowUpRight, BellRing, Circle, LoaderCircle } from "lucide-react"
-import { useSSE, useLLMUsage } from "@/lib/hooks"
+import { ArrowUpRight, BellRing, CloudOff, LoaderCircle } from "lucide-react"
+import { useSSE } from "@/lib/hooks"
+import { ShellHeaderContext } from "@/design-system/patterns/shell-header"
 import { CommandMenu } from "@/components/command-menu"
 import { KeyboardLayer } from "@/components/keyboard/keyboard-layer"
 import { QuickLookProvider } from "@/components/quick-look/quick-look"
@@ -93,44 +94,57 @@ function NotificationBell() {
   </Popover>
 }
 
-function PageHeader({ title, area, chatSlot }: { title: string; area: string; chatSlot: (node: HTMLSpanElement | null) => void }) {
-  const { data: usage } = useLLMUsage()
+/** Live updates are the normal state, so only an outage that lasts is worth a mark. */
+function LiveUpdatesStatus() {
   const { connected } = useSSE()
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (connected) { setPaused(false); return }
+    const timer = window.setTimeout(() => setPaused(true), 8000)
+    return () => window.clearTimeout(timer)
+  }, [connected])
+  if (!paused) return null
+  return <span role="status" className="gtm-topbar-chip text-muted-foreground" title="Live updates paused">
+    <CloudOff className="size-4" aria-hidden="true" /><span className="sr-only">Live updates paused</span>
+  </span>
+}
+
+interface TopBarProps {
+  title: string
+  area: string
+  setTitleSlot: (node: HTMLDivElement | null) => void
+  setActionsSlot: (node: HTMLDivElement | null) => void
+  setChatSlot: (node: HTMLSpanElement | null) => void
+}
+
+/** The only header in the app: pages fill its title and actions through PageHeader. */
+function TopBar({ title, area, setTitleSlot, setActionsSlot, setChatSlot }: TopBarProps) {
   const { activeWorkspaceId, workspaces } = useAuth()
   const workspace = workspaces.find(item => item.id === activeWorkspaceId)
-  const status = connected ? "Updates connected" : "Live updates paused"
-
   return (
-    <header className="gtm-material-toolbar gtm-topbar sticky top-0 z-20 flex h-[var(--gtm-toolbar-height)] shrink-0 items-center gap-3 border-b border-[var(--t-border-color-medium)] px-4">
-      <SidebarTrigger className="-ml-1 text-muted-foreground" />
+    <header className="gtm-topbar">
+      <SidebarTrigger className="text-muted-foreground" />
       <nav aria-label="Breadcrumb" className="gtm-breadcrumb">
         <span className="sr-only">{area}</span>
-        <span className="gtm-workspace-name truncate" data-single={workspaces.length === 1}>{workspace?.name}</span>
+        {workspaces.length > 1 && <span className="gtm-workspace-name truncate">{workspace?.name}</span>}
         <span className="gtm-current-page" aria-current="page">{title}</span>
       </nav>
-      <div className="flex-1" />
-      <Popover>
-        <PopoverTrigger render={<button type="button" className="gtm-topbar-chip" title={status + " · Usage"} aria-label={status + ", view usage"} />}>
-          <Circle aria-hidden="true" className={`size-2 fill-current ${connected ? "text-green-500" : "text-muted-foreground"}`} />
-        </PopoverTrigger>
-        <PopoverContent align="end" className="max-w-[calc(100vw-2rem)] gap-3">
-          <PopoverTitle className="text-sm">{status}</PopoverTitle>
-          {usage ? <>
-            <p className="text-xs text-muted-foreground">{usage.today_calls} calls today · {usage.today_tokens.toLocaleString()} tokens</p>
-            {usage.providers?.map(provider => <div key={provider.provider} className="flex justify-between text-sm">
-              <span>{provider.provider}</span><span className="tabular-nums">{provider.calls} / {provider.daily_limit}</span>
-            </div>)}
-          </> : <p className="text-xs text-muted-foreground">Usage unavailable</p>}
-        </PopoverContent>
-      </Popover>
-      <span ref={chatSlot} className="empty:hidden" />
-      <NotificationBell />
+      <div ref={setTitleSlot} className="gtm-title-slot" />
+      <div ref={setActionsSlot} className="gtm-actions-slot" />
+      <div className="gtm-topbar-tools">
+        <LiveUpdatesStatus />
+        <span ref={setChatSlot} className="empty:hidden" />
+        <NotificationBell />
+      </div>
     </header>
   )
 }
 
 function AppContent() {
   const [chatSlot, setChatSlot] = useState<HTMLSpanElement | null>(null)
+  const [title, setTitleSlot] = useState<HTMLDivElement | null>(null)
+  const [actions, setActionsSlot] = useState<HTMLDivElement | null>(null)
+  const slots = useMemo(() => ({ title, actions }), [title, actions])
   const location = useLocation()
   useEffect(() => {
     let focused = false
@@ -148,14 +162,14 @@ function AppContent() {
     const frame = requestAnimationFrame(focusTitle)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
   }, [location.pathname])
-  // The chat home paints a sky; the toolbar continues it.
-  const isChatHome = location.pathname.replace(/\/$/, "") === "/chat" && !new URLSearchParams(location.search).get("id")
 
 
   return (
-    <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch h-screen overflow-hidden flex flex-col" data-sky={isChatHome || undefined}>
-      <PageHeader chatSlot={setChatSlot} title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)} />
+    <SidebarInset id="main-content" tabIndex={-1} className="gtm-launch overflow-hidden">
+      <TopBar title={getPageTitle(location.pathname)} area={getBreadcrumbRoot(location.pathname)}
+        setTitleSlot={setTitleSlot} setActionsSlot={setActionsSlot} setChatSlot={setChatSlot} />
       <OfflineIndicator />
+      <ShellHeaderContext value={slots}>
       <div className="flex-1 min-h-0 overflow-y-auto relative">
         {/* Keyed by top-level section: switching sections plays the page
             transition; navigation within a section does not remount. */}
@@ -191,6 +205,7 @@ function AppContent() {
         </div>
         <WorkspaceAssistant chatSlot={chatSlot} />
       </div>
+      </ShellHeaderContext>
     </SidebarInset>
   )
 }

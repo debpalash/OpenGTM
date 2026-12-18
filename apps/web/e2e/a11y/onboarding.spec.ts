@@ -193,7 +193,7 @@ test.describe("first company without provider credentials", () => {
     const request = page.waitForRequest("**/api/workspaces/demo/global-100")
     await page.getByRole("button", { name: "Install demo", exact: true }).click()
     await request
-    await page.getByRole("button", { name: "Demo and Overview options" }).press("Enter")
+    await page.getByRole("button", { name: "Overview options" }).press("Enter")
     await expect(page.getByRole("button", { name: "Install Global 100 demo" })).toBeDisabled()
     await page.keyboard.press("Escape")
     await page.getByRole("link", { name: "Import a CSV" }).click()

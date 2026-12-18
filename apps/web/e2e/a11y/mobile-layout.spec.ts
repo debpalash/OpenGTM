@@ -30,7 +30,7 @@ test("phone keeps the first signal in view and chat off the data", async ({ page
   await page.goto("/signals")
   await expect(page.getByText(signals.signals[0].title)).toBeInViewport()
   await expect(page.getByText("Daily weighted intent")).toBeHidden()
-  await page.getByText("Signal trends").click()
+  await page.getByRole("button", { name: "Trends", exact: true }).click()
   await expect(page.getByText("Daily weighted intent")).toBeVisible()
   await page.goto("/analytics")
   await expect(page.locator(".gtm-topbar").getByRole("button", { name: "Open quick chat" })).toBeInViewport()
@@ -84,7 +84,7 @@ test("compact workbook keeps review visible and secondary tools reachable", asyn
   await expect(page.getByRole("button", { name: "Review run" })).toBeVisible()
   await page.getByRole("button", { name: "More", exact: true }).click()
   for (const name of ["Import", "Export", "Source Engine", "Fill missing", "Run history"]) {
-    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport()
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeInViewport()
   }
 })
 

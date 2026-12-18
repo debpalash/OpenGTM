@@ -35,8 +35,8 @@ export function ColumnMapping({
   return (
     <section className="import-column-task" aria-label="Column mapping">
       <div className="record-import-section">
-        <h2>Match your columns</h2>
-        <p>Custom fields keep unrecognized columns. Skip a column to leave it out.</p>
+        <h2>Match columns</h2>
+        <p>Unrecognized columns can become custom fields, or be skipped.</p>
       </div>
       <div className="import-mapping-summary">
         <span>
@@ -218,7 +218,7 @@ export function ColumnMapping({
         </p>
       )}
       <p className="record-import-hint">
-        Custom fields: {kind === "company" ? "company.field" : "company.field, person.field or employment.field"}.
+        Custom field format: {kind === "company" ? "company.field" : "company.field, person.field or employment.field"}.
       </p>
     </section>
   )

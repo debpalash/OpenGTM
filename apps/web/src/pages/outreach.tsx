@@ -12,16 +12,19 @@ import { copyText } from "@/lib/insecure-context"
 //  - Stats grid covers every per-status key; detail has Steps | Sends log |
 //    Suppressions tabs; auto-paused banner + Resume; 400/403 detail surfaced.
 
-import { SectionDisclosure } from "@/components/section-disclosure"
-import { PageHeader } from "@/design-system/patterns/workbench"
-import { useMemo, useState } from "react"
+import { Disclosure } from "@/components/builder-primitives"
+import {
+  List, ListRow, PageContent, PageHeader, SectionHeading, StatusBadge, Stats, ViewState,
+} from "@/design-system/patterns/workbench"
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { getActiveWorkspace } from "@/lib/auth"
 import { useAuth } from "@/lib/auth-context"
 import { draftScope, draftStore, useConnectivity } from "@/lib/offline"
 import { emailParagraph, plainDraftBody, type LocalDraft } from "@/lib/offline/outreach-drafts"
 import { refreshedLabel } from "@/lib/offline/query-persistence"
 import { SequenceDraftEditor } from "@/features/outreach/sequence-draft-editor"
-import { deliveryError, MAX_DAILY_LIMIT, MAX_DELAY_HOURS, MAX_STEPS, stepError } from "@/features/outreach/sequence-validation"
+import { StepFields } from "@/features/outreach/step-fields"
+import { deliveryError, MAX_DAILY_LIMIT, MAX_STEPS, stepError } from "@/features/outreach/sequence-validation"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { fetchSharedRecord } from "@/lib/records"
@@ -29,19 +32,11 @@ import { factText, safeExternalURL } from "@/features/records/collection/facts"
 import { useLeaveConfirmation, useLeaveGuard } from "@/features/navigation/leave-guard-provider"
 import { toast } from "@/lib/notify"
 import {
-  Send, Plus, Play, Pause, Trash2, MoreHorizontal, Clock,
-  Mail, Users, Loader2, ChevronRight, Zap,
-  XCircle, Timer, CheckCircle2, AlertCircle, AlertTriangle,
-  Settings as SettingsIcon, Info, Ban, FileText, ShieldCheck, Copy,
-  ExternalLink,
+  Plus, MoreHorizontal, Loader2, AlertCircle, AlertTriangle, ExternalLink, X,
 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -50,8 +45,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { StatusDot } from "@/components/status-dot"
-import { Loading, Empty, ErrorState } from "@/components/states"
+import { Loading, ErrorState } from "@/components/states"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { LeadPicker } from "@/components/lead-picker"
 import { Gate, useCanRole } from "@/components/gate"
@@ -84,11 +78,31 @@ function fmtConsent(v: string) {
   return v.replace(/_/g, " ")
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────
+/// ── Page ──────────────────────────────────────────────────────────────────
 
 type AccountBrief = {
   workspace: string; name: string; draft: string; source: string
   companyId?: string; savedDraft?: boolean; checkedAt?: string
+}
+
+/** One frame for every outreach view: the header says where you are, the body is one sheet. */
+function OutreachFrame({ children, ...header }: ComponentProps<typeof PageHeader> & { children?: ReactNode }) {
+  return (
+    <div className="workbench-page">
+      <PageHeader {...header} />
+      <PageContent>{children}</PageContent>
+    </div>
+  )
+}
+
+/** Status by exception: an active or finished sequence needs no label. */
+function SequenceBadges({ seq, unsaved }: { seq: Sequence; unsaved?: boolean }) {
+  return <>
+    {unsaved && <StatusBadge tone="accent">Unsaved edits</StatusBadge>}
+    {seq.auto_paused ? <StatusBadge tone="warning">Auto-paused</StatusBadge>
+      : seq.status === "draft" ? <StatusBadge>Draft</StatusBadge>
+      : seq.status === "paused" ? <StatusBadge>Paused</StatusBadge> : null}
+  </>
 }
 
 export default function OutreachPage() {
@@ -126,115 +140,81 @@ export default function OutreachPage() {
   if (companyId && !draftId) {
     const back = () => setSearchParams({}, { replace: true })
     const sameWorkspace = !!workspace && workspace === searchParams.get("workspace")
-    return <div className="flex flex-col">
-      <PageHeader title="Draft outreach" />
-      <div className="account-draft-workspace">
-        {full || readOnly ? <div className="space-y-2">
-          <p>{limitMessage}</p>
-          <Button variant="outline" onClick={back}>Back to outreach</Button>
-        </div> : sameWorkspace && roleLoading ? <Loading rows={2} />
-          : sameWorkspace && confirmedAdmin ? <CompanySequenceCreator key={workspace + ":" + companyId} workspace={workspace} id={companyId}
-            onCancel={back} onCreated={id => { back(); openDetail(id) }} />
-          : <div className="space-y-2"><p role="alert">{sameWorkspace
-            ? "Only workspace administrators can create sequences."
-            : "Open this company in its original workspace."}</p>
-            <Button variant="outline" onClick={back}>Back to outreach</Button></div>}
-      </div>
-    </div>
+    const frame = { title: "Draft outreach", back: { label: "Back to outreach", onClick: back } }
+    if (full || readOnly) return <OutreachFrame {...frame}><p className="text-sm">{limitMessage}</p></OutreachFrame>
+    if (sameWorkspace && roleLoading) return <OutreachFrame {...frame}><Loading rows={2} /></OutreachFrame>
+    if (sameWorkspace && confirmedAdmin) {
+      return <CompanySequenceCreator key={workspace + ":" + companyId} workspace={workspace} id={companyId}
+        onCancel={back} onCreated={id => { back(); openDetail(id) }} />
+    }
+    return <OutreachFrame {...frame}>
+      <p role="alert" className="text-sm">{sameWorkspace
+        ? "Only workspace administrators can create sequences."
+        : "Open this company in its original workspace."}</p>
+    </OutreachFrame>
+  }
+
+  if (draftId) {
+    return <GroundedDraftDetail id={draftId} onBack={() => setSearchParams({}, { replace: true })} />
+  }
+  if (view === "create" && confirmedAdmin) {
+    return <SequenceCreator brief={brief} onCreated={(id) => openDetail(id)} onCancel={() => setView("list")} />
+  }
+  if (view === "detail" && selectedId) {
+    return <SequenceDetailView id={selectedId} readOnly={readOnly}
+      onBack={() => { setView("list"); setSelectedId(null) }} />
   }
 
   return (
-    <div className="flex flex-col">
-      <PageHeader
-        title="Outreach"
-        actions={
-          <>
-          {!publicDemo && !draftId && view === "list" && <SmtpIndicator />}
-          {!draftId && view === "list" && rows.length > 0 && !full && !readOnly && (
-            <Gate need="admin">
-              <Button
-                variant="outline"
-                disabled={!online}
-                title={online ? undefined : "Reconnect to create a sequence."}
-                onClick={() => { setBrief(undefined); setView("create") }}
-              >
-                <Plus /> New sequence
-              </Button>
-            </Gate>
-          )}
-          </>
-        }
-      />
-      <div className="flex flex-col gap-3 p-4">
-      {/* Member banner — enroll-yes / activate-no asymmetry (spec §6) */}
-      {!draftId && !roleLoading && !canAdmin && !isOwner && (
-        <div className="flex items-start gap-2 rounded-md border border-sky-400/20 bg-sky-400/5 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
-          <Info className="mt-0.5 size-3.5 shrink-0" />
-          <span>You can enroll leads. Admins activate and send.</span>
-        </div>
+    <OutreachFrame
+      title="Outreach"
+      meta={!publicDemo && view === "list" ? <SmtpIndicator /> : undefined}
+      actions={view === "list" && rows.length > 0 && !full && !readOnly && (
+        <Gate need="admin">
+          <Button
+            disabled={!online}
+            title={online ? undefined : "Reconnect to create a sequence."}
+            onClick={() => { setBrief(undefined); setView("create") }}
+          >
+            <Plus /> New sequence
+          </Button>
+        </Gate>
       )}
-
-      {draftId ? (
-        <GroundedDraftDetail
-          id={draftId}
-          onBack={() => setSearchParams({}, { replace: true })}
-        />
-      ) : view === "list" ? (
-        <div className="space-y-4">
-          {publicDemo ? <p className="text-sm text-muted-foreground">
-            {full || readOnly ? limitMessage : "Save up to five drafts for this session."} No recipients or sending.
-          </p> : <GroundedDraftList onOpen={openDraft} />}
-          <section aria-labelledby="sequences-heading" className="space-y-3">
-            <h2 id="sequences-heading" className={rows.length ? "text-sm font-medium" : "sr-only"}>
-              Sequences{rows.length > 0 && <span className="ml-2 text-muted-foreground">{rows.length}</span>}
-            </h2>
-            <SequenceList
-              rows={rows}
-              unavailable={!online && !sequences.data}
-              isLoading={sequences.isLoading}
-              isError={sequences.isError}
-              error={sequences.error}
-              onRetry={() => sequences.refetch()}
-              onOpen={openDetail}
-              onCreate={() => { setBrief(undefined); setView("create") }}
-            />
-          </section>
-        </div>
-      ) : null}
-
-      {!draftId && view === "create" && confirmedAdmin && (
-        <SequenceCreator
-          brief={brief}
-          onCreated={(id) => openDetail(id)}
-          onCancel={() => setView("list")}
-        />
-      )}
-
-      {!draftId && view === "detail" && selectedId && (
-        <SequenceDetailView
-          id={selectedId}
-          readOnly={readOnly}
-          onBack={() => {
-            setView("list")
-            setSelectedId(null)
-          }}
-        />
-      )}
-      </div>
-    </div>
+    >
+      {view === "list" && <>
+        {/* Member note: enroll-yes / activate-no asymmetry */}
+        {!roleLoading && !canAdmin && !isOwner && (
+          <p className="engage-hint">You can enroll leads. Admins activate and send.</p>
+        )}
+        {publicDemo ? <p className="engage-hint">
+          {full || readOnly ? limitMessage : "Save up to five drafts for this session."} No recipients or sending.
+        </p> : <GroundedDraftList onOpen={openDraft} />}
+        <section aria-label="Sequences" className="engage-section">
+          {rows.length > 0 && <SectionHeading title="Sequences" />}
+          <SequenceList
+            rows={rows}
+            unavailable={!online && !sequences.data}
+            isLoading={sequences.isLoading}
+            isError={sequences.isError}
+            error={sequences.error}
+            onRetry={() => sequences.refetch()}
+            onOpen={openDetail}
+            onCreate={() => { setBrief(undefined); setView("create") }}
+          />
+        </section>
+      </>}
+    </OutreachFrame>
   )
 }
 
+/** Where mail goes from. Set up is a problem to fix, so only that gets colour. */
 function SmtpIndicator() {
   const { data } = useSmtpStatus()
   if (!data) return null
   return data.configured ? (
-    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-      <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--gtm-success)]" />
-      <span className="truncate">{data.email || "SMTP ready"}</span>
-    </span>
+    <span className="min-w-0 truncate">{data.email || "SMTP ready"}</span>
   ) : (
-    <Link className="flex items-center gap-1.5 rounded-md py-2 text-xs text-[var(--gtm-warning)] hover:underline pointer-coarse:min-h-11" to="/settings?tab=email">
+    <Link className="flex items-center gap-1.5 rounded-md py-2 text-[var(--gtm-warning)] hover:underline pointer-coarse:min-h-11" to="/settings?tab=email">
       <AlertCircle aria-hidden="true" className="size-3.5" />
       Set up SMTP
     </Link>
@@ -253,31 +233,19 @@ function GroundedDraftList({ onOpen }: { onOpen: (id: string) => void }) {
   if (rows.length === 0) return null
 
   return (
-    <section aria-labelledby="grounded-drafts-heading" className="space-y-3">
-      <h2 id="grounded-drafts-heading" className="text-sm font-medium">Drafts <span className="ml-1 text-muted-foreground">{rows.length}</span></h2>
-      <div className="divide-y divide-border">
+    <section aria-label="Drafts" className="engage-section">
+      <SectionHeading title="Drafts" />
+      <List>
         {rows.map((draft) => (
-          <button
+          <ListRow
             key={draft.id}
-            type="button"
+            title={draft.subject}
+            detail={`${draft.person_name} · ${draft.to_email}`}
+            meta={draft.contact_status !== "verified" ? <StatusBadge tone="warning">Risky address</StatusBadge> : undefined}
             onClick={() => onOpen(draft.id)}
-            className="flex w-full cursor-pointer items-center gap-3 px-2 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <FileText aria-hidden="true" className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm font-medium">{draft.subject}</span>
-              </span>
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                {draft.person_name} · {draft.to_email}
-              </span>
-            </span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </button>
+          />
         ))}
-      </div>
+      </List>
     </section>
   )
 }
@@ -285,10 +253,11 @@ function GroundedDraftList({ onOpen }: { onOpen: (id: string) => void }) {
 function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const draft = useGroundedDraft(id)
   const [copied, setCopied] = useState(false)
+  const back = { label: "Back to outreach", onClick: onBack }
 
-  if (draft.isLoading) return <Loading rows={4} />
+  if (draft.isLoading) return <OutreachFrame title="Draft" back={back}><Loading rows={4} /></OutreachFrame>
   if (draft.isError) {
-    return <ErrorState error={draft.error} onRetry={() => draft.refetch()} />
+    return <OutreachFrame title="Draft" back={back}><ErrorState error={draft.error} onRetry={() => draft.refetch()} /></OutreachFrame>
   }
   if (!draft.data) return null
 
@@ -309,97 +278,57 @@ function GroundedDraftDetail({ id, onBack }: { id: string; onBack: () => void })
   }
 
   return (
-    <article className="max-w-4xl space-y-3" aria-labelledby="draft-subject">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2">
-          <Button variant="ghost" size="sm" onClick={onBack} className="h-8 px-2 text-xs">
-            ← Back to outreach
-          </Button>
-          <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">Unsent draft</Badge>
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <ShieldCheck aria-hidden="true" className="size-3.5" />
-                {row.contact_status === "verified" ? "Verified address" : "Risky address approved"}
-              </span>
-            </div>
-            <h2 id="draft-subject" className="text-lg font-semibold leading-snug">{row.subject}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Saved {created}</p>
-          </div>
+    <OutreachFrame
+      title={row.person_name}
+      back={back}
+      actions={<Button variant="outline" onClick={copyDraft}>{copied ? "Copied" : "Copy draft"}</Button>}
+    >
+      <article className="engage-form" aria-labelledby="draft-subject">
+        <div className="grid gap-1">
+          <h2 id="draft-subject" className="text-lg font-semibold leading-snug">{row.subject}</h2>
+          <p className="engage-hint [overflow-wrap:anywhere]">
+            To {row.person_name} &lt;{row.to_email}&gt; · {row.title ? row.title + " at " : ""}{row.company}
+          </p>
+          <p className="engage-hint">
+            {row.contact_status === "verified" ? "Verified address" : "Risky address approved"} · Saved {created}
+          </p>
         </div>
-        <Button variant="outline" size="sm" onClick={copyDraft} className="gap-1.5">
-          <Copy aria-hidden="true" className="size-3.5" />
-          {copied ? "Copied" : "Copy draft"}
-        </Button>
-      </div>
+        <pre className="whitespace-pre-wrap break-words font-sans text-[0.9375rem] leading-relaxed">{row.body_text}</pre>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.65fr)]">
-        <Card>
-          <CardHeader className="space-y-2 pb-3">
-            <div className="grid gap-2 text-xs sm:grid-cols-[72px_1fr]">
-              <span className="text-muted-foreground">To</span>
-              <span className="min-w-0 break-words font-medium">{row.person_name} &lt;{row.to_email}&gt;</span>
-              <span className="text-muted-foreground">Role</span>
-              <span>{row.title ? row.title + " at " : ""}{row.company}</span>
-            </div>
-          </CardHeader>
-          <Separator />
-          <CardContent className="pt-4">
-            <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-6 text-foreground">
-              {row.body_text}
-            </pre>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <ShieldCheck aria-hidden="true" className="size-4 text-primary" /> Evidence check
-            </CardTitle>
-            <p className="text-xs leading-5 text-muted-foreground">
-              {personalized.length} personalized {personalized.length === 1 ? "line" : "lines"} · {sources.length} {sources.length === 1 ? "source" : "sources"}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        {personalized.length > 0 && <section aria-label="Evidence" className="engage-section">
+          <SectionHeading title="Evidence" />
+          <ul className="engage-readonly">
             {personalized.map((item) => (
-              <div key={item.sentence_id} className="rounded-md border p-3">
-                <p className="text-xs leading-5">{item.text}</p>
-                <p className="mt-2 font-mono text-xs text-muted-foreground">
-                  {item.claim_ids.join(" · ")}
-                </p>
-              </div>
+              <li key={item.sentence_id}>
+                <span className="text-sm">{item.text}</span>
+                <span className="font-mono text-xs text-muted-foreground">{item.claim_ids.join(" · ")}</span>
+              </li>
             ))}
-            <Separator />
-            <div className="space-y-2">
-              {sources.map((source) => (
-                <a
-                  key={source.source_url}
-                  href={source.source_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-md border p-3 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="flex items-start justify-between gap-2 text-xs font-medium">
-                    <span>{source.label || "Public evidence"}</span>
-                    <ExternalLink aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
-                  </span>
-                  <span className="mt-1 block break-words text-xs leading-4 text-muted-foreground">
-                    Observed {new Date(source.observed_at).toLocaleString()} · {Math.round(source.confidence * 100)}% confidence
-                  </span>
-                </a>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </ul>
+          <List label="Sources">
+            {sources.map((source) => (
+              <li key={source.source_url} className="workbench-row">
+                <div className="workbench-row-body">
+                  <a href={source.source_url} target="_blank" rel="noreferrer" className="workbench-row-title" data-nav-item>
+                    {source.label || "Public evidence"}
+                  </a>
+                  <div className="workbench-row-detail">
+                    Observed {new Date(source.observed_at).toLocaleDateString()} · {Math.round(source.confidence * 100)}% confidence
+                  </div>
+                </div>
+                <ExternalLink aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              </li>
+            ))}
+          </List>
+        </section>}
 
-      {(row.send_performed || row.generic_inbox || row.is_role_address) && (
-        <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Safety check failed. Don’t use this draft until someone reviews the saved record.
-        </div>
-      )}
-    </article>
+        {(row.send_performed || row.generic_inbox || row.is_role_address) && (
+          <div role="alert" className="engage-callout" data-tone="danger">
+            <span><AlertTriangle aria-hidden="true" />Safety check failed. Don’t use this draft until someone reviews the saved record.</span>
+          </div>
+        )}
+      </article>
+    </OutreachFrame>
   )
 }
 
@@ -442,17 +371,16 @@ function SequenceList({
   if (isLoading) return <Loading rows={4} />
   if (isError) return <ErrorState error={error} onRetry={onRetry} />
   if (unavailable) {
-    return <Empty icon={Mail} title="Reconnect to load sequences" />
+    return <ViewState title="Reconnect to load sequences" />
   }
   if (rows.length === 0) {
     return (
-      <Empty
-        icon={Mail}
+      <ViewState
         title="No sequences yet"
         action={
           <Gate need="admin">
-            <Button size="sm" onClick={onCreate} disabled={!online} className="gap-1">
-              <Plus className="size-3.5" /> New sequence
+            <Button onClick={onCreate} disabled={!online}>
+              <Plus /> New sequence
             </Button>
           </Gate>
         }
@@ -462,27 +390,19 @@ function SequenceList({
 
   return (
     <>
-      <div className="divide-y divide-border">
+      <List label="Sequences">
         {rows.map((seq) => (
-          <div key={seq.id} className="flex items-center gap-2 px-2 hover:bg-muted/40">
-            <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left" onClick={() => onOpen(seq.id)}>
-              <span className="min-w-0 flex-1 basis-52 text-sm font-medium [overflow-wrap:anywhere]">{seq.name}</span>
-              {unsaved?.has(seq.id) && <Badge variant="secondary" className="text-xs">Unsaved edits</Badge>}
-              <span className="text-xs text-muted-foreground">
-                {seq.steps.length} {seq.steps.length === 1 ? "step" : "steps"}
-                {seq.consent_basis && " · " + fmtConsent(seq.consent_basis)}
-              </span>
-              {seq.auto_paused ? (
-                <Badge variant="secondary" className="gap-1 text-xs text-[var(--gtm-warning)]">
-                  <AlertTriangle className="size-3" /> Auto-paused
-                </Badge>
-              ) : <StatusDot status={seq.status} />}
-            </button>
-            {!publicDemo && <DropdownMenu>
+          <ListRow
+            key={seq.id}
+            title={seq.name}
+            detail={`${seq.steps.length} ${seq.steps.length === 1 ? "step" : "steps"}${seq.consent_basis ? " · " + fmtConsent(seq.consent_basis) : ""}`}
+            meta={<SequenceBadges seq={seq} unsaved={unsaved?.has(seq.id)} />}
+            onClick={() => onOpen(seq.id)}
+            trailing={!publicDemo && <DropdownMenu>
               <DropdownMenuTrigger render={
                 <Button variant="ghost" size="icon" aria-label={`Actions for ${seq.name}`} />
               }>
-                <MoreHorizontal className="size-4" />
+                <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => onOpen(seq.id)}>View details</DropdownMenuItem>
@@ -496,9 +416,9 @@ function SequenceList({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>}
-          </div>
+          />
         ))}
-      </div>
+      </List>
 
       <ConfirmDialog
         open={!!confirmDelete}
@@ -528,11 +448,11 @@ function CompanySequenceCreator({ workspace, id, onCancel, onCreated }: {
     queryFn: ({ signal }) => fetchSharedRecord("company", id, signal),
     retry: false
   })
-  if (company.isLoading) return <Loading rows={3} />
-  if (company.isError || !company.data) return <div className="space-y-2">
+  const frame = { title: "Draft outreach", back: { label: "Back to outreach", onClick: onCancel } }
+  if (company.isLoading) return <OutreachFrame {...frame}><Loading rows={3} /></OutreachFrame>
+  if (company.isError || !company.data) return <OutreachFrame {...frame}>
     <ErrorState error={company.error} onRetry={() => company.refetch()} />
-    <Button variant="outline" onClick={onCancel}>Back to outreach</Button>
-  </div>
+  </OutreachFrame>
   const fields = company.data.fields
   const companyName = factText(fields.name) || factText(fields.domain)
   const name = publicDemo ? companyName.replace(/\.(?=\w)/g, " ") : companyName
@@ -645,245 +565,167 @@ function SequenceCreator({
     })
   }
 
-  const messageEditor = (
-    <div className="space-y-3">
+  const messages = (
+    <div className="engage-steps">
       {steps.map((step, idx) => (
-        <Card key={idx}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-xs font-medium">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                  {idx + 1}
-                </span>
-                {idx === 0 ? "First email" : `Follow-up ${idx}`}
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                {idx > 0 && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Timer className="size-3" />
-                    <Input
-                      type="number"
-                      min={0}
-                      max={MAX_DELAY_HOURS}
-                      aria-label={`Delay hours before step ${idx + 1}`}
-                      value={step.delay_hours}
-                      onChange={(e) =>
-                        updateStep(idx, "delay_hours", Number(e.target.value))
-                      }
-                      className="h-6 w-14 text-center text-xs"
-                    />
-                    <span>hours later</span>
-                  </div>
-                )}
-                {steps.length > 1 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove step ${idx + 1}`}
-                    onClick={() => removeStep(idx)}
-                    className="size-6 p-0"
-                  >
-                    <Trash2 className="size-3 text-muted-foreground" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="space-y-1">
-              <Label htmlFor={`step-subj-${idx}`} className="text-xs text-muted-foreground">
-                Subject
-              </Label>
-              <Input
-                id={`step-subj-${idx}`}
-                maxLength={publicDemo ? 160 : undefined}
-                placeholder="A question for {{company}}"
-                value={step.subject}
-                onChange={(e) => updateStep(idx, "subject", e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`step-body-${idx}`} className="text-xs text-muted-foreground">
-                Body
-              </Label>
-              <Textarea
-                id={`step-body-${idx}`}
-                maxLength={publicDemo ? 1900 : undefined}
-                placeholder="Hi {{name}},"
-                value={step.body_html}
-                onChange={(e) => updateStep(idx, "body_html", e.target.value)}
-                className={brief ? "account-draft-body" : "min-h-[100px] font-mono text-xs"}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <StepFields
+          key={idx}
+          index={idx}
+          step={step}
+          onChange={(field, value) => updateStep(idx, field, value)}
+          onRemove={steps.length > 1 ? () => removeStep(idx) : undefined}
+          fields={!publicDemo}
+          subjectMax={publicDemo ? 160 : undefined}
+          bodyMax={publicDemo ? 1900 : undefined}
+          subjectPlaceholder="A question for {{company}}"
+          bodyPlaceholder="Hi {{name}},"
+        />
       ))}
-
-      {!publicDemo && <details className="text-xs text-muted-foreground">
-        <summary className="w-fit cursor-pointer py-1">Personalization fields</summary>
-        <code className="block py-1">{"{{company}} {{name}} {{city}} {{website}}"}</code>
-      </details>}
-
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={addStep}
-        disabled={steps.length >= (publicDemo ? 5 : MAX_STEPS)}
-        className="h-8 w-full gap-1 border-dashed text-xs"
-      >
-        <Plus className="size-3" /> Add follow-up
-      </Button>
+      <div>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={addStep}
+          disabled={steps.length >= (publicDemo ? 5 : MAX_STEPS)}
+        >
+          <Plus /> Add follow-up
+        </Button>
+      </div>
     </div>
   )
 
-  const basics = (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="seq-name" className="text-xs">Sequence name</Label>
-          <Input
-            id="seq-name"
-            maxLength={publicDemo ? 120 : undefined}
-            placeholder="SaaS founders"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="text-sm"
-          />
-        </div>
-        {publicDemo ? <p className="self-end text-xs text-muted-foreground">
-          Plain text only. No links, email addresses or HTML. Nothing will be sent.
-        </p> : <div className="space-y-1.5">
-          <Label htmlFor="seq-consent" className="text-xs">Consent basis</Label>
-          <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
-            <SelectTrigger id="seq-consent" className="w-full">
-              <SelectValue placeholder="Select…" />
-            </SelectTrigger>
-            <SelectContent>
-              {CONSENT_BASES.map((c) => (
-                <SelectItem key={c} value={c} className="text-xs capitalize">
-                  {fmtConsent(c)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>}
-      </div>
+  const nameField = (
+    <div className="engage-field">
+      <Label htmlFor="seq-name">Sequence name</Label>
+      <Input
+        id="seq-name"
+        maxLength={publicDemo ? 120 : undefined}
+        placeholder="SaaS founders"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+    </div>
+  )
+
+  const consentField = (
+    <div className="engage-field">
+      <Label htmlFor="seq-consent">Consent basis</Label>
+      <Select value={consentBasis} onValueChange={(v) => setConsentBasis(v ?? "")}>
+        <SelectTrigger id="seq-consent" className="w-full">
+          <SelectValue placeholder="Select…" />
+        </SelectTrigger>
+        <SelectContent>
+          {CONSENT_BASES.map((c) => (
+            <SelectItem key={c} value={c} className="capitalize">
+              {fmtConsent(c)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 
   const delivery = (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="seq-desc" className="text-xs">Description</Label>
-          <Input
-            id="seq-desc"
-            placeholder="Optional internal note"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="text-xs"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seq-limit" className="text-xs">Daily limit</Label>
-          <Input
-            id="seq-limit"
-            type="number"
-            min={1}
-            max={MAX_DAILY_LIMIT}
-            value={dailyLimit}
-            onChange={(e) => setDailyLimit(e.target.value)}
-            className="h-8 text-xs"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seq-ws" className="text-xs">Start hour</Label>
-          <Input
-            id="seq-ws"
-            type="number"
-            min={0}
-            max={23}
-            value={windowStart}
-            onChange={(e) => setWindowStart(e.target.value)}
-            className="h-8 text-xs"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seq-we" className="text-xs">End hour</Label>
-          <Input
-            id="seq-we"
-            type="number"
-            min={1}
-            max={23}
-            value={windowEnd}
-            onChange={(e) => setWindowEnd(e.target.value)}
-            className="h-8 text-xs"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seq-tz" className="text-xs">Timezone</Label>
-          <Input
-            id="seq-tz"
-            placeholder="UTC"
-            value={tz}
-            onChange={(e) => setTz(e.target.value)}
-            className="h-8 max-w-xs text-xs"
-          />
-        </div>
+    <div className="engage-grid">
+      <div className="engage-field engage-wide">
+        <Label htmlFor="seq-desc">Description</Label>
+        <Input
+          id="seq-desc"
+          placeholder="Optional internal note"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
       </div>
+      <div className="engage-field">
+        <Label htmlFor="seq-limit">Daily limit</Label>
+        <Input
+          id="seq-limit"
+          type="number"
+          min={1}
+          max={MAX_DAILY_LIMIT}
+          value={dailyLimit}
+          onChange={(e) => setDailyLimit(e.target.value)}
+        />
+      </div>
+      <div className="engage-field">
+        <Label htmlFor="seq-tz">Timezone</Label>
+        <Input
+          id="seq-tz"
+          placeholder="UTC"
+          value={tz}
+          onChange={(e) => setTz(e.target.value)}
+        />
+      </div>
+      <div className="engage-field">
+        <Label htmlFor="seq-ws">Start hour</Label>
+        <Input
+          id="seq-ws"
+          type="number"
+          min={0}
+          max={23}
+          value={windowStart}
+          onChange={(e) => setWindowStart(e.target.value)}
+        />
+      </div>
+      <div className="engage-field">
+        <Label htmlFor="seq-we">End hour</Label>
+        <Input
+          id="seq-we"
+          type="number"
+          min={1}
+          max={23}
+          value={windowEnd}
+          onChange={(e) => setWindowEnd(e.target.value)}
+        />
+      </div>
+    </div>
   )
 
   return (
-    <fieldset disabled={pending} className={brief ? "account-draft-composer min-w-0" : "mx-auto w-full min-w-0 max-w-2xl space-y-4"}>
-      {!brief?.companyId && <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}>← Back</Button>
-        <h2 className="text-sm font-medium">{existing ? "Edit draft" : brief ? "Draft outreach" : "New sequence"}</h2>
-      </div>}
-
-      {brief?.companyId && <section aria-label="Draft source" className="account-draft-source">
-        <Link className="account-draft-company" to={`/companies?record=${encodeURIComponent(brief.companyId)}`}>{brief.name}</Link>
-        <div>
-          <span>{brief.savedDraft ? "Saved brief" : "Template: general introduction"}</span>
-          {brief.source && <a href={brief.source} target="_blank" rel="noopener noreferrer">
-            {brief.savedDraft ? "Research source" : "Company source"}<ExternalLink aria-hidden="true" /></a>}
-          {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
-        </div>
-      </section>}
-      {(!brief || publicDemo) && basics}
-      {messageEditor}
-      {publicDemo ? null : brief ? <details className="account-draft-delivery">
-        <summary>Sequence settings</summary>
-        {basics}
-        {delivery}
-      </details> : (
-        <SectionDisclosure label={
-          <span className="flex min-w-0 flex-wrap gap-x-3">
-            Delivery
-            <span className="text-muted-foreground [overflow-wrap:anywhere]">
-              {deliveryError(dailyLimit, windowStart, windowEnd)
-                ? "Check delivery settings"
-                : dailyLimit + "/day · " + windowStart + ":00–" + windowEnd + ":00 " + (tz.trim() || "UTC")}
-            </span>
-          </span>
-        }>
-          {delivery}
-        </SectionDisclosure>
-      )}
-
-      <div className="flex items-center gap-2 pt-2">
+    <OutreachFrame
+      title={existing ? "Edit draft" : brief?.companyId ? "Draft outreach" : "New sequence"}
+      back={{ label: brief?.companyId ? "Back to outreach" : "Back", onClick: () => void onCancel() }}
+      actions={
         <Gate need="admin">
-          <Button onClick={handleCreate} disabled={pending || !online || (!!existing && initialRevision === revision)} className="gap-1">
-            {pending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Zap className="size-3.5" />
-            )}
+          <Button onClick={handleCreate} disabled={pending || !online || (!!existing && initialRevision === revision)}>
+            {pending && <Loader2 className="animate-spin" />}
             {existing ? "Save changes" : brief || publicDemo ? "Save draft sequence" : "Create sequence"}
           </Button>
         </Gate>
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-      </div>
-      {!online && <p className="text-xs text-muted-foreground" role="status">Keep this page open. Reconnect to save.</p>}
-      {brief && !publicDemo && <p className="text-xs text-muted-foreground">Saving won’t enroll leads or send email.</p>}
-    </fieldset>
+      }
+    >
+      <fieldset disabled={pending} className="engage-form">
+        {brief?.companyId && <section aria-label="Draft source" className="account-draft-source">
+          <Link className="account-draft-company" to={`/companies?record=${encodeURIComponent(brief.companyId)}`}>{brief.name}</Link>
+          <div>
+            <span>{brief.savedDraft ? "Saved brief" : "Template: general introduction"}</span>
+            {brief.source && <a href={brief.source} target="_blank" rel="noopener noreferrer">
+              {brief.savedDraft ? "Research source" : "Company source"}<ExternalLink aria-hidden="true" /></a>}
+            {brief.checkedAt && <span>Checked {brief.checkedAt}</span>}
+          </div>
+        </section>}
+        {(!brief || publicDemo) && <div className="engage-grid">
+          {nameField}
+          {publicDemo && <p className="engage-hint self-end">
+            Plain text only. No links, email addresses or HTML. Nothing will be sent.
+          </p>}
+        </div>}
+        {messages}
+        {publicDemo ? null : brief ? <Disclosure label="Sequence settings">
+          <div className="engage-grid">{nameField}{consentField}</div>
+          {delivery}
+        </Disclosure> : <>
+          <div className="engage-grid">{consentField}</div>
+          <Disclosure label="Delivery" summary={deliveryError(dailyLimit, windowStart, windowEnd)
+            ? "Check delivery settings"
+            : dailyLimit + "/day · " + windowStart + ":00–" + windowEnd + ":00 " + (tz.trim() || "UTC")}>
+            {delivery}
+          </Disclosure>
+        </>}
+        {!online && <p className="engage-hint" role="status">Keep this page open. Reconnect to save.</p>}
+        {brief && !publicDemo && <p className="engage-hint">Saving won’t enroll leads or send email.</p>}
+      </fieldset>
+    </OutreachFrame>
   )
 }
 
@@ -902,6 +744,8 @@ const STAT_CARDS: { key: keyof SeqStats | "total"; label: string }[] = [
   { key: "suppressed", label: "Suppressed" },
   { key: "completed", label: "Completed" },
 ]
+/** Always shown on a running sequence; the rest only when they are not zero. */
+const CORE_STATS = new Set<string>(["total", "sent", "replied"])
 
 function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () => void; readOnly: boolean }) {
   const seqQuery = useSequence(id)
@@ -950,6 +794,8 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
     },
   })
 
+  const back = { label: "Back to outreach", onClick: onBack }
+
   // An open editor holds edits in progress. It stays mounted while the
   // sequence loads again, as it does when the connection returns after the
   // editor was opened from the list's copy.
@@ -958,36 +804,30 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
   if (editing && canAdmin) return <SequenceDraftEditor sequence={editing.sequence} restored={editing.restored} scope={scope}
     onClose={() => { setEditing(null); if (online) void seqQuery.refetch() }}
     onSaved={() => { setEditing(null); void seqQuery.refetch() }} />
-  if (seqQuery.isLoading && !listed) return <Loading rows={3} />
+  if (seqQuery.isLoading && !listed) return <OutreachFrame title="Outreach" back={back}><Loading rows={3} /></OutreachFrame>
   if (seqQuery.isError && !(seqQuery.data ?? listed)) {
     if (seqQuery.error instanceof ApiError && seqQuery.error.status === 404) {
       toast.error("Sequence not found")
       onBack()
       return null
     }
-    return <ErrorState error={seqQuery.error} onRetry={() => seqQuery.refetch()} />
+    return <OutreachFrame title="Outreach" back={back}><ErrorState error={seqQuery.error} onRetry={() => seqQuery.refetch()} /></OutreachFrame>
   }
   // Without a connection the list's copy stands in for a detail that was never opened.
   const seq: (Sequence & { stats?: SeqStats }) | undefined = seqQuery.data ?? listed
   if (!seq) {
-    return online ? null : <div className="space-y-2">
+    return online ? null : <OutreachFrame title="Outreach" back={back}>
       <p role="status" className="text-sm text-muted-foreground">
         Not available offline. Reconnect to open this sequence.
       </p>
-      <Button variant="outline" onClick={onBack}>Back to outreach</Button>
-    </div>
+    </OutreachFrame>
   }
 
-  if (publicDemo) return <div className="max-w-3xl space-y-3 [overflow-wrap:anywhere]">
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="ghost" size="sm" onClick={onBack}>← Back</Button>
-      <h2 className="text-sm font-medium">{seq.name}</h2>
-      <StatusDot status={seq.status} />
-      {canAdmin && !readOnly && <Button size="sm" variant="outline"
-        onClick={() => setEditing({ sequence: seq, restored: null })}>Edit draft</Button>}
-    </div>
+  if (publicDemo) return <OutreachFrame title={seq.name} back={back} meta={<SequenceBadges seq={seq} />}
+    actions={canAdmin && !readOnly && <Button variant="outline"
+      onClick={() => setEditing({ sequence: seq, restored: null })}>Edit draft</Button>}>
     <StepsView steps={seq.steps} />
-  </div>
+  </OutreachFrame>
 
   const stats = seq.stats ?? ({} as SeqStats)
   const isActive = seq.status === "active"
@@ -998,62 +838,47 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
     const v = stats[k]
     return typeof v === "number" ? v : 0
   }
+  // Pending and scheduled are both "waiting to go out".
+  const statItems = STAT_CARDS.filter(({ key }) => key !== "pending" && key !== "scheduled" && (CORE_STATS.has(String(key)) || statValue(key) > 0))
+    .map(({ key, label }) => ({ label, value: statValue(key) }))
+  const queued = statValue("pending") + statValue("scheduled")
+  if (queued > 0) statItems.splice(1, 0, { label: "Queued", value: queued })
 
   return (
-    <div className="max-w-3xl space-y-3">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onBack} className="h-7 text-xs">
-            ← Back
+    <OutreachFrame
+      title={seq.name}
+      back={back}
+      meta={seq.auto_paused ? undefined : <SequenceBadges seq={seq} />}
+      actions={<>
+        {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button variant="ghost"
+          onClick={() => setEditing({ sequence: seq, restored: stored })}>Edit draft</Button>}
+        <Gate need="admin">
+          <Button
+            variant="outline"
+            onClick={() => execute.mutate(seq.id)}
+            disabled={!online || execute.isPending || !isActive}
+            aria-describedby={online ? undefined : "outreach-offline-reason"}
+          >
+            {execute.isPending && <Loader2 className="animate-spin" />}
+            Send now
           </Button>
-          <h2 className="text-sm font-medium [overflow-wrap:anywhere]">{seq.name}</h2>
-          <StatusDot status={seq.status} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canAdmin && seq.status === "draft" && seq.steps.length > 0 && <Button size="sm" variant="outline"
-            onClick={() => setEditing({ sequence: seq, restored: stored })}>Edit draft</Button>}
-          <Gate need="admin">
-            <Button
-              size="sm"
-              variant={isActive ? "destructive" : "default"}
-              onClick={() => (isActive ? pause.mutate(seq.id) : start.mutate(seq.id))}
-              disabled={!online || start.isPending || pause.isPending || (!isActive && !seq.consent_basis?.trim())}
-              aria-describedby={online ? undefined : "outreach-offline-reason"}
-              className="h-7 gap-1 text-xs"
-            >
-              {isActive ? (
-                <><Pause className="size-3" /> Pause</>
-              ) : (
-                <><Play className="size-3" /> Activate</>
-              )}
-            </Button>
-          </Gate>
-          <Gate need="admin">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => execute.mutate(seq.id)}
-              disabled={!online || execute.isPending || !isActive}
-              aria-describedby={online ? undefined : "outreach-offline-reason"}
-              className="h-7 gap-1 text-xs"
-            >
-              {execute.isPending ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <Send className="size-3" />
-              )}
-              Send now
-            </Button>
-          </Gate>
-        </div>
-      </div>
-
+        </Gate>
+        <Gate need="admin">
+          <Button
+            variant={isActive ? "outline" : "default"}
+            onClick={() => (isActive ? pause.mutate(seq.id) : start.mutate(seq.id))}
+            disabled={!online || start.isPending || pause.isPending || (!isActive && !seq.consent_basis?.trim())}
+            aria-describedby={online ? undefined : "outreach-offline-reason"}
+          >
+            {isActive ? "Pause" : "Activate"}
+          </Button>
+        </Gate>
+      </>}
+    >
       {seq.description?.trim() && (
-        <details className="text-sm text-muted-foreground">
-          <summary className="w-fit cursor-pointer py-1">Sequence description</summary>
-          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{seq.description}</p>
-        </details>
+        <Disclosure label="Sequence description">
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground [overflow-wrap:anywhere]">{seq.description}</p>
+        </Disclosure>
       )}
 
       {!online && <p id="outreach-offline-reason" role="status" className="sequence-draft-note">{OFFLINE_ACTIONS}</p>}
@@ -1063,30 +888,28 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
         <Button variant="outline" onClick={() => setEditing({ sequence: seq, restored: stored })}>Resume editing</Button>
       </div>}
 
-      {/* Auto-paused banner (spec §1.1) */}
+      {/* Auto-paused: a delivery problem to resolve before it can resume */}
       {seq.auto_paused && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-[var(--gtm-warning-surface)] px-3 py-2 text-xs text-[var(--gtm-warning)]">
-          <span className="flex items-center gap-2">
-            <AlertTriangle className="size-3.5" />
+        <div className="engage-callout">
+          <span>
+            <AlertTriangle aria-hidden="true" />
             Auto-paused after delivery issues ({seq.bounce_count} bounces ·{" "}
             {seq.complaint_count} complaints). Resolve, then resume.
           </span>
           <Gate need="admin">
             <Button
-              size="sm"
               variant="outline"
               onClick={() => resume.mutate({ id: seq.id, body: { status: "active" } })}
               disabled={!online || resume.isPending}
-              className="h-6 gap-1 text-xs"
             >
-              <Play className="size-3" /> Resume
+              Resume
             </Button>
           </Gate>
         </div>
       )}
 
       {!isActive && !seq.consent_basis?.trim() && canAdmin &&
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="engage-row">
           <Label htmlFor="activation-basis">Consent basis for activation</Label>
           <Select value="" disabled={!online || updateBasis.isPending} onValueChange={value => {
             if (value) updateBasis.mutate({ id: seq.id, body: { consent_basis: value } })
@@ -1101,55 +924,32 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
       <SmtpStartHint force={startSmtpError} />
 
       {seq.stats && (seq.status !== "draft" || STAT_CARDS.some(({ key }) => statValue(key) > 0)) && (
-        <SectionDisclosure label={
-          <span className="flex flex-wrap gap-x-3">
-            Delivery
-            <span className="text-muted-foreground">{statValue("sent")} sent · {statValue("replied")} replied</span>
-            {!!(statValue("failed") + statValue("bounced")) && (
-              <span className="text-destructive">{statValue("failed")} failed · {statValue("bounced")} bounced</span>
-            )}
-          </span>
-        }>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
-            {STAT_CARDS.map(({ key, label }) => (
-              <div key={label}>
-                <div className="font-semibold tabular-nums">{statValue(key)}</div>
-                <span className="text-xs text-muted-foreground">{label}</span>
-              </div>
-            ))}
-          </div>
-        </SectionDisclosure>
+        <Stats items={statItems} />
       )}
 
-      {/* Enroll row */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Enroll: who is added, and on what consent */}
+      <div className="engage-row">
+        <Label htmlFor="enroll-consent" className="engage-muted font-normal">Consent</Label>
+        <Select value={consentSource} onValueChange={(v) => setConsentSource(v ?? "")}>
+          <SelectTrigger id="enroll-consent" className="w-[11rem]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CONSENT_SOURCES.map((c) => (
+              <SelectItem key={c} value={c} className="capitalize">
+                {fmtConsent(c)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button
-          size="sm"
           variant="outline"
           onClick={() => setPickerOpen(true)}
           disabled={!online}
           aria-describedby={online ? undefined : "outreach-offline-reason"}
-          className="h-7 gap-1 text-xs"
         >
-          <Users className="size-3" /> Pick leads…
+          Pick leads…
         </Button>
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor="enroll-consent" className="text-xs text-muted-foreground">
-            Consent
-          </Label>
-          <Select value={consentSource} onValueChange={(v) => setConsentSource(v ?? "")}>
-            <SelectTrigger id="enroll-consent" className="h-7 w-[150px] text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CONSENT_SOURCES.map((c) => (
-                <SelectItem key={c} value={c} className="text-xs capitalize">
-                  {fmtConsent(c)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
 
       <LeadPicker
@@ -1165,29 +965,26 @@ function SequenceDetailView({ id, onBack, readOnly }: { id: string; onBack: () =
         }}
       />
 
-      <Separator />
-
-      {/* Tabs */}
       <Tabs defaultValue="steps">
         <TabsList>
           <TabsTrigger value="steps">Steps</TabsTrigger>
-          <TabsTrigger value="sends">Sends log</TabsTrigger>
+          <TabsTrigger value="sends">Sends</TabsTrigger>
           <TabsTrigger value="suppressions">Suppressions</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="steps" className="mt-3">
+        <TabsContent value="steps" className="mt-5">
           <StepsView steps={seq.steps} />
         </TabsContent>
 
-        <TabsContent value="sends" className="mt-3">
+        <TabsContent value="sends" className="mt-5">
           <SendsLog id={seq.id} />
         </TabsContent>
 
-        <TabsContent value="suppressions" className="mt-3">
+        <TabsContent value="suppressions" className="mt-5">
           <SuppressionsView canAdmin={canAdmin} />
         </TabsContent>
       </Tabs>
-    </div>
+    </OutreachFrame>
   )
 }
 
@@ -1196,17 +993,10 @@ function SmtpStartHint({ force }: { force?: boolean }) {
   const smtp = useSmtpStatus()
   if (!force && smtp.data?.configured !== false) return null
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-[var(--gtm-warning-surface)] px-3 py-2 text-xs text-[var(--gtm-warning)]">
-      <span className="flex items-center gap-2">
-        <AlertCircle className="size-3.5" /> Activation requires SMTP.
-      </span>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => navigate("/settings?tab=email")}
-        className="h-6 gap-1 text-xs"
-      >
-        <SettingsIcon className="size-3" /> Configure SMTP
+    <div className="engage-callout">
+      <span><AlertCircle aria-hidden="true" />Activation requires SMTP.</span>
+      <Button variant="outline" onClick={() => navigate("/settings?tab=email")}>
+        Configure SMTP
       </Button>
     </div>
   )
@@ -1214,38 +1004,35 @@ function SmtpStartHint({ force }: { force?: boolean }) {
 
 function StepsView({ steps }: { steps: SeqStep[] }) {
   if (steps.length === 0) {
-    return <Empty icon={Clock} title="No steps" />
+    return <ViewState title="No steps" />
   }
   return (
-    <div className="space-y-2">
+    <ol className="engage-readonly">
       {steps.map((step, idx) => (
-        <div key={idx} className="flex items-start gap-3">
-          <div className="flex flex-col items-center gap-1 pt-1">
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-              {idx + 1}
-            </span>
-            {idx < steps.length - 1 && <div className="h-8 w-px bg-border" />}
+        <li key={idx}>
+          <div className="engage-readonly-head">
+            <strong>{idx + 1}. {step.subject || "(No subject)"}</strong>
+            {idx > 0 && <span>+{step.delay_hours}h</span>}
           </div>
-          <div className="flex-1 rounded-lg border px-3 py-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium">{step.subject || "(No subject)"}</span>
-              {idx > 0 && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Timer className="size-3" /> +{step.delay_hours}h
-                </span>
-              )}
-            </div>
-            <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-sm text-muted-foreground">
-              {plainDraftBody(step.body_html) ?? step.body_html}
-            </pre>
-          </div>
-        </div>
+          <pre>{plainDraftBody(step.body_html) ?? step.body_html}</pre>
+        </li>
       ))}
-    </div>
+    </ol>
   )
 }
 
 const PAGE_SIZE = 25
+
+const when = (iso: string | null) => iso
+  ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  : ""
+
+/** A send's outcome; a plain "sent" needs no label. */
+function SendStatus({ status, reason }: { status: string; reason: string | null }) {
+  if (status === "sent") return null
+  const tone = status === "replied" ? "positive" : status === "bounced" || status === "failed" ? "danger" : "neutral"
+  return <StatusBadge tone={tone}>{status}{reason ? ` (${reason})` : ""}</StatusBadge>
+}
 
 function SendsLog({ id }: { id: string }) {
   const [page, setPage] = useState(0)
@@ -1256,51 +1043,31 @@ function SendsLog({ id }: { id: string }) {
 
   const all = sends.data?.sends ?? []
   if (all.length === 0) {
-    return <Empty icon={Send} title="No sends yet" />
+    return <ViewState title="No sends yet" />
   }
 
   const pages = Math.ceil(all.length / PAGE_SIZE)
   const rows = all.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
 
   return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-xs">
-          <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">To</th>
-              <th className="px-3 py-2 text-left font-medium">Step</th>
-              <th className="px-3 py-2 text-left font-medium">Subject</th>
-              <th className="px-3 py-2 text-left font-medium">Status</th>
-              <th className="px-3 py-2 text-left font-medium">Sent</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((s) => (
-              <tr key={s.id} className="hover:bg-muted/20">
-                <td className="px-3 py-1.5">{s.to_email}</td>
-                <td className="px-3 py-1.5 tabular-nums">{s.step_number + 1}</td>
-                <td className="max-w-[220px] truncate px-3 py-1.5">{s.subject}</td>
-                <td className="px-3 py-1.5">
-                  <StatusDot status={s.status} />
-                  {s.skip_reason && (
-                    <span className="ml-1 text-xs text-muted-foreground">({s.skip_reason})</span>
-                  )}
-                </td>
-                <td className="px-3 py-1.5 text-muted-foreground">
-                  {s.sent_at ? new Date(s.sent_at).toLocaleString() : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="engage-section">
+      <List label="Sends">
+        {rows.map((s) => (
+          <ListRow
+            key={s.id}
+            title={s.to_email}
+            detail={`Step ${s.step_number + 1} · ${s.subject}`}
+            meta={<>
+              <SendStatus status={s.status} reason={s.skip_reason} />
+              <span>{when(s.sent_at) || "—"}</span>
+            </>}
+          />
+        ))}
+      </List>
       {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        <div className="engage-row justify-end text-xs text-muted-foreground">
           <Button
-            size="sm"
             variant="outline"
-            className="h-6 text-xs"
             disabled={page === 0}
             onClick={() => setPage((p) => p - 1)}
           >
@@ -1310,9 +1077,7 @@ function SendsLog({ id }: { id: string }) {
             {page + 1} / {pages}
           </span>
           <Button
-            size="sm"
             variant="outline"
-            className="h-6 text-xs"
             disabled={page >= pages - 1}
             onClick={() => setPage((p) => p + 1)}
           >
@@ -1336,32 +1101,27 @@ function SuppressionsView({ canAdmin }: { canAdmin: boolean }) {
   const remove = useRemoveSuppression({
     onSuccess: () => toast.success("Suppression removed"),
   })
+  const rows = supp.data?.suppressions ?? []
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex-1 space-y-1">
-          <Label htmlFor="supp-email" className="text-xs text-muted-foreground">
-            Suppress an email
-          </Label>
-          <Input
-            id="supp-email"
-            type="email"
-            placeholder="address@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-8 max-w-xs text-xs"
-          />
-        </div>
+    <div className="engage-section">
+      <div className="engage-row">
+        <Label htmlFor="supp-email" className="sr-only">Suppress an email</Label>
+        <Input
+          id="supp-email"
+          type="email"
+          placeholder="Suppress an email address"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="engage-grow max-w-sm"
+        />
         <Gate need="admin">
           <Button
-            size="sm"
             variant="outline"
-            className="h-8 gap-1 text-xs"
             disabled={!email.trim() || add.isPending}
             onClick={() => add.mutate(email.trim())}
           >
-            <Ban className="size-3" /> Add
+            Add
           </Button>
         </Gate>
       </div>
@@ -1370,48 +1130,31 @@ function SuppressionsView({ canAdmin }: { canAdmin: boolean }) {
         <Loading rows={3} />
       ) : supp.isError ? (
         <ErrorState error={supp.error} onRetry={() => supp.refetch()} />
-      ) : (supp.data?.suppressions ?? []).length === 0 ? (
-        <Empty icon={Ban} title="No suppressed addresses" />
+      ) : rows.length === 0 ? (
+        <ViewState title="No suppressed addresses" />
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">Email</th>
-                <th className="px-3 py-2 text-left font-medium">Reason</th>
-                <th className="px-3 py-2 text-left font-medium">Source</th>
-                <th className="px-3 py-2 text-right font-medium" />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {(supp.data?.suppressions ?? []).map((s: Suppression) => (
-                <tr key={s.id} className="hover:bg-muted/20">
-                  <td className="px-3 py-1.5">{s.email}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{s.reason || "—"}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">
-                    {s.source || "—"}
-                    {s.locked && (
-                      <Badge variant="secondary" className="ml-1.5 text-xs">locked</Badge>
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 text-right">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove suppression ${s.email}`}
-                      className="size-6 p-0"
-                      disabled={!canAdmin || s.locked || remove.isPending}
-                      title={s.locked ? "Locked (unsubscribe/complaint) and cannot be removed." : "Remove"}
-                      onClick={() => remove.mutate(s.email)}
-                    >
-                      <XCircle className="size-3.5 text-muted-foreground" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <List label="Suppressions">
+          {rows.map((s: Suppression) => (
+            <ListRow
+              key={s.id}
+              title={s.email}
+              detail={[s.reason, s.source].filter(Boolean).join(" · ") || undefined}
+              meta={s.locked ? <StatusBadge>Locked</StatusBadge> : undefined}
+              trailing={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove suppression ${s.email}`}
+                  disabled={!canAdmin || s.locked || remove.isPending}
+                  title={s.locked ? "Locked (unsubscribe/complaint) and cannot be removed." : "Remove"}
+                  onClick={() => remove.mutate(s.email)}
+                >
+                  <X />
+                </Button>
+              }
+            />
+          ))}
+        </List>
       )}
     </div>
   )

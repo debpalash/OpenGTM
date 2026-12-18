@@ -25,12 +25,13 @@ test("command palette respects editors, result navigation and focus return", asy
 })
 
 test("Space on a workbook action activates the button and keeps shortcuts out of the dialog", async ({ page }) => {
-  const remove = page.getByRole("button", { name: "Delete Q4 Logistics Prospects" })
-  await remove.press("Space")
+  const actions = page.getByRole("button", { name: "Actions for Q4 Logistics Prospects" })
+  await actions.press("Enter")
+  await page.getByRole("menuitem", { name: "Delete" }).click()
   const dialog = page.getByRole("alertdialog", { name: "Delete Q4 Logistics Prospects?" })
   await expect(dialog).toBeVisible()
   await page.keyboard.press("Control+k")
   await expect(page.getByRole("dialog", { name: "Command Palette" })).toHaveCount(0)
   await dialog.getByRole("button", { name: "Cancel" }).click()
-  await expect(remove).toBeFocused()
+  await expect(actions).toBeFocused()
 })

@@ -9,7 +9,9 @@ import "./sources.css"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
+  PageContent,
   PageHeader,
+  SectionHeading,
   ErrorState,
   ViewState
 } from "@/design-system/patterns/workbench"
@@ -25,7 +27,6 @@ import { useAuth } from "@/lib/auth-context"
 import { Switch } from "@/components/ui/switch"
 import { SourceLogo } from "@/components/source-logo"
 import {
-  ChevronDown,
   Loader2,
   Search,
   MapPin,
@@ -61,15 +62,6 @@ import {
   Trophy,
   ShoppingBag,
   Store,
-  BriefcaseBusiness,
-  FolderOpen,
-  CircleDollarSign,
-  ClipboardList,
-  Puzzle,
-  ShieldCheck,
-  Handshake,
-  Code,
-  ShoppingCart,
   type LucideIcon
 } from "lucide-react"
 import { toast } from "@/lib/notify"
@@ -118,30 +110,27 @@ const ICON_MAP: Record<string, LucideIcon> = {
 }
 
 // Category display config
-const CATEGORY_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
-  core: { label: "Core Search Engines", icon: Zap },
-  india_b2b: { label: "India — B2B Marketplaces", icon: Store },
-  india_review: { label: "India — Review & Rating Sites", icon: Star },
-  india_jobs: { label: "India — Job Portals", icon: BriefcaseBusiness },
-  india_gov: { label: "India — Government & Registry", icon: Landmark },
-  india_startup: { label: "India — Startup Ecosystem", icon: Rocket },
-  india_directory: { label: "India — More Directories", icon: FolderOpen },
-  global_tech: { label: "Global — IT/Tech Directories", icon: Monitor },
-  global_directory: { label: "Global — Business Directories", icon: BookOpen },
-  global_startup: {
-    label: "Global — Startup & Funding",
-    icon: CircleDollarSign
-  },
-  global_jobs: { label: "Global — Job Boards", icon: ClipboardList },
-  saas_directory: { label: "Product / SaaS Directories", icon: Puzzle },
-  trust_review: { label: "Trust & Review Platforms", icon: ShieldCheck },
-  freelance: { label: "Freelance & Service Marketplaces", icon: Handshake },
-  developer: { label: "Developer & Tech Communities", icon: Code },
-  news: { label: "News & Media Sources", icon: Newspaper },
-  social: { label: "Social & Professional Networks", icon: Globe },
-  ecommerce: { label: "E-Commerce & Marketplace Sellers", icon: ShoppingCart },
-  europe: { label: "Europe — Directories", icon: MapPin },
-  generic: { label: "Generic Search Patterns", icon: Search }
+const CATEGORY_CONFIG: Record<string, { label: string }> = {
+  core: { label: "Core Search Engines" },
+  india_b2b: { label: "India — B2B Marketplaces" },
+  india_review: { label: "India — Review & Rating Sites" },
+  india_jobs: { label: "India — Job Portals" },
+  india_gov: { label: "India — Government & Registry" },
+  india_startup: { label: "India — Startup Ecosystem" },
+  india_directory: { label: "India — More Directories" },
+  global_tech: { label: "Global — IT/Tech Directories" },
+  global_directory: { label: "Global — Business Directories" },
+  global_startup: { label: "Global — Startup & Funding" },
+  global_jobs: { label: "Global — Job Boards" },
+  saas_directory: { label: "Product / SaaS Directories" },
+  trust_review: { label: "Trust & Review Platforms" },
+  freelance: { label: "Freelance & Service Marketplaces" },
+  developer: { label: "Developer & Tech Communities" },
+  news: { label: "News & Media Sources" },
+  social: { label: "Social & Professional Networks" },
+  ecommerce: { label: "E-Commerce & Marketplace Sellers" },
+  europe: { label: "Europe — Directories" },
+  generic: { label: "Generic Search Patterns" }
 }
 
 interface Source {
@@ -373,7 +362,7 @@ export default function SourcesPage() {
     )
   ].filter((key) => sources.some((s) => (s.category || "other") === key))
   const categoryMeta = (key: string) =>
-    CATEGORY_CONFIG[key] || { label: key.replaceAll("_", " "), icon: Database }
+    CATEGORY_CONFIG[key] || { label: key.replaceAll("_", " ") }
 
   const grouped = visible.reduce<Record<string, Source[]>>((acc, source) => {
     const key = source.category || "other"
@@ -399,14 +388,13 @@ export default function SourcesPage() {
         <details>
           <summary className="source-name">
             {name}
-            <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
             {check && (
               <span className="ml-auto text-right text-xs text-muted-foreground">
                 {label}{check.manual_override && " · Manual"}
               </span>
             )}
           </summary>
-          <div className="space-y-1 pb-3 text-xs text-muted-foreground break-words">
+          <div className="space-y-1 pb-3 pl-9 text-xs text-muted-foreground break-words">
             {source.description && <p>{source.description}</p>}
             {source.strategy === "registry" && <p>Web search, not a direct API.</p>}
             {checks && !check && <p>{label}</p>}
@@ -420,7 +408,7 @@ export default function SourcesPage() {
             </p>}
             {check?.manual_override && <p>Manual override prevents automatic skipping.</p>}
             {canManage && check && (check.manual_override || check.state !== "healthy") && (
-              <Button variant="outline" size="sm" disabled={busy || bulkBusy || health.isFetching}
+              <Button variant="outline" disabled={busy || bulkBusy || health.isFetching}
                 onClick={() => void resetCheck(source)}>Reset checks</Button>
             )}
           </div>
@@ -444,79 +432,75 @@ export default function SourcesPage() {
     )
   }
   const showControls = query.isSuccess && sources.length > 0
-  const compactGroups = !filtered && sources.length > 12 && orderedCategories.length > 1
 
   return (
-    <div className="workbench-page sources-page">
+    <div className="workbench-page">
       <PageHeader
         title="Data sources"
+        meta={showControls && !canManage ? "Read only" : undefined}
         actions={
-          showControls && (!canManage ? (
-            <span className="text-xs text-muted-foreground">Read only · Global admins can edit</span>
-          ) : disabledSources.length > 0 && (
+          showControls && canManage && disabledSources.length > 0 && (
             <Button
               variant="outline"
-              size="sm"
               disabled={!canEnableAll}
               onClick={() => setConfirmAll(true)}
             >
               Enable {filtered ? "matching" : "all"}
             </Button>
-          ))
+          )
         }
       />
-      {showControls && (
-        <div className="workbench-toolbar sources-toolbar">
-          <div className="workbench-search">
-            <Search aria-hidden="true" />
-            <Input
-              type="search"
-              aria-label="Search data sources"
-              placeholder="Search sources"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <NativeSelect
-            aria-label="Filter source status"
-            value={status}
-            onChange={event => setStatus(event.target.value)}
-          >
-            <option value="all">All</option>
-            <option value="enabled">Enabled</option>
-            <option value="disabled">Disabled</option>
-            <option value="review" disabled={!checks}>Needs review</option>
-            <option value="unchecked" disabled={!checks}>Not checked</option>
-            <option value="manual" disabled={!checks}>Manual override</option>
-          </NativeSelect>
-          {allCategories.length > 1 && (
+      <PageContent className="sources-page">
+        {showControls && (
+          <div className="sources-toolbar">
+            <div className="workbench-search">
+              <Search aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label="Search data sources"
+                placeholder="Search sources"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
             <NativeSelect
-              className="flex-1 max-w-60"
-              aria-label="Filter by category"
-              value={category}
-              onChange={event => setCategory(event.target.value)}
+              aria-label="Filter source status"
+              value={status}
+              onChange={event => setStatus(event.target.value)}
             >
-              <option value="all">All categories</option>
-              {allCategories.map(key => {
-                const count = categoryCounts[key] || 0
-                return (
-                  <option key={key} value={key} disabled={!count && category !== key}>
-                    {categoryMeta(key).label} ({count})
-                  </option>
-                )
-              })}
+              <option value="all">All</option>
+              <option value="enabled">Enabled</option>
+              <option value="disabled">Disabled</option>
+              <option value="review" disabled={!checks}>Needs review</option>
+              <option value="unchecked" disabled={!checks}>Not checked</option>
+              <option value="manual" disabled={!checks}>Manual override</option>
             </NativeSelect>
-          )}
-          <span role="status" className="sr-only">
-            {visible.length} shown · {activeCount} of {sources.length} enabled
-          </span>
-        </div>
-      )}
-      <div className="sources-scroll">
+            {allCategories.length > 1 && (
+              <NativeSelect
+                className="flex-1 max-w-60"
+                aria-label="Filter by category"
+                value={category}
+                onChange={event => setCategory(event.target.value)}
+              >
+                <option value="all">Category</option>
+                {allCategories.map(key => {
+                  const count = categoryCounts[key] || 0
+                  return (
+                    <option key={key} value={key} disabled={!count && category !== key}>
+                      {categoryMeta(key).label} ({count})
+                    </option>
+                  )
+                })}
+              </NativeSelect>
+            )}
+            <span role="status" className="sr-only">
+              {visible.length} shown · {activeCount} of {sources.length} enabled
+            </span>
+          </div>
+        )}
         {showControls && (
           <SectionDisclosure label={
             <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <Activity className="size-4" aria-hidden="true" />
               {checks ? `Search checks ${checks.scheduled ? "on" : "off"} · ${reviewed} checked · ${flagged} flagged`
                 : health.isError ? "Search checks unavailable" : "Loading search checks…"}
             </span>
@@ -529,9 +513,9 @@ export default function SourcesPage() {
                   "To schedule checks, set SOURCE_HEALTH_ENABLED=1 on the server."}</p>
               </>}
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" disabled={health.isFetching}
+                <Button variant="outline" disabled={health.isFetching}
                   onClick={() => void health.refetch()}>Reload status</Button>
-                {checks && <Button variant="outline" size="sm" disabled={health.isFetching || bulkBusy || toggling.size > 0}
+                {checks && <Button variant="outline" disabled={health.isFetching || bulkBusy || toggling.size > 0}
                   onClick={exportReport}>Download report</Button>}
               </div>
             </div>
@@ -569,34 +553,28 @@ export default function SourcesPage() {
             />
           )
         ) : category !== "all" ? (
-          <ul>{visible.map(renderSource)}</ul>
+          <ul className="source-list">{visible.map(renderSource)}</ul>
         ) : (
-          orderedCategories.map((key, index) => {
+          orderedCategories.map((key) => {
             const meta = categoryMeta(key)
             const items = grouped[key]
             const on = items.filter(s => s.enabled).length
-            const title = (
-              <>
-                <meta.icon className="size-4 shrink-0" aria-hidden="true" />
-                <span>{meta.label}</span>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {on}<span aria-hidden="true">/</span><span className="sr-only"> of </span>{items.length}<span className="sr-only"> enabled</span>
-                </span>
-              </>
-            )
-            return compactGroups ? (
-              <SectionDisclosure key={key} label={title} open={index === 0}>
-                <ul>{items.map(renderSource)}</ul>
-              </SectionDisclosure>
-            ) : (
-              <section key={key} className="mb-5" aria-label={meta.label}>
-                <h2 className="flex items-center gap-2 py-3 text-sm font-medium text-muted-foreground">{title}</h2>
-                <ul>{items.map(renderSource)}</ul>
+            return (
+              <section key={key} aria-label={meta.label}>
+                <SectionHeading
+                  title={meta.label}
+                  action={
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {on}<span aria-hidden="true">/</span><span className="sr-only"> of </span>{items.length}<span className="sr-only"> enabled</span>
+                    </span>
+                  }
+                />
+                <ul className="source-list">{items.map(renderSource)}</ul>
               </section>
             )
           })
         )}
-      </div>
+      </PageContent>
       <Dialog
         open={confirmAll}
         onOpenChange={(open) => {

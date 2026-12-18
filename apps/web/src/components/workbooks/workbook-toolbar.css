@@ -1,73 +1,30 @@
-/* Keep controls in one row when space permits. Secondary actions opt in. */
 .workbook-editor {
   container-type: inline-size;
   container-name: workbook;
+  background: var(--gtm-surface);
 }
-.workbook-toolbar {
+.workbook-toolbar { flex-wrap: wrap; }
+.workbook-search { flex: 1 1 160px; max-width: 320px; min-width: 120px; }
+.workbook-toolbar-end { margin-left: auto; display: flex; align-items: center; }
+.workbook-canvas { background: var(--gtm-surface); }
+.workbook-attention {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  padding: 10px var(--gtm-content-inset);
-  border-bottom: 1px solid var(--border);
-  background: var(--gtm-surface);
+  gap: 8px;
+  padding: 8px var(--gtm-content-inset);
+  font-size: 0.8125rem;
+  background: var(--gtm-tile);
   flex-shrink: 0;
 }
-.workbook-toolbar-heading {
-  flex: 1;
-  min-width: 180px;
-}
-.workbook-toolbar-heading h1 {
-  font-size: var(--gtm-page-title-size);
-  line-height: 1.5rem;
-}
-.workbook-toolbar-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-left: auto;
-  gap: 4px;
-  min-width: 0;
-}
-.workbook-toolbar-actions[data-expanded="false"] .workbook-secondary {
-  display: none;
-}
-.workbook-toolbar-actions[data-expanded="true"] {
-  flex-basis: 100%;
-}
-@container workbook (max-width: 740px) {
-  .workbook-toolbar {
-    padding-block: 6px;
-  }
-  .workbook-search {
-    flex: 1;
-    min-width: 100px;
-  }
-  .workbook-search input {
-    width: 100%;
-  }
-  .workbook-toolbar-heading {
-    flex-basis: calc(100% - 52px);
-  }
-}
+.workbook-attention p { flex: 1; min-width: 0; }
 @container workbook (max-width: 600px) {
-  .workbook-toolbar-actions {
-    flex-basis: 100%;
-  }
-  .workbook-toolbar-actions .workbook-more {
-    margin-left: auto;
-    order: 1;
-  }
-  .workbook-toolbar-actions .workbook-secondary {
-    order: 2;
-  }
+  .workbook-toolbar { gap: 6px; padding-inline: 12px; }
+  .workbook-search { flex-basis: 120px; max-width: none; }
+  .workbook-attention { flex-wrap: wrap; padding-inline: 12px; }
 }
 @media (pointer: coarse) {
   .workbook-toolbar button,
   .workbook-toolbar input {
     min-height: 44px;
-  }
-  .workbook-toolbar > button {
-    min-width: 44px;
   }
 }

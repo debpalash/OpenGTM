@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, useSyncExternalStore } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Group } from "./settings-ui"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { useAuth } from "@/lib/auth-context"
@@ -49,17 +49,14 @@ export function PushSettings() {
   const busy = state.status === "working"
   const toggle = (event: PushEvent, checked: boolean) =>
     void controller.update({ events: checked ? [...state.events, event] : state.events.filter(item => item !== event) })
-  return <Card>
-    <CardHeader>
-      <CardTitle>Notifications on this phone</CardTitle>
-      <CardDescription>Opt in for the open workspace. Notifications stop at sign-out.</CardDescription>
-    </CardHeader>
-    <CardContent className="space-y-4 text-sm">
+  return <Group title="Notifications on this phone">
+    <div className="space-y-2">
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span id={`${id}-on`} className="font-medium">Notify this phone</span>
         <Switch aria-labelledby={`${id}-on`} checked={on} disabled={busy} onCheckedChange={checked => void (checked ? controller.enable() : controller.disable())} />
       </label>
-      {busy && <p role="status" className="text-muted-foreground">Setting up notifications…</p>}
+      {busy && <p role="status" className="settings-hint">Setting up notifications…</p>}
+      <p className="settings-hint">Applies to the open workspace. Stops at sign-out.</p>
       {state.status === "denied" && <p role="alert">Notifications are turned off for OpenGTM in this phone's settings. Allow them there, then turn this on again.</p>}
       {state.status === "failed" && <p role="alert">{state.error ?? "Could not set up notifications."}</p>}
       <fieldset className="space-y-1" disabled={busy}>
@@ -72,10 +69,10 @@ export function PushSettings() {
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span>
           <span id={`${id}-details`} className="block font-medium">Show details in notifications</span>
-          <span id={`${id}-details-help`} className="block text-muted-foreground">Off: status only. On: run or contact names may appear on the lock screen.</span>
+          <span id={`${id}-details-help`} className="settings-hint block">Off: status only. On: run or contact names may appear on the lock screen.</span>
         </span>
         <Switch aria-labelledby={`${id}-details`} aria-describedby={`${id}-details-help`} checked={state.showDetails} disabled={busy} onCheckedChange={checked => void controller.update({ showDetails: checked })} />
       </label>
-    </CardContent>
-  </Card>
+    </div>
+  </Group>
 }

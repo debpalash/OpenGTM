@@ -31,7 +31,6 @@ import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Checkbox } from "@/components/ui/checkbox"
 import { ChevronLeft, ChevronRight, Columns3, Search } from "lucide-react"
 
 const ROW_HEIGHT = 36
@@ -121,25 +120,31 @@ export function DataTable<TData extends RowData>({
         {
           id: "select",
           header: ({ table: t }) => (
-            <Checkbox
-              checked={t.getIsAllPageRowsSelected()}
-              onCheckedChange={(value) => t.toggleAllPageRowsSelected(!!value)}
-              aria-label="Select all"
-              className="translate-y-[2px]"
-            />
+            <label className="gtm-checkbox-target">
+              <input
+                type="checkbox"
+                aria-label="Select all"
+                checked={t.getIsAllPageRowsSelected()}
+                ref={(element) => {
+                  if (element) element.indeterminate = t.getIsSomePageRowsSelected()
+                }}
+                onChange={(event) => t.toggleAllPageRowsSelected(event.target.checked)}
+              />
+            </label>
           ),
           cell: ({ row }) => (
-            <Checkbox
-              checked={row.getIsSelected()}
-              onCheckedChange={(value) => row.toggleSelected(!!value)}
-              aria-label={`Select row ${row.index + 1}`}
-              className="translate-y-[2px]"
-              onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            />
+            <label className="gtm-checkbox-target" onClick={(e) => e.stopPropagation()}>
+              <input
+                type="checkbox"
+                aria-label={`Select row ${row.index + 1}`}
+                checked={row.getIsSelected()}
+                onChange={(event) => row.toggleSelected(event.target.checked)}
+              />
+            </label>
           ),
           enableSorting: false,
           enableHiding: false,
-          size: 32,
+          size: 40,
         } satisfies DataTableColumnDef<TData>,
         ...columns,
       ]
@@ -263,7 +268,7 @@ export function DataTable<TData extends RowData>({
       {/* Table */}
       <div
         ref={tableContainerRef}
-        className="flex-1 min-h-0 rounded-md border overflow-auto"
+        className="flex-1 min-h-0 overflow-auto"
       >
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-background">

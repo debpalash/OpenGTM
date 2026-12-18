@@ -24,10 +24,10 @@ export function DeleteColumnDialog({ workbookId, column, onClose, finalFocus }: 
     <AlertDialog.Popup className="gtm-selection-dialog" finalFocus={() => finalFocus.current}>
       <AlertDialog.Header>
         <AlertDialog.Title>Delete {column.name} column?</AlertDialog.Title>
-        <AlertDialog.Description>Removes this column definition and permanently deletes its legacy enrichment records. Stored workbook row data and evidence, and original leads, are retained. This is not complete data erasure.</AlertDialog.Description>
+        <AlertDialog.Description>Removes this column and permanently deletes its legacy enrichment records. Row data, evidence and original leads are kept. This is not complete data erasure.</AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Body>
-        <p className="text-sm">Other columns are unchanged. References to this column may need updating. Existing external actions are not undone.</p>
+        <p className="text-sm">References to this column may need updating. Actions already sent are not undone.</p>
         {deletion.isError && <p role="alert" className="mt-3 text-sm text-destructive">{deletion.error.message} Cancel and refresh the workbook before confirming again.</p>}
       </AlertDialog.Body>
       <AlertDialog.Footer>

@@ -53,25 +53,25 @@ export function CreateWorkbookDialog() {
   }}>
     <Dialog.Trigger render={<Button variant="solid" aria-label="New workbook" title="New workbook" startIcon={<Plus aria-hidden="true" className="size-4" />} />}>New</Dialog.Trigger>
     <Dialog.Popup className="gtm-workbook-dialog">
-      <Dialog.Header><Dialog.Title>New workbook</Dialog.Title><Dialog.Description>Choose the starting rows.</Dialog.Description></Dialog.Header>
+      <Dialog.Header><Dialog.Title>New workbook</Dialog.Title></Dialog.Header>
       <form onSubmit={submit}>
         <Dialog.Body className="space-y-3">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <label className="grid gap-2 text-sm">Workbook name<Input value={name} onChange={event => setName(event.target.value)} maxLength={255} required disabled={mutation.isPending} /></label>
+          <label className="grid gap-1.5 text-sm">Name<Input value={name} onChange={event => setName(event.target.value)} maxLength={255} required disabled={mutation.isPending} /></label>
           <fieldset className="space-y-2" disabled={mutation.isPending}>
-            <legend className="mb-2 text-sm font-medium">Starting rows</legend>
-            <label className="flex items-center gap-2 text-sm"><input type="radio" name="source" value="empty" checked={source === "empty"} onChange={() => setSource("empty")} />Start empty</label>
+            <legend className="mb-1.5 text-sm">Rows</legend>
+            <label className="flex items-center gap-2 text-sm"><input type="radio" name="source" value="empty" checked={source === "empty"} onChange={() => setSource("empty")} />Empty</label>
             <label className="flex items-center gap-2 text-sm"><input type="radio" name="source" value="leads" checked={source === "leads"} onChange={() => setSource("leads")} />From my leads</label>
           </fieldset>
           {source === "leads" && <div className="grid grid-cols-2 gap-3">
-            <label className="grid gap-2 text-sm">Score tier<NativeSelect aria-label="Score tier" className="w-full" value={tier} onChange={event => setTier(event.target.value)} disabled={mutation.isPending}>
+            <label className="grid gap-1.5 text-sm">Score tier<NativeSelect aria-label="Score tier" className="w-full" value={tier} onChange={event => setTier(event.target.value)} disabled={mutation.isPending}>
               <option value="all">All tiers</option><option value="hot">Hot</option><option value="warm">Warm</option><option value="cold">Cold</option>
             </NativeSelect></label>
-            <label className="grid gap-2 text-sm">Maximum rows<Input type="number" min={1} max={5000} step={1} required value={limit} onChange={event => setLimit(event.target.value)} disabled={mutation.isPending} aria-describedby="row-limit-help" /></label>
-            <p id="row-limit-help" className="col-span-2 text-xs text-muted-foreground">Up to 5,000 rows, ordered by score. Original leads are unchanged.</p>
+            <label className="grid gap-1.5 text-sm">Max rows<Input type="number" min={1} max={5000} step={1} required value={limit} onChange={event => setLimit(event.target.value)} disabled={mutation.isPending} aria-describedby="row-limit-help" /></label>
+            <p id="row-limit-help" className="col-span-2 text-xs text-muted-foreground">Up to 5,000, highest score first. Your leads are not changed.</p>
           </div>}
         </Dialog.Body>
-        <Dialog.Footer><Dialog.Close render={<Button disabled={mutation.isPending} />}>Cancel</Dialog.Close><Button type="submit" variant="solid" disabled={!name.trim()} loading={mutation.isPending}>Create workbook</Button></Dialog.Footer>
+        <Dialog.Footer><Dialog.Close render={<Button disabled={mutation.isPending} />}>Cancel</Dialog.Close><Button type="submit" variant="solid" disabled={!name.trim()} loading={mutation.isPending}>Create</Button></Dialog.Footer>
       </form>
     </Dialog.Popup>
   </Dialog.Root>

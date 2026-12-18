@@ -265,7 +265,7 @@ async function journey(page: Page) {
       await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
       await page.goto("/watches")
       await expect(page.getByText("E2E Logistics", { exact: true })).toBeVisible()
-      await expect(page.getByText("disabled", { exact: true })).toBeVisible()
+      await expect(page.getByText("Paused", { exact: true })).toBeVisible()
       await shot(page, "watch-paused-phone", "light")
     })
   }
@@ -278,7 +278,7 @@ async function journey(page: Page) {
     await page.getByRole("button", { name: "New company" }).first().click()
     await page.locator("#record-field-name").fill("E2E Test Company")
     await page.locator("#record-field-domain").fill("e2e-test-company.example")
-    await page.getByRole("button", { name: "Save shared record" }).click()
+    await page.getByRole("button", { name: "Save" }).click()
     await expect(page.getByText("E2E Test Company").first()).toBeVisible({ timeout: 15_000 })
     await shot(page, "action-company-created", "light")
   })
@@ -391,7 +391,7 @@ async function journey(page: Page) {
     await action("save a draft from a Global 100 research brief", async () => {
       // Install the separate, local demo last. Never enroll a contact or activate a sequence.
       await page.goto("/overview")
-      await page.getByRole("button", { name: "Demo and Overview options" }).click()
+      await page.getByRole("button", { name: "Overview options" }).click()
       await page.getByRole("button", { name: "Install Global 100 demo" }).click()
       await expect(page).toHaveURL(/\/companies$/, { timeout: 30_000 })
       await page.getByRole("searchbox", { name: "Search companies" }).fill("Amazon")
