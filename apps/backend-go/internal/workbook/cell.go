@@ -381,12 +381,17 @@ func (rs *runState) operationInputs(name string, lead map[string]any) map[string
 // for declarative providers (enrichment.declarative_operation_contract).
 func (rs *runState) buildReservation(name string, lead map[string]any, col column, rowIdentity string, exposure, cellLimit int64) spend.Reservation {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
+	inputs := rs.operationInputs(name, lead)
+	_, explicit := col.explicitChain()
+	if col.isVerifyColumn() && explicit {
+		inputs["email"] = lead["email"]
+	}
 	return spend.Reservation{
 		WorkspaceID: ws, WorkbookID: wb, RunID: rs.spendRunID(), RowIdentity: rowIdentity,
 		ColumnID: col.ID, Provider: name, AttemptKey: spend.AttemptKey(ws, wb, rs.spendJobID(), rowIdentity, col.ID, name),
 		ExposureMicroUSD: exposure, CellLimitMicroUSD: cellLimit,
 		CostBasis: map[string]any{"kind": "catalog_estimate", "provider": name},
-		Operation: map[string]any{"inputs": rs.operationInputs(name, lead), "column": col.cfg},
+		Operation: map[string]any{"inputs": inputs, "column": col.cfg},
 	}
 }
 
@@ -491,10 +496,26 @@ func (rs *runState) persistCellFailure(ctx context.Context, col column, rowID, l
 func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col column, rowID, leadID int64) (cellOutcome, error) {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
 	target := col.target()
-	if col.isVerifyColumn() && rs.deps.Verify != nil {
+	configured, explicit := col.explicitChain()
+	selectedVerification := col.isVerifyColumn() && explicit
+	if col.isVerifyColumn() && rs.deps.Verify != nil && !explicit {
 		return rs.verifyColumn(ctx, lead, col, rowID, leadID)
 	}
-	configured, explicit := col.explicitChain()
+	if selectedVerification {
+		email := rs.verifyInput(lead, col)
+		if email == "" {
+			return rs.commitCell(ctx, col, rowID, leadID, cellResult{
+				Err: reasonNoEmailToVerify, VerificationSelected: true, InvalidateIfEmailChanged: true,
+				Meta: map[string]any{"verify": map[string]any{"status": "unknown", "email": ""}},
+			})
+		}
+		providerInput := make(map[string]any, len(lead))
+		for key, value := range lead {
+			providerInput[key] = value
+		}
+		providerInput["email"] = email
+		lead = providerInput
+	}
 	chain := configured
 	if !explicit {
 		chain = append([]string(nil), defaultWaterfalls[target]...)
@@ -505,7 +526,7 @@ func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col colu
 		rowIdentity = fmt.Sprintf("lead:%d", leadID) // legacy lead-store row: Python's `lead:<id>`
 	}
 
-	var resultValue, resultProvider, resultError, emailConfidence string
+	var resultValue, resultProvider, resultError, emailConfidence, inconclusiveProvider string
 	var resultConfidence float64
 
 	// ── cost-aware ordering + budget ceiling ──
@@ -595,7 +616,8 @@ loop:
 			continue
 		}
 		reserved := rs.pl.paid(name)
-		if !reserved && !rs.pl.knownCost(name) {
+		_, declarative := rs.p.Manifests[name]
+		if !reserved && (!rs.pl.knownCost(name) || (selectedVerification && declarative)) {
 			resultError = "provider_price_unknown"
 			break
 		}
@@ -665,6 +687,17 @@ loop:
 			attempted++
 			success, _ := call.resp["success"].(bool)
 			fields, _ := call.resp["fields"].(map[string]any)
+			if success && selectedVerification {
+				if raw, exists := fields[target]; exists {
+					verdict, _ := raw.(string)
+					if !usableVerificationVerdict(verdict) {
+						resultError = "email_inconclusive: the verification provider gave no clear answer"
+						inconclusiveProvider = name
+						notes = append(notes, attemptNote{Provider: name, Outcome: "miss"})
+						continue
+					}
+				}
+			}
 			if success && len(fields) > 0 {
 				if err := rs.writeBackFields(ctx, lead, fields, target, name); err != nil {
 					return cellOutcome{}, err
@@ -732,7 +765,7 @@ loop:
 		// the queued run's own result would then have to overwrite.
 		return cellOutcome{Err: resultError}, nil
 	}
-	if resultValue == "" && resultError == "contract_conflict" {
+	if resultValue == "" && resultError == "contract_conflict" && !selectedVerification {
 		// A paid cell this job already finished must never be overwritten by a
 		// contract conflict: keep the stored value and log it.
 		if v, ok, err := rs.completeCellValue(ctx, rowID, col.ID); err != nil {
@@ -751,6 +784,18 @@ loop:
 		Provider: resultProvider, Err: resultError, Skipped: skipped}
 	if resultConfidence != 0 {
 		r.Confidence = &resultConfidence
+	}
+	if selectedVerification && r.Has {
+		r.VerificationSelected = true
+		r.Meta = map[string]any{"verify": map[string]any{
+			"status": resultValue, "confidence": resultConfidence,
+			"source": resultProvider, "email": lead["email"],
+		}}
+	} else if selectedVerification {
+		r.VerificationSelected, r.InvalidateIfEmailChanged = true, true
+		r.Meta = map[string]any{"verify": map[string]any{
+			"status": "unknown", "source": inconclusiveProvider, "email": lead["email"],
+		}}
 	}
 	if v := rs.verifyEmailCell(ctx, col, resultValue); v != nil {
 		r.Meta = map[string]any{"verify": v}
@@ -865,7 +910,9 @@ type cellResult struct {
 	Skipped  []skippedProvider
 	Meta     map[string]any // cell metadata (research, verify)
 	// Confidence is the winning provider's confidence (waterfall only; nil = None).
-	Confidence *float64
+	Confidence               *float64
+	VerificationSelected     bool
+	InvalidateIfEmailChanged bool
 	// BroadcastProvider is the provider of the cell_update broadcast when no value was
 	// produced (Python broadcasts result_provider either way); "" = the stored provider.
 	BroadcastProvider string
@@ -877,7 +924,8 @@ type cellResult struct {
 func (rs *runState) commitCell(ctx context.Context, col column, rowID, leadID int64, r cellResult) (cellOutcome, error) {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
 	w := cellWrite{WorkspaceID: ws, WorkbookID: wb, LeadID: int32(leadID), RowID: int32(rowID),
-		ColumnID: col.ID, Skipped: r.Skipped, Meta: r.Meta}
+		ColumnID: col.ID, Skipped: r.Skipped, Meta: r.Meta,
+		VerificationSelected: r.VerificationSelected, InvalidateIfEmailChanged: r.InvalidateIfEmailChanged}
 	// Per-fact provenance (PROVENANCE_TRACKING_ENABLED): a produced, truthy value of a named provider.
 	var prov *Provenance
 	if rs.provenanceOn() && r.Has && r.Provider != "" && r.truthy() {

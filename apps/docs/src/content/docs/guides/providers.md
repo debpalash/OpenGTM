@@ -58,6 +58,14 @@ means unknown, not free. The three verifiers translate the vendor's result
 words to `valid`, `invalid`, `catch_all`, `risky` or `unknown` before they
 are stored.
 
+When an Email Verify column explicitly selects a declarative verifier whose
+per-call price is unknown, the run stops with `provider_price_unknown` before
+calling it.
+An operator can provide a manifest with a positive `cost_per_lookup` estimate
+for their plan through `OPENGTM_CONNECTOR_MANIFESTS_DIR`; see
+[Provider manifests](/guides/provider-manifests/). Vendor billing can differ
+from the estimate.
+
 The `tomba_*`, `neverbounce_verify`, `emailable_verify`, `kickbox_verify`,
 `icypeas_email`, `dropcontact_email`, `bettercontact_*` and
 `thecompaniesapi_company` rows are manifests too. The Tomba ones need two

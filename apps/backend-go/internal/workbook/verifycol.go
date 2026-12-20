@@ -29,6 +29,15 @@ const (
 	reasonNoVerifier    = "no_verifier: no verification is available (SMTP checks are off and no verification provider is configured); use a verification provider key"
 )
 
+func usableVerificationVerdict(status string) bool {
+	switch status {
+	case "valid", "invalid", "catch_all", "risky":
+		return true
+	default:
+		return false
+	}
+}
+
 // unknownVerdictReason says why an "unknown" verdict has no value. A blocked port 25 or an empty verifier chain needs
 // the user to set something up; a timeout or open breaker is an infrastructure error worth a retry; anything else is
 // a mail server that gave no clear answer (greylisting, a rate limit, a policy that hides mailboxes): no data.

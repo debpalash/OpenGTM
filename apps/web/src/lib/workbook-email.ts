@@ -36,11 +36,12 @@ const verdicts = {
   valid: { kind: "verdict", label: "Valid", tone: "success" },
   invalid: { kind: "verdict", label: "Invalid", tone: "danger" },
   catch_all: { kind: "verdict", label: "Catch-all", tone: "warning" },
+  risky: { kind: "verdict", label: "Risky", tone: "warning" },
   unknown: { kind: "verdict", label: "Unknown", tone: "neutral" },
 } as const
 
 function verdictFor(status: unknown) {
-  return status === "valid" || status === "invalid" || status === "catch_all" ? verdicts[status] : verdicts.unknown
+  return status === "valid" || status === "invalid" || status === "catch_all" || status === "risky" ? verdicts[status] : verdicts.unknown
 }
 
 /** Keep the evidence attached to its own cell. A separate verification column
@@ -90,6 +91,7 @@ function reviewCell(kind: EmailKind, columnId: string, row: EmailRow) {
   if (!cell || cell.status !== "complete" || cell.error || !cell.value) return "No result"
   if (cell.verify_status === "invalid") return "Invalid"
   if (cell.verify_status === "catch_all") return "Catch-all"
+  if (cell.verify_status === "risky") return "Guess or risk"
   if (addressSource(cell.email_confidence)) return "Guess or risk"
   if (cell.verify_status == null) return "No verdict"
   if (cell.verify_status !== "valid") return "Unknown verdict"
