@@ -66,6 +66,8 @@ func CheckPersonEnrollment(ctx context.Context, tx pgx.Tx, ws, seq, pid string, 
 		return p, ErrPersonSuppressed
 	}
 	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "spamtrap", "abuse", "do_not_mail":
+		return p, ErrPersonSuppressed
 	case "invalid", "undeliverable", "not_valid":
 		return p, ErrInvalidEmail
 	case "valid", "verified", "deliverable":
