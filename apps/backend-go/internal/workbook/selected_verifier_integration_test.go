@@ -372,3 +372,33 @@ func TestSelectedVerifierUnrecognizedVerdictIsInconclusive(t *testing.T) {
 		t.Fatalf("unrecognized verdict must not fill the cell, got %q", got)
 	}
 }
+
+func TestSelectedNativeVerifierResponses(t *testing.T) {
+	for _, tc := range []struct{ name, confidence, email, want string }{
+		{"abstract_api", "smtp_verified", "", "valid"},
+		{"abstract_api", "verified", "", "risky"},
+		{"abstract_api", "pattern", "", ""},
+		{"mailscout", "smtp_verified", "person@example.com", "valid"},
+		{"mailscout", "pattern", "person@example.com", "catch_all"},
+		{"mailscout", "smtp_verified", "other@example.com", ""},
+	} {
+		t.Run(tc.name+"_"+tc.confidence+"_"+tc.email, func(t *testing.T) {
+			e := setup(t, wsA)
+			selected := fmt.Sprintf(`[{"id":"c_ver","type":"waterfall","name":"Email Verify","target_field":"email_verify","waterfall":[%q]}]`, tc.name)
+			e.seedRows(wsA, "wb-native-verify", selected, `{"email":"person@example.com"}`)
+			s := newSim(t, func(_ string, _ int, w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `{"confidence":%q,"email":%q}`, tc.confidence, tc.email)
+			})
+			body := fmt.Sprintf(`{"name":%q,"capability":"email_verify","default_confidence":0.8,"auth":{"type":"none"},"request":{"method":"POST","url":"http://sim.provider.example/%s","timeout":5},"response":{"mappings":{"email_confidence":"$.confidence","email":"$.email"}}}`, tc.name, tc.name)
+			deps := emailDeps(e, s, (&verifyLog{}).fn("valid"))
+			deps.Manifests = manifestSrv{body: map[string]string{tc.name: body}}
+			claim := e.claim(wsA, payloadFor(wsA, "wb-native-verify", map[string]float64{tc.name: 0.05}, nil))
+			if _, err := workbook.Run(e.ctx, deps, claim); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.str(wsA, `SELECT coalesce(value,'') FROM workbook_enrichments WHERE column_id='c_ver'`); got != tc.want {
+				t.Fatalf("verdict = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

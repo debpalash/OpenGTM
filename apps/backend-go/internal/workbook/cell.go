@@ -688,15 +688,19 @@ loop:
 			success, _ := call.resp["success"].(bool)
 			fields, _ := call.resp["fields"].(map[string]any)
 			if success && selectedVerification {
-				if raw, exists := fields[target]; exists {
-					verdict, _ := raw.(string)
-					if !usableVerificationVerdict(verdict) {
-						resultError = "email_inconclusive: the verification provider gave no clear answer"
-						inconclusiveProvider = name
-						notes = append(notes, attemptNote{Provider: name, Outcome: "miss"})
-						continue
-					}
+				verdict, _ := fields[target].(string)
+				if verdict == "" {
+					email, _ := lead["email"].(string)
+					verdict = selectedNativeVerifierVerdict(name, email, fields)
 				}
+				if !usableVerificationVerdict(verdict) {
+					resultError = "email_inconclusive: the verification provider gave no clear answer"
+					inconclusiveProvider = name
+					notes = append(notes, attemptNote{Provider: name, Outcome: "miss"})
+					continue
+				}
+				// Do not write back a native provider's alternate address or confidence.
+				fields = map[string]any{target: verdict}
 			}
 			if success && len(fields) > 0 {
 				if err := rs.writeBackFields(ctx, lead, fields, target, name); err != nil {

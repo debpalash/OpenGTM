@@ -440,7 +440,7 @@ func leadStr(lead map[string]any, k string) string {
 }
 
 func (r *Runner) mode(ctx context.Context, provider string, in providers.Input) (cacheMode, string, bool) {
-	if provider == "lead_scorer" {
+	if provider == "lead_scorer" || in.Field == "email_verify" {
 		return cacheNone, "", false
 	}
 	if r.d.Pool == nil || in.Operation != "" || in.Field == "" {

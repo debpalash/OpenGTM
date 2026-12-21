@@ -26,3 +26,22 @@ func TestVerifyColumnWithTwoEmailColumnsIsNotGuessed(t *testing.T) {
 		t.Fatal("an ambiguous source must stay unlinked")
 	}
 }
+
+func TestSelectedNativeVerifierVerdict(t *testing.T) {
+	for _, tc := range []struct{ name, confidence, outputEmail, want string }{
+		{"abstract_api", "smtp_verified", "", "valid"},
+		{"abstract_api", "verified", "", "risky"},
+		{"abstract_api", "invalid", "", ""},
+		{"abstract_api", "pattern", "", ""},
+		{"mailscout", "smtp_verified", "person@example.test", "valid"},
+		{"mailscout", "pattern", "person@example.test", "catch_all"},
+		{"mailscout", "smtp_verified", "different@example.test", ""},
+		{"mailscout", "smtp_verified", "", ""},
+		{"other", "smtp_verified", "person@example.test", ""},
+	} {
+		fields := map[string]any{"email_confidence": tc.confidence, "email": tc.outputEmail}
+		if got := selectedNativeVerifierVerdict(tc.name, "person@example.test", fields); got != tc.want {
+			t.Errorf("%s/%s/%s: got %q want %q", tc.name, tc.confidence, tc.outputEmail, got, tc.want)
+		}
+	}
+}
