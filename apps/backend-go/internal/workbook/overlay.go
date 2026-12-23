@@ -123,17 +123,18 @@ func keepValueOnFailure(ctx context.Context, q *gen.Queries, w cellWrite) (kept 
 	if err != nil || n == 0 {
 		return false, err
 	}
-	// The update above locks the cell before inspecting the row overlay.
+	// The update above locks the enrichment. Its metadata also exists for
+	// legacy lead rows, which have no workbook_rows overlay.
 	if w.InvalidateIfEmailChanged {
-		previous, err := q.GetRowOverlayCell(ctx, gen.GetRowOverlayCellParams{
-			ColumnID: w.ColumnID, RowID: w.RowID, WorkbookID: w.WorkbookID, WorkspaceID: w.WorkspaceID,
+		previous, err := q.GetOutputCellClaim(ctx, gen.GetOutputCellClaimParams{
+			ColumnID: w.ColumnID, LeadID: w.LeadID, WorkbookID: w.WorkbookID, WorkspaceID: w.WorkspaceID,
 		})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil {
 			return false, err
 		}
-		var cell map[string]any
-		_ = json.Unmarshal([]byte(previous), &cell)
-		oldEmail, _ := cell["verification_email"].(string)
+		meta, _ := jsonObject([]byte(previous.CellMetadata))
+		oldVerify, _ := meta["verify"].(map[string]any)
+		oldEmail, _ := oldVerify["email"].(string)
 		verify, _ := w.Meta["verify"].(map[string]any)
 		newEmail, _ := verify["email"].(string)
 		if oldEmail == "" || newEmail == "" || oldEmail != newEmail {

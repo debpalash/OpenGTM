@@ -618,10 +618,15 @@ loop:
 			continue
 		}
 		reserved := rs.pl.paid(name)
-		_, declarative := rs.p.Manifests[name]
-		if !reserved && (!rs.pl.knownCost(name) || (selectedVerification && declarative)) {
-			resultError = "provider_price_unknown"
-			break
+		if !reserved {
+			// Synchronous runs get prices from the catalog but have no payload manifests.
+			// Only a known free native verifier can run without a reservation.
+			_, native := providers.Get(name)
+			_, declarative := rs.p.Manifests[name]
+			if !rs.pl.knownCost(name) || (selectedVerification && (declarative || !native)) {
+				resultError = "provider_price_unknown"
+				break
+			}
 		}
 		var call providerCall
 		if reserved {

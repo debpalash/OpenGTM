@@ -3,6 +3,7 @@
 package workbook_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
+	_ "github.com/debpalash/OpenGTM/apps/backend-go/internal/providers/scrape" // register the free native MailScout verifier
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/workbook"
 )
 
@@ -400,5 +403,88 @@ func TestSelectedNativeVerifierResponses(t *testing.T) {
 				t.Fatalf("verdict = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSelectedVerifierSynchronousPricing(t *testing.T) {
+	for _, tc := range []struct {
+		mode, provider string
+		wantCalls      int
+		wantResult     string
+	}{
+		{"cell", "neverbounce_verify", 0, "provider_price_unknown"},
+		{"rows", "neverbounce_verify", 0, "provider_price_unknown"},
+		{"cell", "mailscout", 1, "valid"},
+		{"rows", "mailscout", 1, "valid"},
+	} {
+		t.Run(tc.mode+"/"+tc.provider, func(t *testing.T) {
+			e := setup(t, wsA)
+			const wb = "wb-sync-verify"
+			cols := fmt.Sprintf(`[{"id":"c_ver","type":"waterfall","target_field":"email_verify","waterfall":[%q]}]`, tc.provider)
+			e.seedRows(wsA, wb, cols, `{"email":"person@example.com"}`)
+			row := e.one(wsA, `SELECT id FROM workbook_rows WHERE workbook_id=$1`, wb)
+			d := e.deps(newSim(t, nil), nil)
+			runner := &fakeRunner{fn: func(context.Context, string, providers.Input) (providers.Output, error) {
+				return providers.Output{Extra: obj("email_verify", "valid")}, nil
+			}}
+			d.Runner = runner
+			var err error
+			if tc.mode == "cell" {
+				_, err = workbook.EnrichCell(e.ctx, d, workbook.CellRequest{WorkspaceID: wsA, WorkbookID: wb, RowID: row, ColumnID: "c_ver"})
+			} else {
+				_, err = workbook.RunRows(e.ctx, d, wsA, wb, []string{"c_ver"}, []int32{int32(row)}, 0)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := runner.callCount(); n != tc.wantCalls {
+				t.Fatalf("verifier calls = %d, want %d", n, tc.wantCalls)
+			}
+			if got := e.str(wsA, `SELECT coalesce(value,error) FROM workbook_enrichments WHERE column_id='c_ver'`); got != tc.wantResult {
+				t.Fatalf("verifier result = %q, want %q", got, tc.wantResult)
+			}
+		})
+	}
+}
+
+func TestSelectedVerifierLegacyRetryChecksStoredAddress(t *testing.T) {
+	e := setup(t, wsA)
+	const wb = "wb-legacy-verify"
+	const cols = `[{"id":"c_ver","type":"waterfall","target_field":"email_verify","waterfall":["abstract_api"]}]`
+	e.seed(wsA, wb, cols, 0, 10)
+	var leadID int64
+	e.inWS(wsA, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(e.ctx, `UPDATE workbooks SET source_type='leads_filter' WHERE id=$1`, wb); err != nil {
+			return err
+		}
+		return tx.QueryRow(e.ctx, `INSERT INTO leads (workspace_id,company,website,email)
+		    VALUES ($1,'Legacy Verify','legacy-verify.example.com','person@example.com') RETURNING id`, wsA).Scan(&leadID)
+	})
+	d := e.deps(newSim(t, nil), nil)
+	verdict := "valid"
+	d.Runner = &fakeRunner{fn: func(context.Context, string, providers.Input) (providers.Output, error) {
+		return providers.Output{Extra: obj("email_verify", verdict)}, nil
+	}}
+	req := workbook.CellRequest{WorkspaceID: wsA, WorkbookID: wb, RowID: leadID, ColumnID: "c_ver", Force: true}
+	run := func() {
+		t.Helper()
+		if _, err := workbook.EnrichCell(e.ctx, d, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	verdict = "unknown"
+	run()
+	if got := e.str(wsA, `SELECT status || ':' || coalesce(value,'') || ':' || coalesce(cell_metadata->'last_failed_attempt'->>'status','')
+	    FROM workbook_enrichments WHERE column_id='c_ver'`); got != "complete:valid:error" {
+		t.Fatalf("unchanged address = %q, want previous verdict and failed attempt", got)
+	}
+	e.inWS(wsA, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.ctx, `UPDATE leads SET email='other@example.com' WHERE id=$1`, leadID)
+		return err
+	})
+	run()
+	if got := e.str(wsA, `SELECT status || ':' || coalesce(value,'') FROM workbook_enrichments WHERE column_id='c_ver'`); got != "error:" {
+		t.Fatalf("changed address = %q, want error without a stale verdict", got)
 	}
 }
