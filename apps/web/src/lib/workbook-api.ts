@@ -37,7 +37,8 @@ export interface EnrichmentOverlay {
   error?: string | null
   /** Winning email provider's confidence tag, independent of verification. */
   email_confidence?: string | null
-  verify_status?: "valid" | "invalid" | "catch_all" | "unknown" | null
+  verify_status?: "valid" | "invalid" | "catch_all" | "risky" | "unknown" | null
+  verification_email?: string | null
   provenance?: Provenance | null
   research?: ResearchEvidence | null
   /** Selected providers that never ran for this result, with the reason. */

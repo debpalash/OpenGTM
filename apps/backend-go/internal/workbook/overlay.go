@@ -29,9 +29,11 @@ type cellWrite struct {
 	Skipped                 []skippedProvider
 	// Raw is the non-string Python value kept in the row overlay (the table
 	// column holds its json.dumps text); Meta is cell_metadata (research).
-	Raw    any
-	HasRaw bool
-	Meta   map[string]any
+	Raw                      any
+	HasRaw                   bool
+	Meta                     map[string]any
+	VerificationSelected     bool
+	InvalidateIfEmailChanged bool
 	// Provenance is the per-fact provenance of a produced value (cell_metadata mirror and overlay).
 	Provenance *Provenance
 }
@@ -70,6 +72,9 @@ func (w cellWrite) overlayCell() map[string]any {
 	}
 	if v, ok := w.Meta["verify"].(map[string]any); ok && manifest.PyTruthy(v["status"]) {
 		cell["verify_status"] = v["status"]
+		if email, ok := v["email"].(string); w.VerificationSelected && ok && email != "" {
+			cell["verification_email"] = email
+		}
 	}
 	if confidence, ok := w.Meta["email_confidence"].(string); ok {
 		cell["email_confidence"] = confidence
@@ -117,6 +122,24 @@ func keepValueOnFailure(ctx context.Context, q *gen.Queries, w cellWrite) (kept 
 		WorkspaceID: w.WorkspaceID, LeadID: w.LeadID, ColumnID: w.ColumnID})
 	if err != nil || n == 0 {
 		return false, err
+	}
+	// The update above locks the enrichment. Its metadata also exists for
+	// legacy lead rows, which have no workbook_rows overlay.
+	if w.InvalidateIfEmailChanged {
+		previous, err := q.GetOutputCellClaim(ctx, gen.GetOutputCellClaimParams{
+			ColumnID: w.ColumnID, LeadID: w.LeadID, WorkbookID: w.WorkbookID, WorkspaceID: w.WorkspaceID,
+		})
+		if err != nil {
+			return false, err
+		}
+		meta, _ := jsonObject([]byte(previous.CellMetadata))
+		oldVerify, _ := meta["verify"].(map[string]any)
+		oldEmail, _ := oldVerify["email"].(string)
+		verify, _ := w.Meta["verify"].(map[string]any)
+		newEmail, _ := verify["email"].(string)
+		if oldEmail == "" || newEmail == "" || oldEmail != newEmail {
+			return false, nil
+		}
 	}
 	return true, q.NoteFailedAttemptOverlay(ctx, gen.NoteFailedAttemptOverlayParams{Attempt: raw, ColumnID: w.ColumnID,
 		RowID: w.RowID, WorkbookID: w.WorkbookID, WorkspaceID: w.WorkspaceID})

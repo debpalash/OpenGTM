@@ -192,6 +192,11 @@ func (mailScout) Enrich(ctx context.Context, _ *http.Client, _ func() (string, e
 	if r.CatchAll {
 		return ok(in, 0.5, "email", email, "email_confidence", "pattern"), nil
 	}
+	// Verification concerns the requested address, even if a different
+	// address could be found for the same person. A nil result is inconclusive.
+	if in.Field == "email_verify" && r.Deliverable != nil && !*r.Deliverable {
+		return ok(in, 0.9, "email_verify", "invalid"), nil
+	}
 	person, website := ls(in.Lead, "contact_person"), ls(in.Lead, "website")
 	if r.Deliverable != nil && !*r.Deliverable && person != "" && website != "" {
 		if domain := domainFromURL(website); domain != "" {

@@ -7,6 +7,13 @@ const verify = { id: "verify_email", type: "enrichment", target_field: "email_ve
 const address = "info@example.test"
 const found = { value: address, status: "complete", provider: "ddg_email" } as const
 
+test("risky verifier results are shown and excluded from exports", () => {
+  const risky = { status: "complete", value: "risky", verify_status: "risky" } as const
+  expect(workbookEmailResult(verify, row(found, risky))?.label).toBe("Risky")
+  const checked = { ...found, email_confidence: "verified", verify_status: "risky" } as const
+  expect(reviewWorkbookEmails(email, [{ index: 0, original: row(checked) }]).csv()).toBeNull()
+})
+
 function row(find_email: EnrichmentOverlay, verify_email?: EnrichmentOverlay) {
   return { lead: {}, enrichments: verify_email ? { find_email, verify_email } : { find_email } }
 }

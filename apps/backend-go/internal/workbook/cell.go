@@ -360,10 +360,16 @@ func providerInputs(lead map[string]any) map[string]any {
 	return out
 }
 
-// operationInputs is the `inputs` of the spend operation contract: for a
-// declarative provider only the manifest-readable fields of the raw row, for
-// any other provider the whole hydrated row (Python _operation_contract).
-func (rs *runState) operationInputs(name string, lead map[string]any) map[string]any {
+// operationInputs builds the spend contract from the raw row for declarative
+// providers and selected verifiers, and the hydrated row for other providers.
+func (rs *runState) operationInputs(name string, lead map[string]any, col column) map[string]any {
+	if _, explicit := col.explicitChain(); col.isVerifyColumn() && explicit {
+		// On resume the hydrated row also contains the previous verdict. Only
+		// the address being checked should override the stored inputs.
+		inputs := providerInputs(lead)
+		inputs["email"] = lead["email"]
+		return inputs
+	}
 	if _, declarative := rs.p.Manifests[name]; declarative {
 		return providerInputs(lead)
 	}
@@ -381,12 +387,13 @@ func (rs *runState) operationInputs(name string, lead map[string]any) map[string
 // for declarative providers (enrichment.declarative_operation_contract).
 func (rs *runState) buildReservation(name string, lead map[string]any, col column, rowIdentity string, exposure, cellLimit int64) spend.Reservation {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
+	inputs := rs.operationInputs(name, lead, col)
 	return spend.Reservation{
 		WorkspaceID: ws, WorkbookID: wb, RunID: rs.spendRunID(), RowIdentity: rowIdentity,
 		ColumnID: col.ID, Provider: name, AttemptKey: spend.AttemptKey(ws, wb, rs.spendJobID(), rowIdentity, col.ID, name),
 		ExposureMicroUSD: exposure, CellLimitMicroUSD: cellLimit,
 		CostBasis: map[string]any{"kind": "catalog_estimate", "provider": name},
-		Operation: map[string]any{"inputs": rs.operationInputs(name, lead), "column": col.cfg},
+		Operation: map[string]any{"inputs": inputs, "column": col.cfg},
 	}
 }
 
@@ -491,10 +498,26 @@ func (rs *runState) persistCellFailure(ctx context.Context, col column, rowID, l
 func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col column, rowID, leadID int64) (cellOutcome, error) {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
 	target := col.target()
-	if col.isVerifyColumn() && rs.deps.Verify != nil {
+	configured, explicit := col.explicitChain()
+	selectedVerification := col.isVerifyColumn() && explicit
+	if col.isVerifyColumn() && rs.deps.Verify != nil && !explicit {
 		return rs.verifyColumn(ctx, lead, col, rowID, leadID)
 	}
-	configured, explicit := col.explicitChain()
+	if selectedVerification {
+		email := rs.verifyInput(lead, col)
+		if email == "" {
+			return rs.commitCell(ctx, col, rowID, leadID, cellResult{
+				Err: reasonNoEmailToVerify, VerificationSelected: true, InvalidateIfEmailChanged: true,
+				Meta: map[string]any{"verify": map[string]any{"status": "unknown", "email": ""}},
+			})
+		}
+		providerInput := make(map[string]any, len(lead))
+		for key, value := range lead {
+			providerInput[key] = value
+		}
+		providerInput["email"] = email
+		lead = providerInput
+	}
 	chain := configured
 	if !explicit {
 		chain = append([]string(nil), defaultWaterfalls[target]...)
@@ -505,7 +528,7 @@ func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col colu
 		rowIdentity = fmt.Sprintf("lead:%d", leadID) // legacy lead-store row: Python's `lead:<id>`
 	}
 
-	var resultValue, resultProvider, resultError, emailConfidence string
+	var resultValue, resultProvider, resultError, emailConfidence, inconclusiveProvider string
 	var resultConfidence float64
 
 	// ── cost-aware ordering + budget ceiling ──
@@ -595,9 +618,15 @@ loop:
 			continue
 		}
 		reserved := rs.pl.paid(name)
-		if !reserved && !rs.pl.knownCost(name) {
-			resultError = "provider_price_unknown"
-			break
+		if !reserved {
+			// Synchronous runs get prices from the catalog but have no payload manifests.
+			// Only a known free native verifier can run without a reservation.
+			_, native := providers.Get(name)
+			_, declarative := rs.p.Manifests[name]
+			if !rs.pl.knownCost(name) || (selectedVerification && (declarative || !native)) {
+				resultError = "provider_price_unknown"
+				break
+			}
 		}
 		var call providerCall
 		if reserved {
@@ -665,6 +694,23 @@ loop:
 			attempted++
 			success, _ := call.resp["success"].(bool)
 			fields, _ := call.resp["fields"].(map[string]any)
+			perr, _ := call.resp["error"].(string)
+			// MailScout reports an inconclusive SMTP reply without returning any fields.
+			unknownSMTP := name == "mailscout" && perr == "smtp_unverified" && len(fields) == 0
+			if selectedVerification && (success || unknownSMTP) {
+				verdict, _ := fields[target].(string)
+				if verdict == "" {
+					email, _ := lead["email"].(string)
+					verdict = selectedNativeVerifierVerdict(name, email, fields)
+				}
+				if !usableVerificationVerdict(verdict) {
+					inconclusiveProvider = name
+					notes = append(notes, attemptNote{Provider: name, Outcome: "miss"})
+					continue
+				}
+				// Do not write back a native provider's alternate address or confidence.
+				fields = map[string]any{target: verdict}
+			}
 			if success && len(fields) > 0 {
 				if err := rs.writeBackFields(ctx, lead, fields, target, name); err != nil {
 					return cellOutcome{}, err
@@ -686,7 +732,7 @@ loop:
 			if resultValue != "" {
 				break loop // waterfall: stop at first success
 			}
-			if perr, _ := call.resp["error"].(string); perr != "" && perr != "no_data" {
+			if perr != "" && perr != "no_data" {
 				notes = append(notes, attemptNote{Provider: name, Outcome: "error", Error: truncRunes(perr, 120)})
 				if c := classifyProviderError(perr); c != "" {
 					causes[c] = append(causes[c], name)
@@ -732,7 +778,7 @@ loop:
 		// the queued run's own result would then have to overwrite.
 		return cellOutcome{Err: resultError}, nil
 	}
-	if resultValue == "" && resultError == "contract_conflict" {
+	if resultValue == "" && resultError == "contract_conflict" && !selectedVerification {
 		// A paid cell this job already finished must never be overwritten by a
 		// contract conflict: keep the stored value and log it.
 		if v, ok, err := rs.completeCellValue(ctx, rowID, col.ID); err != nil {
@@ -745,12 +791,26 @@ loop:
 	if resultValue == "" && (resultError == "" || resultError == "no_data") {
 		if reason := emptyCellReason(notes); reason != "" {
 			resultError = truncRunes(reason, maxErrorRunes)
+		} else if inconclusiveProvider != "" {
+			resultError = "email_inconclusive: the verification provider gave no clear answer"
 		}
 	}
 	r := cellResult{Has: resultValue != "", Value: resultValue,
 		Provider: resultProvider, Err: resultError, Skipped: skipped}
 	if resultConfidence != 0 {
 		r.Confidence = &resultConfidence
+	}
+	if selectedVerification && r.Has {
+		r.VerificationSelected = true
+		r.Meta = map[string]any{"verify": map[string]any{
+			"status": resultValue, "confidence": resultConfidence,
+			"source": resultProvider, "email": lead["email"],
+		}}
+	} else if selectedVerification {
+		r.VerificationSelected, r.InvalidateIfEmailChanged = true, true
+		r.Meta = map[string]any{"verify": map[string]any{
+			"status": "unknown", "source": inconclusiveProvider, "email": lead["email"],
+		}}
 	}
 	if v := rs.verifyEmailCell(ctx, col, resultValue); v != nil {
 		r.Meta = map[string]any{"verify": v}
@@ -865,7 +925,9 @@ type cellResult struct {
 	Skipped  []skippedProvider
 	Meta     map[string]any // cell metadata (research, verify)
 	// Confidence is the winning provider's confidence (waterfall only; nil = None).
-	Confidence *float64
+	Confidence               *float64
+	VerificationSelected     bool
+	InvalidateIfEmailChanged bool
 	// BroadcastProvider is the provider of the cell_update broadcast when no value was
 	// produced (Python broadcasts result_provider either way); "" = the stored provider.
 	BroadcastProvider string
@@ -877,7 +939,8 @@ type cellResult struct {
 func (rs *runState) commitCell(ctx context.Context, col column, rowID, leadID int64, r cellResult) (cellOutcome, error) {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
 	w := cellWrite{WorkspaceID: ws, WorkbookID: wb, LeadID: int32(leadID), RowID: int32(rowID),
-		ColumnID: col.ID, Skipped: r.Skipped, Meta: r.Meta}
+		ColumnID: col.ID, Skipped: r.Skipped, Meta: r.Meta,
+		VerificationSelected: r.VerificationSelected, InvalidateIfEmailChanged: r.InvalidateIfEmailChanged}
 	// Per-fact provenance (PROVENANCE_TRACKING_ENABLED): a produced, truthy value of a named provider.
 	var prov *Provenance
 	if rs.provenanceOn() && r.Has && r.Provider != "" && r.truthy() {

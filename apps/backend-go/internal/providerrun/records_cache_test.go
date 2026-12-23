@@ -49,3 +49,15 @@ func TestCompanyEnrichCacheUsesEmailAndResearchCriteria(t *testing.T) {
 		}
 	}
 }
+
+func TestEmailVerifierDoesNotUseGenericEnrichmentCache(t *testing.T) {
+	r := Runner{d: Deps{Pool: &pgxpool.Pool{}}}
+	for _, provider := range []string{"first", "second", "reacher"} {
+		for _, email := range []string{"one@example.test", "two@example.test"} {
+			in := providers.Input{Field: "email_verify", Lead: map[string]any{"company": "Example", "website": "example.test", "email": email}}
+			if mode, _, ok := r.mode(context.Background(), provider, in); ok || mode != cacheNone {
+				t.Errorf("%s for %s used generic cache", provider, email)
+			}
+		}
+	}
+}

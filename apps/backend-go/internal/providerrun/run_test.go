@@ -446,3 +446,31 @@ func TestSettingsLookupErrorFailsClosed(t *testing.T) {
 		t.Fatal("a settings lookup failure must be returned, never treated as unconfigured")
 	}
 }
+
+func TestEmailVerifyDoesNotReuseAnotherAddressOrProvider(t *testing.T) {
+	first, second := uniq("t18_verify_a"), uniq("t18_verify_b")
+	var firstCalls, secondCalls atomic.Int32
+	providers.Register(&fakeProv{first, func(_ context.Context, _ *http.Client, _ func() (string, error), in providers.Input) (providers.Output, error) {
+		firstCalls.Add(1)
+		email, _ := in.Lead["email"].(string)
+		if email == "one@example.test" {
+			return okOut("email_verify", "unknown", 0.1), nil
+		}
+		return okOut("email_verify", "invalid", 0.9), nil
+	}})
+	providers.Register(&fakeProv{second, func(_ context.Context, _ *http.Client, _ func() (string, error), _ providers.Input) (providers.Output, error) {
+		secondCalls.Add(1)
+		return okOut("email_verify", "valid", 0.9), nil
+	}})
+	h := newHarness(t, nil)
+	for _, tc := range []struct{ provider, email, want string }{{first, "one@example.test", "unknown"}, {second, "one@example.test", "valid"}, {first, "two@example.test", "invalid"}} {
+		in := providers.Input{Field: "email_verify", Lead: map[string]any{"company": "Example", "website": "example.test", "email": tc.email}}
+		out, err := h.r.Run(context.Background(), "ws1", tc.provider, in, time.Second)
+		if err != nil || out.Value != tc.want {
+			t.Fatalf("%s %s: got %+v, %v; want %s", tc.provider, tc.email, out, err, tc.want)
+		}
+	}
+	if firstCalls.Load() != 2 || secondCalls.Load() != 1 {
+		t.Fatalf("provider calls first=%d second=%d", firstCalls.Load(), secondCalls.Load())
+	}
+}

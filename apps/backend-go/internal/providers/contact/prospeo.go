@@ -40,6 +40,12 @@ func prospeoResponse(ctx context.Context, c *http.Client, r providers.Req, k str
 func (prospeo) run(ctx context.Context, c *http.Client, k string, in providers.Input) (providers.Output, error) {
 	hdr := [2]string{"Authorization", "Bearer " + k}
 
+	// A successful finder can return a different address without a verdict.
+	// Verification must check the requested address, even on a complete lead.
+	if in.Field == "email_verify" {
+		return prospeoVerify(ctx, c, k, hdr, in)
+	}
+
 	// Strategy 1: LinkedIn URL -> email.
 	if li := lead(in, "linkedin_url"); li != "" && hasSub(li, "linkedin.com") {
 		data, ok, err := prospeoResponse(ctx, c, jsonReq(prospeoBase+"/linkedin-email-finder", jo{{"url", li}}, hdr), k)
@@ -100,18 +106,26 @@ func (prospeo) run(ctx context.Context, c *http.Client, k string, in providers.I
 	}
 
 	// Strategy 3: verify the existing email.
+	return prospeoVerify(ctx, c, k, hdr, in)
+}
+
+func prospeoVerify(ctx context.Context, c *http.Client, k string, hdr [2]string, in providers.Input) (providers.Output, error) {
 	if existing := lead(in, "email"); existing != "" && hasSub(existing, "@") {
 		data, ok, err := prospeoResponse(ctx, c, jsonReq(prospeoBase+"/email-verifier", jo{{"email", existing}}, hdr), k)
 		if err != nil {
 			return providers.Output{}, err
 		}
 		if ok {
-			valid, err := providers.PyGet(data, "is_valid", false)
+			valid, err := providers.PyGet(data, "is_valid", nil)
 			if err != nil {
 				return providers.Output{}, err
 			}
 			f := newFields()
 			f.Set("email", existing)
+			if _, ok := valid.(bool); in.Field == "email_verify" && !ok {
+				f.Set("email_verify", "unknown")
+				return success(in, f, 0), nil
+			}
 			if providers.Truthy(valid) {
 				f.Set("email_verify", "valid")
 				return success(in, f, 0.95), nil
@@ -119,6 +133,9 @@ func (prospeo) run(ctx context.Context, c *http.Client, k string, in providers.I
 			f.Set("email_verify", "invalid")
 			return success(in, f, 0.3), nil
 		}
+	}
+	if in.Field == "email_verify" {
+		return fail("Unable to verify the requested email"), nil
 	}
 	return fail("No LinkedIn URL, domain+name, or email available"), nil
 }

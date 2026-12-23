@@ -150,7 +150,9 @@ func (rs *runState) runBody(ctx context.Context, started *bool) (Result, error) 
 			if err := rs.checkPyColumn(col); err != nil {
 				return Result{}, err
 			}
-			if rs.legacy && (col.Type == "enrichment" || col.Type == "waterfall") && !(col.isVerifyColumn() && rs.deps.Verify != nil) {
+			_, explicit := col.explicitChain()
+			usesCascade := col.isVerifyColumn() && rs.deps.Verify != nil && !explicit
+			if rs.legacy && (col.Type == "enrichment" || col.Type == "waterfall") && !usesCascade {
 				if err := checkProviders(col, p); err != nil {
 					return Result{}, err
 				}
