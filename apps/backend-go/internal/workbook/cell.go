@@ -694,14 +694,16 @@ loop:
 			attempted++
 			success, _ := call.resp["success"].(bool)
 			fields, _ := call.resp["fields"].(map[string]any)
-			if success && selectedVerification {
+			perr, _ := call.resp["error"].(string)
+			// MailScout reports an inconclusive SMTP reply without returning any fields.
+			unknownSMTP := name == "mailscout" && perr == "smtp_unverified" && len(fields) == 0
+			if selectedVerification && (success || unknownSMTP) {
 				verdict, _ := fields[target].(string)
 				if verdict == "" {
 					email, _ := lead["email"].(string)
 					verdict = selectedNativeVerifierVerdict(name, email, fields)
 				}
 				if !usableVerificationVerdict(verdict) {
-					resultError = "email_inconclusive: the verification provider gave no clear answer"
 					inconclusiveProvider = name
 					notes = append(notes, attemptNote{Provider: name, Outcome: "miss"})
 					continue
@@ -730,7 +732,7 @@ loop:
 			if resultValue != "" {
 				break loop // waterfall: stop at first success
 			}
-			if perr, _ := call.resp["error"].(string); perr != "" && perr != "no_data" {
+			if perr != "" && perr != "no_data" {
 				notes = append(notes, attemptNote{Provider: name, Outcome: "error", Error: truncRunes(perr, 120)})
 				if c := classifyProviderError(perr); c != "" {
 					causes[c] = append(causes[c], name)
@@ -789,6 +791,8 @@ loop:
 	if resultValue == "" && (resultError == "" || resultError == "no_data") {
 		if reason := emptyCellReason(notes); reason != "" {
 			resultError = truncRunes(reason, maxErrorRunes)
+		} else if inconclusiveProvider != "" {
+			resultError = "email_inconclusive: the verification provider gave no clear answer"
 		}
 	}
 	r := cellResult{Has: resultValue != "", Value: resultValue,

@@ -488,3 +488,57 @@ func TestSelectedVerifierLegacyRetryChecksStoredAddress(t *testing.T) {
 		t.Fatalf("changed address = %q, want error without a stale verdict", got)
 	}
 }
+
+func TestSelectedMailScoutInconclusive(t *testing.T) {
+	for _, tc := range []struct {
+		name, firstError, next, want string
+		retries, calls               int
+	}{
+		{"no retry for no data", "smtp_unverified", "", "email_inconclusive", 1, 1},
+		{"retry a real error", "SMTP connection failed", "", "provider_error", 1, 2},
+		{"try next verifier", "smtp_unverified", "valid", "valid", 0, 2},
+		{"retain paid verifier failure", "smtp_unverified", "error", "accounting_uncertain", 0, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := setup(t, wsA)
+			const wb = "wb-inconclusive-smtp"
+			chain := []string{"mailscout"}
+			if tc.next != "" {
+				chain = append(chain, "abstract_api")
+			}
+			order, _ := json.Marshal(chain)
+			cols := fmt.Sprintf(`[{"id":"c_ver","type":"waterfall","target_field":"email_verify","waterfall":%s}]`, order)
+			e.seedRows(wsA, wb, cols, `{"email":"person@example.com"}`)
+			d := e.deps(newSim(t, nil), nil)
+			runner := &fakeRunner{fn: func(_ context.Context, name string, _ providers.Input) (providers.Output, error) {
+				if name == "mailscout" {
+					return providers.Output{Error: tc.firstError}, nil
+				}
+				if tc.next == "error" {
+					return providers.Output{Error: "AbstractAPI error: 500"}, nil
+				}
+				return providers.Output{Extra: obj("email_confidence", "smtp_verified")}, nil
+			}}
+			d.Runner = runner
+			claim := e.claim(wsA, payloadNoManifests(wsA, wb, nil, map[string]any{"retry_passes": tc.retries}))
+			res, err := workbook.Run(e.ctx, d, claim)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := runner.callCount(); n != tc.calls {
+				t.Errorf("verifier calls = %d, want %d", n, tc.calls)
+			}
+			if got := e.str(wsA, `SELECT coalesce(value,split_part(error,':',1)) FROM workbook_enrichments WHERE column_id='c_ver'`); got != tc.want {
+				t.Errorf("verification result = %q, want %q", got, tc.want)
+			}
+			if tc.want == "email_inconclusive" {
+				if res.NoData != 1 || res.Errors != 0 || res.Completed != 0 {
+					t.Errorf("result %+v, want one no-data cell", res)
+				}
+				if got := e.str(wsA, `SELECT cell_metadata->'verify'->>'source' FROM workbook_enrichments WHERE column_id='c_ver'`); got != "mailscout" {
+					t.Errorf("inconclusive verifier = %q, want mailscout", got)
+				}
+			}
+		})
+	}
+}
