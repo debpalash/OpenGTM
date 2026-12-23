@@ -360,10 +360,16 @@ func providerInputs(lead map[string]any) map[string]any {
 	return out
 }
 
-// operationInputs is the `inputs` of the spend operation contract: for a
-// declarative provider only the manifest-readable fields of the raw row, for
-// any other provider the whole hydrated row (Python _operation_contract).
-func (rs *runState) operationInputs(name string, lead map[string]any) map[string]any {
+// operationInputs builds the spend contract from the raw row for declarative
+// providers and selected verifiers, and the hydrated row for other providers.
+func (rs *runState) operationInputs(name string, lead map[string]any, col column) map[string]any {
+	if _, explicit := col.explicitChain(); col.isVerifyColumn() && explicit {
+		// On resume the hydrated row also contains the previous verdict. Only
+		// the address being checked should override the stored inputs.
+		inputs := providerInputs(lead)
+		inputs["email"] = lead["email"]
+		return inputs
+	}
 	if _, declarative := rs.p.Manifests[name]; declarative {
 		return providerInputs(lead)
 	}
@@ -381,11 +387,7 @@ func (rs *runState) operationInputs(name string, lead map[string]any) map[string
 // for declarative providers (enrichment.declarative_operation_contract).
 func (rs *runState) buildReservation(name string, lead map[string]any, col column, rowIdentity string, exposure, cellLimit int64) spend.Reservation {
 	ws, wb := rs.p.WorkspaceID, rs.p.WorkbookID
-	inputs := rs.operationInputs(name, lead)
-	_, explicit := col.explicitChain()
-	if col.isVerifyColumn() && explicit {
-		inputs["email"] = lead["email"]
-	}
+	inputs := rs.operationInputs(name, lead, col)
 	return spend.Reservation{
 		WorkspaceID: ws, WorkbookID: wb, RunID: rs.spendRunID(), RowIdentity: rowIdentity,
 		ColumnID: col.ID, Provider: name, AttemptKey: spend.AttemptKey(ws, wb, rs.spendJobID(), rowIdentity, col.ID, name),

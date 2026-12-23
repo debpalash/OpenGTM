@@ -108,3 +108,27 @@ func TestProviderCallOptions(t *testing.T) {
 		t.Errorf("mailscout verified %v, want 2 patterns", mail.picked)
 	}
 }
+
+func TestMailScoutVerificationOnlyRejectsDefiniteFailures(t *testing.T) {
+	t.Cleanup(func() { Configure(Deps{}) })
+	in := providers.Input{Lead: map[string]any{"email": "first@example.com"}, Field: "email_verify"}
+	mail := &optMail{}
+	Configure(Deps{Mail: mail})
+	out, err := (mailScout{}).Enrich(t.Context(), nil, nil, in)
+	if err != nil || out.Error != "" || out.Value != "invalid" {
+		t.Fatalf("email-only rejection: output = %+v, error = %v", out, err)
+	}
+
+	in.Lead["contact_person"] = "First Last"
+	in.Lead["website"] = "example.com"
+	out, err = (mailScout{}).Enrich(t.Context(), nil, nil, in)
+	if err != nil || out.Error != "" || out.Value != "invalid" || len(mail.picked) != 0 {
+		t.Fatalf("verification must not search for replacements: output = %+v, error = %v, searches = %v", out, err, mail.picked)
+	}
+
+	Configure(Deps{Mail: &fakeWorld{}})
+	out, err = (mailScout{}).Enrich(t.Context(), nil, nil, in)
+	if err != nil || out.Error != "smtp_unverified" || out.Value != nil {
+		t.Fatalf("inconclusive check: output = %+v, error = %v", out, err)
+	}
+}
