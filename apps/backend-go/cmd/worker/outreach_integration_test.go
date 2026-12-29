@@ -117,7 +117,7 @@ func newOutEnv(t *testing.T, cfg config.Config, noCaps bool) *outEnv {
 		_, _ = pool.Exec(ctx, `DELETE FROM jobs`)
 		_, _ = pool.Exec(ctx, `DELETE FROM outreach_inbound_schedules WHERE workspace_id=$1`, wsOut)
 		_ = tenancy.InWorkspace(ctx, pool, wsOut, func(tx pgx.Tx) error {
-			for _, q := range []string{"outreach_sends", "outreach_enrollments", "outreach_sequences", "outreach_suppressions", "credit_ledger_entries", "workspace_credits"} {
+			for _, q := range []string{"send_approvals", "outreach_sends", "outreach_enrollments", "outreach_sequences", "outreach_suppressions", "credit_ledger_entries", "workspace_credits"} {
 				_, _ = tx.Exec(ctx, "DELETE FROM "+q+" WHERE workspace_id=$1", wsOut)
 			}
 			return nil
@@ -145,6 +145,15 @@ func (e *outEnv) seedSend(t *testing.T) string {
 		}
 		_, err := tx.Exec(e.ctx, `INSERT INTO outreach_enrollments (id,workspace_id,sequence_id,lead_id,to_email_snapshot,current_step,status,next_send_at,sent_count,soft_bounce_count,error)
 		  VALUES (1,$1,'seq-1',1,'ann@example.com',0,'pending',now() AT TIME ZONE 'UTC',0,0,'')`, wsOut)
+		if err != nil {
+			return err
+		}
+		// a human approved this send (the worker refuses a send without an approval)
+		if err := outreachsend.RequestEnrollmentApproval(e.ctx, tx, wsOut, 1); err != nil {
+			return err
+		}
+		_, err = tx.Exec(e.ctx, `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now()
+		  WHERE workspace_id=$1 AND enrollment_id=1`, wsOut)
 		return err
 	}); err != nil {
 		t.Fatal(err)

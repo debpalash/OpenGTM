@@ -108,7 +108,7 @@ func owner(t *testing.T) *pgxpool.Pool {
 
 var resetTables = []string{"jobs", "audience_schedules", "audiences", "retention_schedules", "retention_policies",
 	"playbook_schedules", "research_playbooks", "outreach_schedules", "outreach_inbound_schedules", "outreach_sequences",
-	"outreach_enrollments", "outreach_sends"}
+	"outreach_enrollments", "outreach_sends", "send_approvals"}
 
 // seed runs stmts as the table owner (RLS and FKs off), after emptying every table the bootstraps touch.
 func seed(t *testing.T, own *pgxpool.Pool, stmts ...[]any) {
@@ -520,6 +520,18 @@ func TestBootstrapsMatchPythonRecordings(t *testing.T) {
 	pool := testpg.NewAppPool(t, 16)
 	own := owner(t)
 	ctx := context.Background()
+	// The recordings predate the send gate: Python enqueued every due send. The gate now files each send for human
+	// approval; this test-only trigger stands in for a reviewer approving each request as it is filed, so the
+	// recorded job rows still replay. The gate itself is covered in internal/outreachsend.
+	if _, err := own.Exec(ctx, `CREATE OR REPLACE FUNCTION schedboot_approve_all() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+		IF NEW.status = 'pending' THEN NEW.status := 'approved'; NEW.approval_method := 'human'; NEW.decided_by_user_id := 1; NEW.decided_at := now(); END IF;
+		RETURN NEW; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := own.Exec(ctx, `CREATE TRIGGER schedboot_approve_all BEFORE INSERT ON send_approvals FOR EACH ROW EXECUTE FUNCTION schedboot_approve_all()`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = own.Exec(ctx, `DROP TRIGGER IF EXISTS schedboot_approve_all ON send_approvals`) })
 	for _, cfgName := range []string{"python", "go_cohort_wsA", "python_no_imap", "python_flags_off"} {
 		for _, sc := range scenarios() {
 			rec, ok := vec[cfgName].Cases[sc.key]

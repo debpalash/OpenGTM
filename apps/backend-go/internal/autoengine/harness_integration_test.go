@@ -70,7 +70,7 @@ func (e *env) clean() {
 	_, _ = e.pool.Exec(e.ctx, `DELETE FROM jobs`)
 	for _, ws := range []string{ws1, ws2} {
 		_ = tenancy.InWorkspace(e.ctx, e.pool, ws, func(tx pgx.Tx) error {
-			for _, q := range []string{`DELETE FROM trigger_action_results`, `DELETE FROM trigger_runs`,
+			for _, q := range []string{`DELETE FROM send_approvals`, `DELETE FROM trigger_action_results`, `DELETE FROM trigger_runs`,
 				`DELETE FROM trigger_cap_reservations`, `DELETE FROM credit_ledger_entries`, `DELETE FROM workspace_credits`,
 				`DELETE FROM workbook_activity`, `DELETE FROM workbook_rows`, `DELETE FROM workbooks`,
 				`DELETE FROM scheduled_triggers`, `DELETE FROM triggers`} {

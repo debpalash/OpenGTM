@@ -59,7 +59,7 @@ func loClean(t *testing.T, ctx context.Context, d Deps) {
 	t.Helper()
 	fn := func() {
 		_ = tenancy.InWorkspace(ctx, d.Pool, loWS, func(tx pgx.Tx) error {
-			for _, tbl := range []string{"outreach_sends", "outreach_enrollments", "outreach_suppressions", "outreach_sequences"} {
+			for _, tbl := range []string{"send_approvals", "outreach_sends", "outreach_enrollments", "outreach_suppressions", "outreach_sequences"} {
 				_, _ = tx.Exec(ctx, `DELETE FROM `+tbl)
 			}
 			_, err := tx.Exec(ctx, `DELETE FROM jobs WHERE type='send' AND workspace_id=$1`, loWS)
@@ -81,6 +81,31 @@ func loSeq(t *testing.T, ctx context.Context, d Deps) string {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// approvePending approves every pending send approval of ws, as a human reviewer would.
+func approvePending(t *testing.T, ctx context.Context, d Deps, ws string) {
+	t.Helper()
+	err := tenancy.InWorkspace(ctx, d.Pool, ws, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now() WHERE status='pending'`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// execApproved runs the action, approves what it filed for approval, and runs it again: the
+// legacy send_email vectors predate the approval gate and describe what happens once approved.
+func execApproved(t *testing.T, ctx context.Context, d Deps, ws string, action map[string]any, wb, wbRow string, leadID *int64, lead map[string]any, cols []Column, idem string) Result {
+	t.Helper()
+	first := Execute(ctx, d, ws, action, wb, wbRow, leadID, lead, cols, idem)
+	approvePending(t, ctx, d, ws)
+	second := Execute(ctx, d, ws, action, wb, wbRow, leadID, lead, cols, idem)
+	if first.Status == "skipped" && first.SkipReason == "approval_pending" {
+		return second
+	}
+	return first
 }
 
 func loIn(t *testing.T, ctx context.Context, d Deps, fn func(tx pgx.Tx) error) {
@@ -121,7 +146,7 @@ func TestLegacyOutreachVectors(t *testing.T) {
 				idem = strings.ReplaceAll(*v.Idem, "trig:ws-1:", "trig:"+loWS+":") // the engine's key carries its own workspace
 			}
 			for i, o := range v.Outcomes {
-				got := Execute(ctx, d, loWS, action, "wb", "1", v.LeadID, v.Lead, nil, idem)
+				got := execApproved(t, ctx, d, loWS, action, "wb", "1", v.LeadID, v.Lead, nil, idem)
 				if o.Raised != nil { // Python raised: Go answers a failed result instead
 					if got.Status != "failed" {
 						t.Fatalf("run %d: want failed for a Python exception, got %+v", i, got)
@@ -253,7 +278,7 @@ func TestLegacyOutreachSuppressedNeverQueued(t *testing.T) {
 	})
 	lead := map[string]any{"email": " A@X.com "}
 	for name, cfg := range map[string]map[string]any{"standalone": {}, "sequence": {"sequence_id": seq}} {
-		got := Execute(ctx, d, loWS, map[string]any{"type": "send_email", "config": cfg}, "wb", "1", ptr(7), lead, nil, "k-"+name)
+		got := execApproved(t, ctx, d, loWS, map[string]any{"type": "send_email", "config": cfg}, "wb", "1", ptr(7), lead, nil, "k-"+name)
 		if got.Status != "skipped" || got.SkipReason != "suppressed" {
 			t.Fatalf("%s: %+v", name, got)
 		}
@@ -275,7 +300,7 @@ func TestLegacyOutreachLeadlessKeysDiffer(t *testing.T) {
 	d := Deps{Pool: testpg.NewAppPool(t, 8)}
 	loClean(t, ctx, d)
 	for _, e := range []string{"a@x.com", "b@x.com"} {
-		r := Execute(ctx, d, loWS, map[string]any{"type": "send_email", "config": map[string]any{}}, "wb", "1", nil, map[string]any{"email": e}, nil, "")
+		r := execApproved(t, ctx, d, loWS, map[string]any{"type": "send_email", "config": map[string]any{}}, "wb", "1", nil, map[string]any{"email": e}, nil, "")
 		if r.Summary != "send enqueued" {
 			t.Fatalf("%s: %+v", e, r)
 		}
@@ -298,10 +323,15 @@ func TestLegacySendEmailAtMostOnce(t *testing.T) {
 		_, err := outreachstore.InsertInFlight(ctx, tx, outreachstore.SendIn{WorkspaceID: loWS, ToEmail: "a@x.com", IdempotencyKey: "act:" + loWS + ":k-inflight"})
 		return err
 	})
-	if r := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "k-inflight"); r.Status != "success" || r.Summary != "already queued/sent" {
+	if r := execApproved(t, ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "k-inflight"); r.Status != "success" || r.Summary != "already queued/sent" {
 		t.Fatalf("in_flight replay: %+v", r)
 	}
 
+	// the first call files the approval request and enqueues nothing; a human approves; then the race
+	if r := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "k-race"); r.Status != "skipped" || r.SkipReason != "approval_pending" {
+		t.Fatalf("unapproved send: %+v", r)
+	}
+	approvePending(t, ctx, d, loWS)
 	var wg sync.WaitGroup
 	sums := make(chan string, 12)
 	for i := 0; i < 12; i++ {
@@ -350,7 +380,7 @@ func TestLegacyOutreachRefusesEnrollmentWithoutLeadID(t *testing.T) {
 	for _, typ := range []string{"sequencer", "send_email"} {
 		for _, e := range []string{"a@x.com", "b@x.com"} {
 			act := map[string]any{"type": typ, "config": map[string]any{"sequence_id": seq}}
-			r := Execute(ctx, d, loWS, act, "wb", "1", nil, map[string]any{"email": e, "name": e}, nil, "")
+			r := execApproved(t, ctx, d, loWS, act, "wb", "1", nil, map[string]any{"email": e, "name": e}, nil, "")
 			if r.Status != "failed" || !strings.Contains(r.Error, "lead") {
 				t.Fatalf("%s %s: %+v, want failed naming the missing lead id", typ, e, r)
 			}
@@ -373,7 +403,7 @@ func TestLegacyOutreachNeverReusesEnrollmentOfAnotherEmail(t *testing.T) {
 	})
 	for _, typ := range []string{"sequencer", "send_email"} {
 		act := map[string]any{"type": typ, "config": map[string]any{"sequence_id": seq}}
-		r := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), map[string]any{"email": "b@x.com"}, nil, "")
+		r := execApproved(t, ctx, d, loWS, act, "wb", "1", ptr(7), map[string]any{"email": "b@x.com"}, nil, "")
 		if r.Status != "failed" || !strings.Contains(r.Error, "email") {
 			t.Fatalf("%s: %+v, want failed (stored email differs)", typ, r)
 		}
@@ -383,7 +413,7 @@ func TestLegacyOutreachNeverReusesEnrollmentOfAnotherEmail(t *testing.T) {
 	}
 	// same email (any case) still reuses it
 	act := map[string]any{"type": "send_email", "config": map[string]any{"sequence_id": seq}}
-	if r := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), map[string]any{"email": "A@X.com"}, nil, ""); r.Status != "success" {
+	if r := execApproved(t, ctx, d, loWS, act, "wb", "1", ptr(7), map[string]any{"email": "A@X.com"}, nil, ""); r.Status != "success" {
 		t.Fatalf("matching email: %+v", r)
 	}
 }
@@ -407,13 +437,13 @@ func TestLegacySendEmailKeyIsScopedToWorkspace(t *testing.T) {
 	t.Cleanup(clean2)
 	act := map[string]any{"type": "send_email", "config": map[string]any{"subject": "s", "body_html": "b"}}
 	lead := map[string]any{"email": "a@x.com"}
-	r1 := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "shared-key")
-	r2 := Execute(ctx, d, loWS2, act, "wb", "1", ptr(7), lead, nil, "shared-key")
+	r1 := execApproved(t, ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "shared-key")
+	r2 := execApproved(t, ctx, d, loWS2, act, "wb", "1", ptr(7), lead, nil, "shared-key")
 	if r1.Summary != "send enqueued" || r2.Summary != "send enqueued" {
 		t.Fatalf("same key in two workspaces: %+v / %+v (want both enqueued)", r1, r2)
 	}
 	// the same workspace still dedupes
-	if r := Execute(ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "shared-key"); r.Summary != "already queued/sent" {
+	if r := execApproved(t, ctx, d, loWS, act, "wb", "1", ptr(7), lead, nil, "shared-key"); r.Summary != "already queued/sent" {
 		t.Fatalf("repeat in one workspace: %+v", r)
 	}
 	var n1, n2 int

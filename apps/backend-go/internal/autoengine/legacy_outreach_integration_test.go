@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachsend"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachstore"
 )
 
@@ -20,7 +21,7 @@ func (e *env) legacySeq() string {
 	})
 	e.t.Cleanup(func() {
 		e.inWS(ws1, func(tx pgx.Tx) error {
-			for _, q := range []string{`DELETE FROM outreach_sends`, `DELETE FROM outreach_enrollments`, `DELETE FROM outreach_suppressions`, `DELETE FROM outreach_sequences`} {
+			for _, q := range []string{`DELETE FROM send_approvals`, `DELETE FROM outreach_sends`, `DELETE FROM outreach_enrollments`, `DELETE FROM outreach_suppressions`, `DELETE FROM outreach_sequences`} {
 				_, _ = tx.Exec(e.ctx, q)
 			}
 			return nil
@@ -61,26 +62,46 @@ func TestLegacyOutreachActionsRunInGo(t *testing.T) {
 	if ex, _ := e.job(c.ID); ex == "python" {
 		t.Fatal("job moved to python")
 	}
-	var ok, skipped int
+	var ok, skipped, pending int
 	for _, r := range e.results(ws1) {
 		switch r.Status {
 		case "success":
 			ok++
 		case "skipped":
 			skipped++
-			if r.Skip == nil || *r.Skip != "no_email" {
+			if r.Skip == nil || (*r.Skip != "no_email" && *r.Skip != "approval_pending") {
 				t.Fatalf("skip %+v", r)
+			}
+			if *r.Skip == "approval_pending" {
+				pending++
 			}
 		default:
 			t.Fatalf("%+v", r)
 		}
 	}
-	// 2 rows with an email x 2 actions succeed; the row without one skips both
-	if ok != 4 || skipped != 2 {
-		t.Fatalf("ok %d skipped %d", ok, skipped)
+	// 2 rows with an email: the sequencer enrols them (2 successes); send_email only files a pending human
+	// approval (2 skips with approval_pending); the row without an email skips both actions.
+	if ok != 2 || skipped != 4 || pending != 2 {
+		t.Fatalf("ok %d skipped %d pending %d", ok, skipped, pending)
 	}
+	if enr, jobs := e.legacyCounts(); enr != 2 || jobs != 0 {
+		t.Fatalf("enrollments %d send jobs %d (a send job needs a human approval first)", enr, jobs)
+	}
+	// a human approves both requests; approval is what enqueues the send jobs
+	e.inWS(ws1, func(tx pgx.Tx) error {
+		list, err := outreachsend.ListApprovals(e.ctx, tx, ws1, "pending", 50)
+		if err != nil {
+			return err
+		}
+		for _, a := range list {
+			if _, err := outreachsend.Decide(e.ctx, tx, ws1, a.ID, 1, "admin", true, ""); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if enr, jobs := e.legacyCounts(); enr != 2 || jobs != 2 {
-		t.Fatalf("enrollments %d send jobs %d", enr, jobs)
+		t.Fatalf("after approval: enrollments %d send jobs %d", enr, jobs)
 	}
 }
 

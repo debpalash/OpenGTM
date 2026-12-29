@@ -1053,6 +1053,28 @@ type ScrapeHistory struct {
 	CreatedAt  pgtype.Text
 }
 
+type SendApproval struct {
+	ID              int64
+	WorkspaceID     string
+	IdempotencyKey  string
+	SequenceID      pgtype.Text
+	EnrollmentID    pgtype.Int4
+	LeadID          pgtype.Int4
+	StepNumber      pgtype.Int4
+	ToEmail         string
+	Kind            string
+	Status          string
+	ApprovalMethod  pgtype.Text
+	DecidedByUserID pgtype.Int4
+	DecidedAt       pgtype.Timestamptz
+	DecisionNote    string
+	BlockReason     string
+	Jurisdiction    []byte
+	Payload         []byte
+	ContentHash     string
+	CreatedAt       pgtype.Timestamptz
+}
+
 type Signal struct {
 	ID              string
 	WorkspaceID     string

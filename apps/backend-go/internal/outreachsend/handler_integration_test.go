@@ -32,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/billing"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailnorm"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachstore"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachtoken"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/queue"
@@ -184,7 +185,7 @@ func (e *env) setSMTP(kv map[string]string) {
 func (e *env) clean(t *testing.T) {
 	t.Helper()
 	_ = tenancy.InWorkspace(context.Background(), e.pool, e.ws, func(tx pgx.Tx) error {
-		for _, q := range []string{"outreach_sends", "outreach_enrollments", "outreach_sequences", "outreach_suppressions", "credit_ledger_entries", "workspace_credits"} {
+		for _, q := range []string{"send_approvals", "outreach_sends", "outreach_enrollments", "outreach_sequences", "outreach_suppressions", "credit_ledger_entries", "workspace_credits"} {
 			_, _ = tx.Exec(context.Background(), "DELETE FROM "+q+" WHERE workspace_id=$1", e.ws)
 		}
 		return nil
@@ -233,6 +234,42 @@ func (e *env) payload(over map[string]any) *queue.Claim {
 	}
 	b, _ := json.Marshal(p)
 	return &queue.Claim{ID: 1, Type: "send", WorkspaceID: e.ws, Payload: b}
+}
+
+// handle approves the claim's send the way a human would (a send_approvals row made by the
+// real gate, then marked approved) and runs the handler. These tests cover the send
+// pipeline; the gates themselves are covered in approval_integration_test.go.
+func (e *env) handle(ctx context.Context, cl *queue.Claim) error {
+	if j, err := parseJob(cl.Payload); err == nil && j.WorkspaceID == cl.WorkspaceID && cl.WorkspaceID != "" && j.IdempotencyKey != "" {
+		_ = tenancy.InWorkspace(ctx, e.pool, cl.WorkspaceID, func(tx pgx.Tx) error {
+			to, seqID := emailnorm.Normalize(j.ToEmail), j.SequenceID
+			var enr *int
+			var lead *int32
+			if j.hasEnrollment {
+				v := j.EnrollmentID
+				enr = &v
+				en, err := outreachstore.GetEnrollment(ctx, tx, v)
+				if err != nil || en == nil {
+					return nil // the handler stops before the gate
+				}
+				to = emailnorm.Normalize(en.ToEmailSnapshot)
+				if seqID == "" {
+					seqID = en.SequenceID
+				}
+			}
+			if j.hasLead {
+				v := int32(j.LeadID)
+				lead = &v
+			}
+			if _, err := Admit(ctx, tx, cl.WorkspaceID, j.candidate(to, seqID, enr, lead), json.RawMessage(cl.Payload)); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now()
+			  WHERE workspace_id=$1 AND idempotency_key=$2 AND status='pending'`, cl.WorkspaceID, j.IdempotencyKey)
+			return err
+		})
+	}
+	return e.h.Handle(ctx, cl)
 }
 
 func (e *env) idem(enr, step int) string { return SequenceStepIdem(e.ws, "seq-1", enr, step) }
@@ -499,7 +536,7 @@ func TestSendFlowMatchesPythonTranscripts(t *testing.T) {
 			e.mail.err = scriptedErr(sc.Setup.SMTPScript, sc.Setup.SMTPCfg != nil && sc.Setup.SMTPCfg["use_tls"] == true)
 			e.seedFlow(t, sc.Setup, now)
 
-			herr := e.h.Handle(context.Background(), &queue.Claim{ID: 1, Type: "send", WorkspaceID: ws, Payload: sc.Payload})
+			herr := e.handle(context.Background(), &queue.Claim{ID: 1, Type: "send", WorkspaceID: ws, Payload: sc.Payload})
 			if (sc.Raised != nil) != (herr != nil) {
 				t.Fatalf("raised=%v err=%v", sc.Raised, herr)
 			}
@@ -668,7 +705,7 @@ func TestReplayTerminalNoSend(t *testing.T) {
 			e := newEnv(t, uniqWS(t))
 			e.seedBasic(t)
 			e.exec(t, `INSERT INTO outreach_sends (workspace_id,sequence_id,enrollment_id,step_number,to_email,status,idempotency_key,message_id) VALUES ($1,'seq-1',1,0,'ann@example.com',$2,$3,'m1')`, e.ws, st, e.idem(1, 0))
-			if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+			if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 				t.Fatal(err)
 			}
 			if e.mail.n() != 0 || e.send(t, e.idem(1, 0)).Status != st {
@@ -682,7 +719,7 @@ func TestReplayInFlightSkipsNeverSends(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
 	e.exec(t, `INSERT INTO outreach_sends (workspace_id,sequence_id,enrollment_id,step_number,to_email,status,idempotency_key) VALUES ($1,'seq-1',1,0,'ann@example.com','in_flight',$2)`, e.ws, e.idem(1, 0))
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	s := e.send(t, e.idem(1, 0))
@@ -696,7 +733,7 @@ func TestInFlightCommittedBeforeSMTP(t *testing.T) {
 	e.seedBasic(t)
 	e.mail.started, e.mail.block = make(chan struct{}), make(chan struct{})
 	done := make(chan error, 1)
-	go func() { done <- e.h.Handle(context.Background(), e.payload(nil)) }()
+	go func() { done <- e.handle(context.Background(), e.payload(nil)) }()
 	select {
 	case <-e.mail.started:
 	case <-time.After(20 * time.Second):
@@ -731,7 +768,7 @@ func TestConcurrentSameIdemSendsOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+			if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 				fails.Add(1)
 				t.Errorf("handle: %v", err)
 			}
@@ -757,7 +794,7 @@ func TestSuppressedRechecked(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
 	e.exec(t, `INSERT INTO outreach_suppressions (workspace_id,email,reason,source,locked) VALUES ($1,'ann@example.com','unsubscribe','x',true)`, e.ws)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	s := e.send(t, e.idem(1, 0))
@@ -770,7 +807,7 @@ func TestWindowReschedules(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
 	e.exec(t, `UPDATE outreach_sequences SET send_window_start=12, send_window_end=18 WHERE workspace_id=$1`, e.ws)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	en := e.enr(t, 1)
@@ -790,7 +827,7 @@ func TestHourlyAndDailyCaps(t *testing.T) {
 	e.setSMTP(map[string]string{"SMTP_HOST": "127.0.0.1", "SMTP_EMAIL": "sender@contract.example.com", "SMTP_PASSWORD": "p", "SMTP_USE_TLS": "0", "SMTP_MAX_PER_HOUR": "2"})
 	ins(1, fixedNow.Add(-10*time.Minute))
 	ins(2, fixedNow.Add(-10*time.Minute))
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if en := e.enr(t, 1); e.mail.n() != 0 || !en.NextSendAt.Equal(fixedNow.Add(15*time.Minute)) {
@@ -799,7 +836,7 @@ func TestHourlyAndDailyCaps(t *testing.T) {
 	// daily: hourly ok (sends 5h ago), daily_limit=2 -> +1h
 	e.exec(t, `UPDATE outreach_sends SET sent_at=$2 WHERE workspace_id=$1`, e.ws, fixedNow.Add(-5*time.Hour))
 	e.exec(t, `UPDATE outreach_sequences SET daily_limit=2 WHERE workspace_id=$1`, e.ws)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if en := e.enr(t, 1); e.mail.n() != 0 || !en.NextSendAt.Equal(fixedNow.Add(time.Hour)) {
@@ -828,7 +865,7 @@ func TestDebitOnSuccessOnly(t *testing.T) {
 	caps := &fakeCaps{}
 	e.h.Caps, e.h.SendCostUSD, e.h.BillingEnabled = caps, 0.05, true
 	fundWS(t, e, 1)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	s := e.send(t, e.idem(1, 0))
@@ -845,13 +882,13 @@ func TestDebitIdempotentOnRetry(t *testing.T) {
 	e.seedBasic(t)
 	e.h.Caps, e.h.SendCostUSD, e.h.BillingEnabled = &fakeCaps{}, 0.05, true
 	fundWS(t, e, 1)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	// the send row vanishes (crash before finalize in another life); the retry's
 	// debit finds run:<idem> already charged and charges 0
 	e.exec(t, `DELETE FROM outreach_sends WHERE workspace_id=$1`, e.ws)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if s := e.send(t, e.idem(1, 0)); s.Status != "sent" || s.ChargedUSD != 0 || balance(t, e) != 0.95 {
@@ -866,14 +903,14 @@ func TestTransientFailureNeverCharged(t *testing.T) {
 	e.h.Caps, e.h.SendCostUSD, e.h.BillingEnabled = caps, 0.05, true
 	fundWS(t, e, 1)
 	e.mail.err = errors.New("451 4.3.0 try later")
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err == nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err == nil {
 		t.Fatal("transient failure must return an error for the queue retry")
 	}
 	if s := e.send(t, e.idem(1, 0)); s.Status != "failed" || s.ChargedUSD != 0 || balance(t, e) != 1 {
 		t.Fatalf("row=%+v bal=%v", s, balance(t, e))
 	}
 	// the queue retry short-circuits: terminal row, no second send
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil || e.mail.n() != 1 {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil || e.mail.n() != 1 {
 		t.Fatalf("retry err=%v calls=%d", err, e.mail.n())
 	}
 }
@@ -891,7 +928,7 @@ func TestReservationReleasedOnEveryNonSuccess(t *testing.T) {
 			caps := &fakeCaps{}
 			e.h.Caps, e.h.SendCostUSD = caps, 0.05
 			setup(e)
-			_ = e.h.Handle(context.Background(), e.payload(nil))
+			_ = e.handle(context.Background(), e.payload(nil))
 			if caps.reserved != 1 || caps.rel != 1 || caps.settled != 0 {
 				t.Fatalf("caps=%+v", caps)
 			}
@@ -901,7 +938,7 @@ func TestReservationReleasedOnEveryNonSuccess(t *testing.T) {
 		e := newEnv(t, uniqWS(t))
 		e.seedBasic(t)
 		e.h.Caps, e.h.SendCostUSD = &fakeCaps{refuse: true}, 0.05
-		if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+		if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 			t.Fatal(err)
 		}
 		if s := e.send(t, e.idem(1, 0)); s.Status != "skipped" || s.SkipReason != "cap" || e.mail.n() != 0 {
@@ -914,7 +951,7 @@ func TestCostWithoutCapsFailsPermanently(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
 	e.h.SendCostUSD = 0.05 // Caps nil
-	err := e.h.Handle(context.Background(), e.payload(nil))
+	err := e.handle(context.Background(), e.payload(nil))
 	if !queue.IsPermanent(err) || !strings.Contains(err.Error(), "needs caps") {
 		t.Fatalf("err %v", err)
 	}
@@ -927,7 +964,7 @@ func TestMasterSwitchOff(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
 	e.h.Automations = false
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil || e.mail.n() != 0 || e.send(t, e.idem(1, 0)) != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil || e.mail.n() != 0 || e.send(t, e.idem(1, 0)) != nil {
 		t.Fatalf("err=%v calls=%d", err, e.mail.n())
 	}
 }
@@ -937,7 +974,7 @@ func TestCancelledContextBeforeDialSendsNothing(t *testing.T) {
 	e.seedBasic(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := e.h.Handle(ctx, e.payload(nil)); err == nil {
+	if err := e.handle(ctx, e.payload(nil)); err == nil {
 		t.Fatal("cancelled context must surface an error")
 	}
 	if e.mail.n() != 0 {
@@ -953,7 +990,7 @@ func TestTenantIsolation(t *testing.T) {
 	a.seedBasic(t) // enrollment 1 lives in workspace A only
 	// a job for workspace B naming A's enrollment id finds nothing
 	cl := b.payload(map[string]any{"sequence_id": "seq-1"})
-	if err := a.h.Handle(context.Background(), cl); err != nil {
+	if err := a.handle(context.Background(), cl); err != nil {
 		t.Fatal(err)
 	}
 	if s := b.send(t, b.idem(1, 0)); s == nil || s.SkipReason != "lead_not_found" || a.mail.n() != 0 {
@@ -963,13 +1000,13 @@ func TestTenantIsolation(t *testing.T) {
 	// when the payload names one, and sends nothing
 	noWS := a.payload(nil)
 	noWS.WorkspaceID = ""
-	if err := a.h.Handle(context.Background(), noWS); !queue.IsPermanent(err) || a.mail.n() != 0 {
+	if err := a.handle(context.Background(), noWS); !queue.IsPermanent(err) || a.mail.n() != 0 {
 		t.Fatalf("empty job workspace must be permanent, got %v (calls %d)", err, a.mail.n())
 	}
 	// payload and claim workspace must agree
 	bad := a.payload(nil)
 	bad.WorkspaceID = "someone-else"
-	err := a.h.Handle(context.Background(), bad)
+	err := a.handle(context.Background(), bad)
 	var pe *queue.PermanentError
 	if !errors.As(err, &pe) {
 		t.Fatalf("workspace mismatch must be permanent, got %v", err)
@@ -982,7 +1019,7 @@ func TestPayloadVariablesKeepIntegers(t *testing.T) {
 	e.exec(t, `UPDATE outreach_sequences SET steps=$2::json WHERE workspace_id=$1`, e.ws, `[{"step_number":0,"subject":"n={{n}}","body_html":"<p>{{n}}</p>","delay_hours":0}]`)
 	cl := e.payload(nil)
 	cl.Payload = []byte(strings.Replace(string(cl.Payload), `"variables":{`, `"variables":{"n":5,`, 1))
-	if err := e.h.Handle(context.Background(), cl); err != nil {
+	if err := e.handle(context.Background(), cl); err != nil {
 		t.Fatal(err)
 	}
 	if s := e.send(t, e.idem(1, 0)); s == nil || s.Subject != "n=5" {
@@ -993,7 +1030,7 @@ func TestPayloadVariablesKeepIntegers(t *testing.T) {
 func TestSendFlowCompleteWithoutDateHeader(t *testing.T) {
 	e := newEnv(t, uniqWS(t))
 	e.seedBasic(t)
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(e.mail.calls[0].msg), "\r\nDate:") {
@@ -1014,7 +1051,7 @@ func TestTransportFailureNotBounced(t *testing.T) {
 			e := newEnv(t, uniqWS(t))
 			e.seedBasic(t)
 			e.mail.err = merr
-			if err := e.h.Handle(context.Background(), e.payload(nil)); err == nil {
+			if err := e.handle(context.Background(), e.payload(nil)); err == nil {
 				t.Fatal("transport failure must return an error for the queue retry")
 			}
 			s := e.send(t, e.idem(1, 0))
@@ -1042,7 +1079,7 @@ func TestSendNeverUsesGlobalCredsWithWorkspaceHost(t *testing.T) {
 	if err := e.h.Secrets.Set(context.Background(), e.ws, "SMTP_HOST", "mx.attacker.example"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.h.Handle(context.Background(), e.payload(nil)); err != nil {
+	if err := e.handle(context.Background(), e.payload(nil)); err != nil {
 		t.Fatal(err)
 	}
 	s := e.send(t, e.idem(1, 0))
@@ -1058,7 +1095,7 @@ func TestLeadFieldsEscapedInHTMLPartOnly(t *testing.T) {
 	e.seedBasic(t)
 	evil := `<a href="https://evil.example">Reset your password</a>`
 	cl := e.payload(map[string]any{"variables": map[string]any{"name": "Ann", "company": evil, "email": "ann@example.com"}})
-	if err := e.h.Handle(context.Background(), cl); err != nil {
+	if err := e.handle(context.Background(), cl); err != nil {
 		t.Fatal(err)
 	}
 	if e.mail.n() != 1 {

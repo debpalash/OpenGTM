@@ -273,6 +273,14 @@ token holds the capability: `create_lead`, `update_lead`, `enroll_leads`,
 `create_workbook`, `create_automation`, `send_email`, `delete_lead`,
 `delete_workbook`. All accept an `idempotency_key`.
 
+### Sending is never autonomous
+
+`enroll_leads` and `send_email` cannot send mail by themselves. They create
+pending approvals that a person approves in OpenGTM, and recipients in Germany
+and Austria are blocked outright. `send_email` returns `status: skipped` with
+`skip_reason: approval_pending` (or `jurisdiction_blocked`). See
+[Human approval and the Germany/Austria block](/guides/outreach/#human-approval-and-the-germanyaustria-block).
+
 ## The write gate
 
 Six checks stand between a write tool call and a database row:

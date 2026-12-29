@@ -121,6 +121,14 @@ func TestCanonicalAudienceMonitoringOutreachAndDelivery(t *testing.T) {
 		if created || id != id2 {
 			t.Fatal("repeat person enrollment duplicated")
 		}
+		// the send gate: due, but nothing is enqueued until a human approves it
+		if queued, e := outreachsend.EnqueueDue(ctx, tx, ws, seq.ID, 100, "go"); e != nil || queued != 0 {
+			t.Fatalf("an unapproved send was enqueued: %d %v", queued, e)
+		}
+		if _, e = tx.Exec(ctx, `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now()
+		  WHERE workspace_id=$1 AND status='pending'`, ws); e != nil {
+			return e
+		}
 		queued, e := outreachsend.EnqueueDue(ctx, tx, ws, seq.ID, 100, "go")
 		if e != nil {
 			return e
