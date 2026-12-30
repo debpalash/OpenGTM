@@ -15,9 +15,31 @@
   <a href="https://youtu.be/eWu3FDSttCQ"><b>▶ Watch teaser on YouTube</b></a> ·
   <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow-teaser.mp4">Teaser MP4 · 24s</a> ·
   <a href="https://raw.githubusercontent.com/debpalash/OpenGTM/main/docs/assets/opengtm-afterglow.mp4"><b>Full demo · 60s</b></a> ·
-  <a href="#self-host-with-docker">Self-host</a>　 · 　
+  <a href="#install-with-an-agent">Agent setup</a> · <a href="#self-host-with-docker">Self-host</a> ·
   <a href="apps/native/README.md#downloads">Desktop &amp; mobile</a>
 </p>
+
+## Install with an agent
+
+Paste this into **Claude Code, Codex or another local coding agent** with Git and Docker running.
+
+```text
+Install the OpenGTM skill from https://github.com/debpalash/OpenGTM/tree/main/skills/opengtm
+Use it to set up OpenGTM locally or connect my existing workspace, then list my workbooks.
+```
+
+You enter credentials privately. [See the skill](skills/opengtm/SKILL.md) · [MCP setup](apps/docs/src/content/docs/integrations/mcp.md)
+
+<details>
+<summary>Install just the skill from your terminal</summary>
+
+```sh
+npx -y skills add debpalash/OpenGTM --skill opengtm -y
+```
+
+In Claude Code, try `/opengtm Find Acme and show its sources`.
+
+</details>
 
 ## From a list to a campaign
 
