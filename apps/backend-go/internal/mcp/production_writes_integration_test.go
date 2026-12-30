@@ -73,7 +73,7 @@ func newPWEnv(t *testing.T, mut func(*Config, *WriteAdapters)) *pwEnv {
 	t.Cleanup(func() {
 		for _, ws := range []string{w.ws, e.other} {
 			_ = w.d.RunInWorkspace(ctx, ws, func(tx pgx.Tx) error {
-				for _, q := range []string{`DELETE FROM jobs`, `DELETE FROM outreach_enrollments`, `DELETE FROM outreach_suppressions`,
+				for _, q := range []string{`DELETE FROM jobs`, `DELETE FROM send_approvals`, `DELETE FROM outreach_enrollments`, `DELETE FROM outreach_suppressions`,
 					`DELETE FROM outreach_sequences`, `DELETE FROM triggers`, `DELETE FROM leads`, `DELETE FROM mcp_audit_log`,
 					`DELETE FROM trigger_cap_reservations`} {
 					_, _ = tx.Exec(ctx, q+` WHERE workspace_id=$1`, ws)
@@ -106,6 +106,36 @@ func (e *pwEnv) one(t *testing.T, ws, q string, dst ...any) {
 		return tx.QueryRow(context.Background(), q, ws).Scan(dst...)
 	}); err != nil {
 		t.Fatalf("%s: %v", q, err)
+	}
+}
+
+// approve marks every pending send approval of the workspace approved, as a human reviewer would.
+func (e *pwEnv) approve(t *testing.T) {
+	t.Helper()
+	if err := e.d.RunInWorkspace(context.Background(), e.ws, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now() WHERE workspace_id=$1 AND status='pending'`, e.ws)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// decide approves every pending send approval through the real approval path, which enqueues the send.
+func (e *pwEnv) decide(t *testing.T) {
+	t.Helper()
+	if err := e.d.RunInWorkspace(context.Background(), e.ws, func(tx pgx.Tx) error {
+		list, err := outreachsend.ListApprovals(context.Background(), tx, e.ws, "pending", 50)
+		if err != nil {
+			return err
+		}
+		for _, a := range list {
+			if _, err := outreachsend.Decide(context.Background(), tx, e.ws, a.ID, 1, "admin", true, ""); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -153,6 +183,10 @@ func TestProdEnrollLeads(t *testing.T) {
 	e.one(t, e.ws, `SELECT consent_source, to_email_snapshot, consent_at IS NOT NULL FROM outreach_enrollments WHERE workspace_id=$1`, &src, &snap, &consent)
 	if src != "mcp_enroll" || snap != "info@acme.example.com" || !consent {
 		t.Fatalf("enrollment %q %q consent_at=%v", src, snap, consent)
+	}
+	// Enrolment never sends: it files a pending approval for the first step and no job exists.
+	if n := e.n(t, `SELECT count(*) FROM send_approvals WHERE workspace_id=$1 AND status='pending'`); n != 1 || len(e.sendJobs(t)) != 0 {
+		t.Fatalf("enrolment must create one pending approval and no send job: approvals=%d jobs=%d", n, len(e.sendJobs(t)))
 	}
 	again := e.call("enroll_leads", Args{"sequence_id": e.seq, "lead_ids": []any{float64(e.leads["Acme"])}})
 	if !strings.Contains(again, `"reason": "already_enrolled"`) || !strings.HasPrefix(again, `{"enrolled": 0`) {
@@ -208,6 +242,13 @@ func TestProdSendEmailEnqueuesOneGoSendJob(t *testing.T) {
 	e := newPWEnv(t, nil)
 	lead := float64(e.leads["Acme"])
 	args := Args{"lead_id": lead, "subject": "Hello", "body_html": "<p>hi</p>"}
+	if got := e.call("send_email", args); got != `{"status": "skipped", "summary": "awaiting human approval", "skip_reason": "approval_pending"}` {
+		t.Fatal(got)
+	}
+	if len(e.sendJobs(t)) != 0 {
+		t.Fatal("a send was queued without human approval")
+	}
+	e.approve(t)
 	if got := e.call("send_email", args); got != `{"status": "success", "summary": "send enqueued"}` {
 		t.Fatal(got)
 	}
@@ -240,11 +281,12 @@ func TestProdSendEmailEnqueuesOneGoSendJob(t *testing.T) {
 
 func TestProdSendEmailSequenceStepUsesStepKey(t *testing.T) {
 	e := newPWEnv(t, nil)
-	got := e.call("send_email", Args{"lead_id": float64(e.leads["Globex"]), "sequence_id": e.seq, "step_number": float64(1),
-		"subject": "Step", "body_html": "b", "idempotency_key": "k-1"})
-	if got != `{"status": "success", "summary": "send enqueued"}` {
+	args := Args{"lead_id": float64(e.leads["Globex"]), "sequence_id": e.seq, "step_number": float64(1),
+		"subject": "Step", "body_html": "b", "idempotency_key": "k-1"}
+	if got := e.call("send_email", args); got != `{"status": "skipped", "summary": "awaiting human approval", "skip_reason": "approval_pending"}` {
 		t.Fatal(got)
 	}
+	e.decide(t) // a human approves in the queue; approval enqueues the stored send
 	var eid int
 	var src string
 	e.one(t, e.ws, `SELECT id, consent_source FROM outreach_enrollments WHERE workspace_id=$1`, &eid, &src)
@@ -430,10 +472,11 @@ func TestProdSendEmailCallerKeyIsWorkspaceScoped(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got := e.call("send_email", Args{"lead_id": float64(e.leads["Acme"]), "subject": "s", "idempotency_key": "k-x"})
-	if got != `{"status": "success", "summary": "send enqueued"}` {
+	args := Args{"lead_id": float64(e.leads["Acme"]), "subject": "s", "idempotency_key": "k-x"}
+	if got := e.call("send_email", args); got != `{"status": "skipped", "summary": "awaiting human approval", "skip_reason": "approval_pending"}` {
 		t.Fatal(got)
 	}
+	e.decide(t)
 	if jobs := e.sendJobs(t); len(jobs) != 1 || jobs[0].FireKey != "mcp:"+e.ws+":k-x" {
 		t.Fatalf("jobs %+v", jobs)
 	}

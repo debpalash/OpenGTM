@@ -233,9 +233,12 @@ func QueueSend(ctx context.Context, tx pgx.Tx, ws string, r SendRequest) (Result
 		}
 	}
 	job.IdempotencyKey = key
-	queued, err := enqueueIfAbsent(ctx, tx, ws, job)
+	queued, held, err := enqueueIfAbsent(ctx, tx, ws, job)
 	if err != nil {
 		return Result{}, err
+	}
+	if held != nil {
+		return heldResult(*held), nil
 	}
 	if queued {
 		return Result{Status: "success", Summary: "send enqueued"}, nil
@@ -264,24 +267,66 @@ func existingEnrollment(ctx context.Context, tx pgx.Tx, ws, seq string, leadID i
 
 // enqueueIfAbsent is _enqueue_if_absent (outreachsend.EnqueueSend with a payload
 // that can carry null ids).
-func enqueueIfAbsent(ctx context.Context, tx pgx.Tx, ws string, job sendJob) (bool, error) {
+func enqueueIfAbsent(ctx context.Context, tx pgx.Tx, ws string, job sendJob) (bool, *outreachsend.Decision, error) {
 	var pending bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE type='send' AND status IN ('pending','processing')
 	   AND workspace_id = $2 AND payload->>'idempotency_key' = $1)`, job.IdempotencyKey, ws).Scan(&pending); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if pending {
-		return false, nil
+		return false, nil, nil
 	}
 	existing, err := outreachstore.GetSendByIdem(ctx, tx, ws, job.IdempotencyKey)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if existing != nil {
-		return false, nil
+		return false, nil, nil
+	}
+	// The gates (jurisdiction, human approval): nothing is enqueued without an approved row.
+	cand := outreachsend.Candidate{Key: job.IdempotencyKey, ToEmail: job.ToEmail, StepNumber: job.StepNumber,
+		Subject: strOrEmpty(job.Subject), BodyHTML: strOrEmpty(job.BodyHTML), Variables: job.Variables}
+	if job.SequenceID != nil {
+		cand.SequenceID = *job.SequenceID
+	}
+	if job.EnrollmentID != nil {
+		v := *job.EnrollmentID
+		cand.EnrollmentID = &v
+	}
+	if job.LeadID != nil {
+		v := int(*job.LeadID)
+		cand.LeadID = &v
+	}
+	dec, err := outreachsend.Admit(ctx, tx, ws, cand, job)
+	if err != nil {
+		return false, nil, err
+	}
+	if !dec.Allow {
+		return false, &dec, nil
 	}
 	_, created, err := queue.EnqueueOnce(ctx, tx, "send", ws, job, job.IdempotencyKey, "go")
-	return created, err
+	return created, nil, err
+}
+
+// heldResult is the answer for a send the gates stopped: nothing was enqueued, and a
+// pending approval or a jurisdiction block says why.
+func heldResult(d outreachsend.Decision) Result {
+	reason := "approval_pending"
+	switch d.Status {
+	case outreachsend.ApprovalBlocked:
+		reason = "jurisdiction_blocked"
+	case outreachsend.ApprovalRejected:
+		reason = "approval_rejected"
+	}
+	return Result{Status: "skipped", SkipReason: reason, Summary: d.Reason}
+}
+
+// strOrEmpty renders a payload field that is a string or nil.
+func strOrEmpty(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
 }
 
 func now(d Deps) time.Time {

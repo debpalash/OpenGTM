@@ -58,6 +58,43 @@ message; `GET /api/outreach/smtp/status` reports connectivity.
   above 5% or a complaint rate above 0.3% pauses it automatically.
 - Soft bounces suppress and terminate an enrollment after 3 occurrences.
 
+## Human approval and the Germany/Austria block
+
+Two checks sit in code on the send path. They apply to everything that sends:
+sequences, the MCP `send_email` and `enroll_leads` tools, and the automation
+actions. An agent cannot skip them, because they run in the server and again in
+the worker just before the message goes out.
+
+**Every cold send needs a person to approve it.** When a send is due (or an
+agent enrols a lead), OpenGTM does not send. It files a pending approval
+instead. An admin reviews it and approves or rejects it. Approving is what
+queues the message. If the message, the recipient or the sequence step changes
+after approval, the approval is withdrawn and the send waits for a new one.
+
+| Endpoint | Role |
+|---|---|
+| `GET /api/outreach/send-approvals?status=pending` | member (also `approved`, `rejected`, `blocked`) |
+| `POST /api/outreach/send-approvals/{id}/approve`, `/reject` with optional `{note}` | admin |
+| `GET/PUT /api/outreach/send-settings` with `{auto_approve_warm}` | member / admin |
+
+**Warm follow-ups can be auto-approved, if you choose.** The setting
+`auto_approve_warm` is off by default. When on, a follow-up step is approved
+automatically only if an earlier step to the same person in the same enrolment
+was already sent. A first message to anyone is never auto-approved, and neither
+is an ad-hoc `send_email`.
+
+**Germany and Austria are refused, with no override.** OpenGTM works out the
+recipient's country from the email domain (`.de`, `.at`), the company's country
+field and the lead's location text. If any of them points to Germany or Austria,
+the send is blocked and the approval shows the reason, for example
+`blocked: DE, consent required (UWG §7)`. There is no setting or role that lifts
+it, and approving a blocked send does nothing. Drafts for those recipients are
+refused when they are created. If no country can be found, the send is allowed
+but marked "country unknown" so you can check it during approval.
+
+Each decision (request, approve, reject, auto-approve, block) is written to the
+governance audit log with the approver's user id and time.
+
 ## Bounces and complaints
 
 Two ingestion paths, both idempotent:
@@ -109,6 +146,9 @@ drafts.** Sending remains an explicit sequence action by an admin.
 
 The MCP `send_email` and `enroll_leads` tools need the `outreach:send` and
 `sequences:enroll` capabilities respectively; `send_email` is admin-only and
-goes through the same suppression, rate-limit and circuit-breaker path. The
+goes through the same suppression, rate-limit and circuit-breaker path. Neither
+tool sends on its own: `enroll_leads` files pending approvals and `send_email`
+answers `skipped` with `skip_reason: approval_pending` until a person approves
+it (see above). The
 legacy `sequencer` and `send_email` automation actions are disabled unless
 `AUTOMATIONS_ALLOW_LEGACY_OUTREACH=1`.

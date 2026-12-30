@@ -74,10 +74,11 @@ type job struct {
 	SendPayload
 	hasEnrollment bool
 	hasLead       bool
+	raw           []byte // the payload as claimed, for the approval gate
 }
 
 func parseJob(raw []byte) (*job, error) {
-	j := &job{}
+	j := &job{raw: raw}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber() // int 5 renders "5", never "5.0"
 	if err := dec.Decode(&j.SendPayload); err != nil {
@@ -90,6 +91,22 @@ func parseJob(raw []byte) (*job, error) {
 	has := func(k string) bool { v, ok := m[k]; return ok && string(bytes.TrimSpace(v)) != "null" }
 	j.hasEnrollment, j.hasLead = has("enrollment_id"), has("lead_id")
 	return j, nil
+}
+
+// candidate is the gate's view of this job, with the recipient and sequence as the
+// handler resolved them (the enrolment's snapshot address, the sequence of its enrolment).
+func (j *job) candidate(to, seqID string, enrollmentID *int, leadID *int32) Candidate {
+	c := j.SendPayload.Candidate()
+	c.ToEmail, c.SequenceID, c.EnrollmentID, c.LeadID = to, seqID, nil, nil
+	if enrollmentID != nil {
+		v := *enrollmentID
+		c.EnrollmentID = &v
+	}
+	if leadID != nil {
+		v := int(*leadID)
+		c.LeadID = &v
+	}
+	return c
 }
 
 type step struct {
@@ -293,6 +310,39 @@ func (h *Handler) run(ctx context.Context, ws string, j *job, cost float64, paid
 		return err
 	}
 	in.ToEmail = to
+
+	// 3b. the gates, re-checked at send time whoever enqueued the job: jurisdiction
+	// (DE/AT refused, no override) and an approved send_approvals row. A job without
+	// approval sends nothing and writes no terminal row, so the approval can enqueue it later.
+	cand := j.candidate(to, seqID, enrollmentID, leadID)
+	var gate Decision
+	if err := h.inWS(ctx, ws, func(tx pgx.Tx) error {
+		var e error
+		gate, e = Admit(ctx, tx, ws, cand, json.RawMessage(j.raw))
+		return e
+	}); err != nil {
+		return err
+	}
+	if !gate.Allow {
+		switch gate.Status {
+		case ApprovalBlocked, ApprovalRejected:
+			reason, enrStatus := "jurisdiction_blocked", "blocked"
+			if gate.Status == ApprovalRejected {
+				reason, enrStatus = "approval_rejected", "rejected"
+			}
+			return h.inWS(ctx, ws, func(tx pgx.Tx) error {
+				if err := outreachstore.InsertTerminal(ctx, tx, in, "skipped", reason, gate.Reason); err != nil {
+					return err
+				}
+				if enrollmentID != nil {
+					return outreachstore.AdvanceEnrollment(ctx, tx, *enrollmentID, outreachstore.Advance{Status: enrStatus, Error: gate.Reason})
+				}
+				return nil
+			})
+		}
+		h.log().Info("outreach send: held for human approval", "workspace", ws, "approval_id", gate.ApprovalID)
+		return nil
+	}
 
 	// render the step (variables default to {"email": to}, a Python quirk kept).
 	subject, bodyHTML := j.Subject, j.BodyHTML

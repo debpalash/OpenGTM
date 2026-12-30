@@ -175,6 +175,7 @@ func RegisterAll(r *httpx.Router, d Deps) {
 	RegisterAutomations(r, d)
 	RegisterWatches(r, d)
 	RegisterOutreach(r, d)
+	RegisterSendApprovals(r, d)
 	RegisterAudiences(r, d)
 	RegisterDestinations(r, d)
 	RegisterGovernance(r, d)

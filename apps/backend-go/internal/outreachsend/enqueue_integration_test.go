@@ -38,6 +38,9 @@ func enqSetup(t *testing.T) *enqEnv {
 	clean := func() {
 		for _, w := range []string{enqWS, enqOther} {
 			_ = tenancy.InWorkspace(e.ctx, pool, w, func(tx pgx.Tx) error {
+				_, _ = tx.Exec(e.ctx, `DELETE FROM send_approvals`)
+				_, _ = tx.Exec(e.ctx, `DELETE FROM governance_audit_events WHERE method='SEND_GATE'`)
+				_, _ = tx.Exec(e.ctx, `DELETE FROM workspace_settings WHERE key='SEND_AUTO_APPROVE_WARM'`)
 				_, _ = tx.Exec(e.ctx, `DELETE FROM outreach_sends`)
 				_, _ = tx.Exec(e.ctx, `DELETE FROM outreach_enrollments`)
 				_, _ = tx.Exec(e.ctx, `DELETE FROM outreach_sequences`)
@@ -88,7 +91,23 @@ func (e *enqEnv) enroll(seq string, lead int, email string, due time.Time) int {
 			e.t.Fatal(err)
 		}
 	})
+	e.approveStep(id)
 	return id
+}
+
+// approveStep files the enrolment's current step for approval and approves it as a human
+// would, so the tests below exercise enqueueing; the gate itself is tested in approval_integration_test.go.
+func (e *enqEnv) approveStep(enrollment int) {
+	e.t.Helper()
+	e.in(enqWS, func(tx pgx.Tx) {
+		if err := outreachsend.RequestEnrollmentApproval(e.ctx, tx, enqWS, enrollment); err != nil {
+			e.t.Fatal(err)
+		}
+		if _, err := tx.Exec(e.ctx, `UPDATE send_approvals SET status='approved', approval_method='human', decided_by_user_id=1, decided_at=now()
+		  WHERE workspace_id=$1 AND enrollment_id=$2 AND status='pending'`, enqWS, int32(enrollment)); err != nil {
+			e.t.Fatal(err)
+		}
+	})
 }
 
 func (e *enqEnv) jobs() []map[string]any {

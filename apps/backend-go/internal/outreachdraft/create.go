@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/jurisdiction"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/ssestream"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/wbcrud"
 )
@@ -164,6 +165,23 @@ func Create(ctx context.Context, tx pgx.Tx, r Request) (*wbcrud.Obj, error) {
 	company := text(or(at(r.Source, "company"), at(c.Person, "company")))
 	if company == "" {
 		return nil, fail("Saved company identity is missing", nil)
+	}
+	// Early warning of the send path's hard jurisdiction stop: a draft to a recipient in
+	// Germany or Austria could never be sent (RULES-OF-ENGAGEMENT FORBIDDEN #2), so none is made.
+	jin := jurisdiction.Input{Email: c.Email}
+	for _, o := range []*wbcrud.Obj{r.Source, c.Person} {
+		if o == nil {
+			continue
+		}
+		for _, k := range []string{"country", "company_country", "hq_country"} {
+			jin.ExtraCountries = append(jin.ExtraCountries, text(at(o, k)))
+		}
+		for _, k := range []string{"location", "address", "city", "state", "hq_location", "headquarters"} {
+			jin.ExtraLocations = append(jin.ExtraLocations, text(at(o, k)))
+		}
+	}
+	if jr := jurisdiction.Resolve(jin); jr.Blocked {
+		return nil, fail("Draft refused, "+jr.Reason, []any{"jurisdiction_blocked"})
 	}
 	hash := ContractHash(r.SourceActionID, c, r.AllowRisky)
 	existing, err := scanRow(tx.QueryRow(ctx, selectDraft+`action_idempotency_key = $2`, r.WorkspaceID, key))

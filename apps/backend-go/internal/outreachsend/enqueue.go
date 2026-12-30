@@ -68,6 +68,15 @@ func EnqueueSend(ctx context.Context, tx pgx.Tx, wsID string, p SendPayload, exe
 	if existing != nil {
 		return false, nil
 	}
+	// The gates: jurisdiction (DE/AT refused) and human approval. Without an approved
+	// send_approvals row nothing is enqueued; the row is created pending for a human.
+	dec, err := Admit(ctx, tx, wsID, p.Candidate(), p)
+	if err != nil {
+		return false, err
+	}
+	if !dec.Allow {
+		return false, nil
+	}
 	_, created, err := queue.EnqueueOnce(ctx, tx, "send", wsID, p, p.IdempotencyKey, executor)
 	return created, err
 }
@@ -84,23 +93,11 @@ func EnqueueDue(ctx context.Context, tx pgx.Tx, wsID, seqID string, limit int, e
 	}
 	n := 0
 	for _, enr := range due {
-		step := enr.CurrentStep
-		var variables map[string]any
-		if enr.LeadID == 0 && enr.PersonID != "" {
-			var raw []byte
-			if err = tx.QueryRow(ctx, `SELECT opengtm_record_flat($1,nullif($2,''),$3)`, wsID, enr.CompanyID, enr.PersonID).Scan(&raw); err != nil {
-				return n, err
-			}
-			if err = json.Unmarshal(raw, &variables); err != nil {
-				return n, err
-			}
-			variables["email"] = enr.ToEmailSnapshot
+		p, err := dueSendPayload(ctx, tx, wsID, seqID, enr)
+		if err != nil {
+			return n, err
 		}
-		ok, err := EnqueueSend(ctx, tx, wsID, SendPayload{
-			CompanyID: enr.CompanyID, PersonID: enr.PersonID, Variables: variables, WorkspaceID: wsID, SequenceID: seqID, EnrollmentID: enr.ID, LeadID: enr.LeadID,
-			StepNumber: step, ToEmail: enr.ToEmailSnapshot,
-			IdempotencyKey: SequenceStepIdem(wsID, seqID, enr.ID, step),
-		}, executor)
+		ok, err := EnqueueSend(ctx, tx, wsID, p, executor)
 		if err != nil {
 			return n, err
 		}
@@ -112,4 +109,26 @@ func EnqueueDue(ctx context.Context, tx pgx.Tx, wsID, seqID string, limit int, e
 		}
 	}
 	return n, nil
+}
+
+// dueSendPayload is the send job payload of an enrolment's current step. A person-flow
+// enrolment (no lead) carries the flattened record as template variables.
+func dueSendPayload(ctx context.Context, tx pgx.Tx, wsID, seqID string, enr outreachstore.Enrollment) (SendPayload, error) {
+	step := enr.CurrentStep
+	var variables map[string]any
+	if enr.LeadID == 0 && enr.PersonID != "" {
+		var raw []byte
+		if err := tx.QueryRow(ctx, `SELECT opengtm_record_flat($1,nullif($2,''),$3)`, wsID, enr.CompanyID, enr.PersonID).Scan(&raw); err != nil {
+			return SendPayload{}, err
+		}
+		if err := json.Unmarshal(raw, &variables); err != nil {
+			return SendPayload{}, err
+		}
+		variables["email"] = enr.ToEmailSnapshot
+	}
+	return SendPayload{
+		CompanyID: enr.CompanyID, PersonID: enr.PersonID, Variables: variables, WorkspaceID: wsID, SequenceID: seqID, EnrollmentID: enr.ID, LeadID: enr.LeadID,
+		StepNumber: step, ToEmail: enr.ToEmailSnapshot,
+		IdempotencyKey: SequenceStepIdem(wsID, seqID, enr.ID, step),
+	}, nil
 }

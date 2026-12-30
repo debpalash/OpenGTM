@@ -9,6 +9,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/autoactions"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailnorm"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachsend"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/outreachstore"
 )
 
@@ -45,8 +46,16 @@ func (p PGOutreachPort) Enroll(ctx context.Context, tx pgx.Tx, ws, seqID string,
 	if leadID < 1 || leadID > 1<<31-1 {
 		return false, nil // not a lead id (the tool resolved no lead for it)
 	}
-	_, created, err := outreachstore.Enroll(ctx, tx, ws, seqID, int(leadID), email, consentSource, p.now())
-	return created, err
+	id, created, err := outreachstore.Enroll(ctx, tx, ws, seqID, int(leadID), email, consentSource, p.now())
+	if err != nil || !created {
+		return created, err
+	}
+	// Enrolment never sends: it files a pending approval for the first step, which a
+	// human must approve (and the DE/AT jurisdiction check runs) before any job exists.
+	if err := outreachsend.RequestEnrollmentApproval(ctx, tx, ws, id); err != nil {
+		return false, err
+	}
+	return created, nil
 }
 
 // QueueSend is actions._act_send_email inside the pipeline transaction, shared

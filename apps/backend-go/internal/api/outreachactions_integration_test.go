@@ -94,7 +94,9 @@ func oactPurge() {
 		`DELETE FROM leads WHERE workspace_id = 'ws-alpha' AND id IN (19, 20)`,
 		`DELETE FROM workspace_settings WHERE workspace_id IN ('ws-alpha','ws-beta')`,
 		`DELETE FROM jobs WHERE type = 'send' AND workspace_id IN ('ws-alpha','ws-beta')`,
-		`DROP TRIGGER IF EXISTS oact_fail_schedule ON outreach_schedules`} {
+		`DROP TRIGGER IF EXISTS oact_fail_schedule ON outreach_schedules`,
+		`DROP TRIGGER IF EXISTS oact_approve_all ON send_approvals`,
+		`DELETE FROM send_approvals WHERE workspace_id IN ('ws-alpha','ws-beta')`} {
 		wcrudOwnerExecQuiet(q)
 	}
 }
@@ -121,6 +123,14 @@ func newOactEnv(t *testing.T, getenv map[string]string, outreach config.Outreach
 		('seq-out-a-01','ws-alpha','Three step cold outreach','primary contract sequence',CAST($1 AS json),'draft',50,9,18,'UTC','legitimate_interest',2,0,false,'2026-08-29 08:00:00+00','2026-08-29 08:00:00+00'),
 		('seq-out-a-02','ws-alpha','Draft without consent','',CAST('[]' AS json),'draft',25,8,17,'Europe/Berlin','',0,0,false,'2026-08-29 07:00:00+00','2026-08-29 07:00:00+00'),
 		('seq-out-b-01','ws-beta','Beta sequence','beta tenant',CAST('[{"step_number": 0, "subject": "Beta intro", "body_html": "<p>Hello from beta.</p>", "delay_hours": 0}]' AS json),'draft',50,9,18,'UTC','consent_contract',0,0,false,'2026-08-29 08:30:00+00','2026-08-29 08:30:00+00')`, oseqStepsA1)
+	// These tests replay the recorded enqueue behaviour of start/execute (counts, dedup, executors). The send gate
+	// files every send for human approval instead; this test-only trigger stands in for a reviewer approving each
+	// request the moment it is filed. Jurisdiction blocks are untouched (they insert as 'blocked'). The gate itself
+	// is covered in internal/outreachsend/approval_integration_test.go.
+	ownerExec(t, `CREATE OR REPLACE FUNCTION oact_approve_all() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+		IF NEW.status = 'pending' THEN NEW.status := 'approved'; NEW.approval_method := 'human'; NEW.decided_by_user_id := 1; NEW.decided_at := now(); END IF;
+		RETURN NEW; END $$`)
+	ownerExec(t, `CREATE TRIGGER oact_approve_all BEFORE INSERT ON send_approvals FOR EACH ROW EXECUTE FUNCTION oact_approve_all()`)
 	for i, en := range oactEnrollments {
 		ownerExec(t, `INSERT INTO outreach_enrollments (id, workspace_id, sequence_id, lead_id, to_email_snapshot, consent_source, consent_at, current_step, status,
 			next_send_at, sent_count, soft_bounce_count, last_sent_at, error) VALUES ($1,$2,$3,$4,$5,$6,'2026-08-29 07:30:00+00',$7,$8,$9::timestamptz,$10,$11,$12::timestamptz,$13)`,

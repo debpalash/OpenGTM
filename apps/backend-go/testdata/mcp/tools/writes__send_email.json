@@ -99,5 +99,6 @@
         }
       ]
     }
-  }
+  },
+  "deviation": "D10: the send gate. Python enqueued the send at once; Go files a pending human approval (and refuses DE/AT) and answers status skipped, skip_reason approval_pending"
 }
