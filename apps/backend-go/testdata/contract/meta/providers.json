@@ -655,7 +655,11 @@
             "contact_person",
             "contact_title",
             "address",
-            "founded_year"
+            "founded_year",
+            "legal_name",
+            "sic_codes",
+            "director_since",
+            "ownership_type"
           ],
           "certification": null,
           "confidence": 0.85,

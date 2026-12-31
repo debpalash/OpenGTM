@@ -17,7 +17,7 @@ ceiling and exports. Read the [shared setup and compliance notes](README.md) fir
    Enrichment** inside that client's workspace so spend stays attributable.
 4. **Build from a template.** **Templates, Use template**: `it-services-india-directory`,
    `india-startup-market-map`, `saas-buyers-review-sites`, `d2c-brands-shopify`,
-   `hiring-signals-radar` and others cover common list types (19 recipes).
+   `hiring-signals-radar` and others cover common list types (20 recipes).
 5. **Import the client's existing list.** On **Companies** use import to bring in
    a CSV; a Clay export is detected and mapped, and the preview keeps import and
    enrichment as separate actions.

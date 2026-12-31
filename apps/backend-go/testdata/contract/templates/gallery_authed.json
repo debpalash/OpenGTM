@@ -281,6 +281,19 @@
           "slug": "tech-stack-mapping"
         },
         {
+          "category": "signals",
+          "column_types": {
+            "lead_field": 2,
+            "research": 1,
+            "waterfall": 6
+          },
+          "columns_count": 9,
+          "description": "Find long-established UK companies whose longest-serving director may be planning a handover: company age, director tenure, ownership and industry code from Companies House, with one cited research note.",
+          "icon": "building-2",
+          "name": "UK succession signals",
+          "slug": "uk-owner-succession"
+        },
+        {
           "category": "outbound",
           "column_types": {
             "formula": 1,
@@ -295,7 +308,7 @@
           "slug": "webhook-export-pipeline"
         }
       ],
-      "total": 19
+      "total": 20
     },
     "headers": {
       "content-type": "application/json"

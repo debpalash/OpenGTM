@@ -16,8 +16,8 @@ func TestEveryRecipeColumnPassesNormalize(t *testing.T) {
 		t.Fatal(err)
 	}
 	all, _ := reg.Recipes("")
-	if len(all) != 19 {
-		t.Fatalf("recipes = %d, want 19", len(all))
+	if len(all) != 20 {
+		t.Fatalf("recipes = %d, want 20", len(all))
 	}
 	for _, rc := range all {
 		var wb struct {

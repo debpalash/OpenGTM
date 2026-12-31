@@ -244,7 +244,7 @@ func TestEveryShippedRecipeInstantiates(t *testing.T) {
 	e := newTplEnv(t, nil)
 	reg, _ := wbregistry.Load()
 	all, _ := reg.Recipes("")
-	if len(all) != 19 {
+	if len(all) != 20 {
 		t.Fatalf("recipes = %d", len(all))
 	}
 	for _, rc := range all {

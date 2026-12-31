@@ -825,7 +825,11 @@
         "contact_person",
         "contact_title",
         "address",
-        "founded_year"
+        "founded_year",
+        "legal_name",
+        "sic_codes",
+        "director_since",
+        "ownership_type"
       ],
       "confidence": 0.85,
       "required_checks": [
@@ -2860,6 +2864,101 @@
               "output_format": "text",
               "prompt": "ROLE: You reconcile technographic data.\nCONTEXT: Website scan found: {technologies}. Job-post research found: {tech_research}.\nTASK: Merge both lists into one deduplicated technology list, keeping only entries that appear plausible for this company. Drop INSUFFICIENT_DATA markers.\nFORMAT: Comma-separated list, alphabetical.\nFALLBACK: If both inputs are empty, output INSUFFICIENT_DATA.",
               "width": 260
+            }
+          ]
+        }
+      },
+      {
+        "slug": "uk-owner-succession",
+        "name": "UK succession signals",
+        "description": "Find long-established UK companies whose longest-serving director may be planning a handover: company age, director tenure, ownership and industry code from Companies House, with one cited research note.",
+        "category": "signals",
+        "icon": "building-2",
+        "workbook": {
+          "description": "Add UK company names as rows and connect a free Companies House API key. Compare Registered name with Company first: the register is searched by name. The research column looks for a published succession, sale or leadership event and never infers one from age or tenure alone.",
+          "columns": [
+            {
+              "id": "company",
+              "name": "Company",
+              "type": "lead_field",
+              "lead_field": "company",
+              "width": 200
+            },
+            {
+              "id": "website",
+              "name": "Website",
+              "type": "lead_field",
+              "lead_field": "website",
+              "width": 200
+            },
+            {
+              "id": "registered_name",
+              "name": "Registered name",
+              "type": "waterfall",
+              "target_field": "legal_name",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 220
+            },
+            {
+              "id": "founded",
+              "name": "Founded",
+              "type": "waterfall",
+              "target_field": "founded_year",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 110
+            },
+            {
+              "id": "director",
+              "name": "Longest-serving director",
+              "type": "waterfall",
+              "target_field": "contact_person",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 220
+            },
+            {
+              "id": "director_since",
+              "name": "Director since",
+              "type": "waterfall",
+              "target_field": "director_since",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 140
+            },
+            {
+              "id": "ownership",
+              "name": "Controlled by",
+              "type": "waterfall",
+              "target_field": "ownership_type",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 140
+            },
+            {
+              "id": "sic",
+              "name": "SIC codes",
+              "type": "waterfall",
+              "target_field": "sic_codes",
+              "waterfall": [
+                "companies_house"
+              ],
+              "width": 160
+            },
+            {
+              "id": "succession_note",
+              "name": "Succession note (cited)",
+              "type": "research",
+              "output_format": "text",
+              "max_steps": 4,
+              "prompt": "ROLE: You are a researcher checking for ownership or leadership change.\nCONTEXT: Company: {company}. Website: {website}. Registered name: {registered_name}. Founded: {founded}. Longest-serving director: {director}, since {director_since}. Controlled by: {ownership}.\nTASK: Find the most recent published event about who runs or owns this company: a retirement, a handover, a new managing director, a sale or an investment. Report the event, its date, and the source URL. Only report events you actually found, and never infer a wish to retire or sell from the company's age, a director's tenure or a person's age.\nFORMAT: One line \u2014 'EVENT \u2014 DATE \u2014 SOURCE'.\nFALLBACK: If you find no dated event, or the registered name is a different company, output INSUFFICIENT_DATA.",
+              "width": 340
             }
           ]
         }
