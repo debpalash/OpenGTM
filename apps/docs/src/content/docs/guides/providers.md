@@ -47,7 +47,7 @@ API key at the vendor's direct price. Keys go in **Settings → Enrichment** (da
 | `bettercontact_email` | email, asynchronous ([docs](https://doc.bettercontact.rocks/)) | `BETTERCONTACT_API_KEY` | | plan-dependent |
 | `bettercontact_phone` | phone, asynchronous | `BETTERCONTACT_API_KEY` | | plan-dependent |
 | `thecompaniesapi_company` | company size, description ([docs](https://www.thecompaniesapi.com/api/authentication)) | `THECOMPANIESAPI_API_KEY` | | plan-dependent |
-| `companies_house` | UK register firmographics | `COMPANIES_HOUSE_API_KEY` | free | $0 |
+| `companies_house` | UK register firmographics: registered name, founded year, SIC codes, current directors and owners, longest-serving director's start date (`director_since`), and whether individuals or companies control it (`ownership_type`) | `COMPANIES_HOUSE_API_KEY` | free | $0 |
 | `mca_registry` | India MCA register | `DATA_GOV_IN_KEY` | free | $0 |
 
 The `leadmagic_*`, `prospeo_mobile`, `anymail_finder_*`, `bouncer_verify`,

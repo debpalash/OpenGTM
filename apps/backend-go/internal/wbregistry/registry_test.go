@@ -54,8 +54,8 @@ func TestRecipeOrderPreserved(t *testing.T) {
 		// python loads yaml files sorted by filename; slug order follows file order
 		t.Logf("slugs not alphabetical (file order): %v", slugs)
 	}
-	if len(slugs) != 19 {
-		t.Errorf("recipes = %d, want 19", len(slugs))
+	if len(slugs) != 20 {
+		t.Errorf("recipes = %d, want 20", len(slugs))
 	}
 	var cats []string
 	if err := orderedKeys(r.RecipeCategories(), &cats); err != nil {

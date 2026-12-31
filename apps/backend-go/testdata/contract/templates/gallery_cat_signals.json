@@ -74,9 +74,22 @@
           "icon": "briefcase",
           "name": "Job-board intent (India)",
           "slug": "job-board-intent-india"
+        },
+        {
+          "category": "signals",
+          "column_types": {
+            "lead_field": 2,
+            "research": 1,
+            "waterfall": 6
+          },
+          "columns_count": 9,
+          "description": "Find long-established UK companies whose longest-serving director may be planning a handover: company age, director tenure, ownership and industry code from Companies House, with one cited research note.",
+          "icon": "building-2",
+          "name": "UK succession signals",
+          "slug": "uk-owner-succession"
         }
       ],
-      "total": 3
+      "total": 4
     },
     "headers": {
       "content-type": "application/json"

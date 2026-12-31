@@ -90,7 +90,8 @@
   "fields": {
    "company_number": "07654321",
    "company_status": "active",
-   "decision_makers": "[{\"name\": \"LOVELACE, Ada\", \"title\": \"Director\", \"role\": \"director\", \"source\": \"officer\", \"appointed_on\": \"2012-01-02\"}, {\"name\": \"OLD, Bob\", \"title\": \"Director\", \"role\": \"director\", \"source\": \"officer\", \"appointed_on\": \"2011-01-01\"}, {\"name\": \"Ada Lovelace\", \"title\": \"Beneficial Owner\", \"role\": \"beneficial-owner\", \"source\": \"psc\", \"appointed_on\": \"2016-04-06\"}]",
+   "director_since": "2012-01-02",
+   "decision_makers": "[{\"name\": \"LOVELACE, Ada\", \"title\": \"Director\", \"role\": \"director\", \"source\": \"officer\", \"appointed_on\": \"2012-01-02\"}, {\"name\": \"Ada Lovelace\", \"title\": \"Beneficial Owner\", \"role\": \"beneficial-owner\", \"source\": \"psc\", \"appointed_on\": \"2016-04-06\"}]",
    "contact_person": "LOVELACE, Ada",
    "contact_title": "Director"
   },

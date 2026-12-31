@@ -1,6 +1,6 @@
 ---
 title: Template gallery
-description: Nineteen validated workbook recipes you can instantiate in one call, plus reusable column chains.
+description: Twenty validated workbook recipes you can instantiate in one call, plus reusable column chains.
 sidebar:
   order: 11
 ---
@@ -33,7 +33,7 @@ Shipped recipes: `backfill-missing-fields`, `cold-email-personalization`,
 `india-startup-market-map`, `it-services-india-directory`,
 `job-board-intent-india`, `pre-call-account-briefs`,
 `saas-buyers-review-sites`, `saas-founders-india`, `tech-stack-mapping`,
-`webhook-export-pipeline`.
+`uk-owner-succession`, `webhook-export-pipeline`.
 
 Recipes may only use the `webhook`, `crm` and `sequencer` output destinations.
 

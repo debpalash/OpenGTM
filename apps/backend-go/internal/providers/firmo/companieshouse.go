@@ -86,8 +86,15 @@ func (p companiesHouse) run(ctx context.Context, c *http.Client, k, company stri
 		return providers.Output{}, err
 	}
 	number := cleanStr(pm)
-	officers := p.items(ctx, h, number, "/officers")
-	pscs := p.items(ctx, h, number, "/persons-with-significant-control")
+	// A column for one of the profile's or one list's own facts needs no other
+	// list: the API allows 600 requests per five minutes.
+	var officers, pscs chList
+	if f := in.Field; f != "legal_name" && f != "sic_codes" && f != "ownership_type" {
+		officers = p.items(ctx, h, number, "/officers")
+	}
+	if f := in.Field; f != "legal_name" && f != "sic_codes" && f != "director_since" {
+		pscs = p.items(ctx, h, number, "/persons-with-significant-control")
+	}
 	if cerr := ctx.Err(); cerr != nil {
 		return providers.Output{}, cerr
 	}
@@ -163,25 +170,34 @@ func (p companiesHouse) resolve(ctx context.Context, h chClient, company string)
 	return chosen, nil
 }
 
+// chList is one page of a company's officers or persons with significant
+// control. complete is false when the register holds more than the page.
+type chList struct {
+	items    []any
+	complete bool
+}
+
 // items is _fetch_officers / _fetch_psc: any failure is an empty list.
-func (p companiesHouse) items(ctx context.Context, h chClient, number, suffix string) []any {
+func (p companiesHouse) items(ctx context.Context, h chClient, number, suffix string) chList {
 	if number == "" {
-		return nil
+		return chList{}
 	}
 	resp, err := h.get(ctx, "/company/"+number+suffix, [][2]string{{"items_per_page", "35"}})
 	if err != nil || resp.Status != 200 {
-		return nil
+		return chList{}
 	}
 	data, err := providers.ParseJSON(resp.Body)
 	if err != nil {
-		return nil
+		return chList{}
 	}
 	v, err := get(orEmpty(data), "items")
 	if err != nil || !providers.Truthy(v) {
-		return nil
+		return chList{}
 	}
 	l, _ := v.([]any)
-	return l
+	total, _ := get(data, "total_results")
+	n, known := total.(int64)
+	return chList{items: l, complete: !known || n <= int64(len(l))}
 }
 
 func chFlattenAddress(addr any) string {
@@ -198,7 +214,7 @@ func chFlattenAddress(addr any) string {
 	return strings.Join(parts, ", ")
 }
 
-func chFields(profile any, officers, pscs []any) (*fields, error) {
+func chFields(profile any, officers, pscs chList) (*fields, error) {
 	out := newFields()
 	g := func(k string) any { v, _ := get(profile, k); return v }
 	number := cleanStr(g("company_number"))
@@ -225,7 +241,19 @@ func chFields(profile any, officers, pscs []any) (*fields, error) {
 		out.Set("registered_address", address)
 		out.Set("address", address)
 	}
-	dms, err := chDecisionMakers(officers, pscs)
+	if name := cleanStr(g("company_name")); name != "" {
+		out.Set("legal_name", name)
+	}
+	if codes := chSICCodes(g("sic_codes")); codes != "" {
+		out.Set("sic_codes", codes)
+	}
+	if since := chDirectorSince(officers); since != "" {
+		out.Set("director_since", since)
+	}
+	if kind := chOwnershipType(pscs); kind != "" {
+		out.Set("ownership_type", kind)
+	}
+	dms, err := chDecisionMakers(officers.items, pscs.items)
 	if err != nil {
 		return nil, err
 	}
@@ -239,6 +267,83 @@ func chFields(profile any, officers, pscs []any) (*fields, error) {
 		}
 	}
 	return out, nil
+}
+
+// chSICCodes joins the company's own industry codes (UK SIC 2007).
+func chSICCodes(v any) string {
+	list, _ := v.([]any)
+	var codes []string
+	for _, c := range list {
+		if s := cleanStr(c); s != "" {
+			codes = append(codes, s)
+		}
+	}
+	return strings.Join(codes, ", ")
+}
+
+// chAppointed is the date an officer has served since. Appointments from before
+// 1992 may carry only the date they were made before, so the real one is older.
+func chAppointed(m map[string]any) string {
+	if on := cleanStr(m["appointed_on"]); on != "" {
+		return on
+	}
+	return cleanStr(m["appointed_before"])
+}
+
+// chDirectorSince is the appointment date of the longest-serving current
+// director. It is left out when the page does not hold every officer, because
+// one who has served longer could be on the next.
+func chDirectorSince(officers chList) string {
+	if !officers.complete {
+		return ""
+	}
+	first := ""
+	for _, o := range officers.items {
+		m, _ := o.(map[string]any)
+		role := cleanStr(m["officer_role"])
+		// A managing officer's date is when the register was told, not when they started.
+		if !chDirectorRoles[role] || role == "managing-officer" || cleanStr(m["resigned_on"]) != "" {
+			continue
+		}
+		// ISO dates sort as text.
+		if since := chAppointed(m); since != "" && (first == "" || since < first) {
+			first = since
+		}
+	}
+	return first
+}
+
+// chOwnershipType says who holds the company's registered control: "individuals",
+// "companies" or "mixed". It is empty when the register names nobody, when a
+// holder's kind is not given, and when the page does not hold every one.
+func chOwnershipType(pscs chList) string {
+	if !pscs.complete {
+		return ""
+	}
+	people, companies := false, false
+	for _, p := range pscs.items {
+		m, _ := p.(map[string]any)
+		if cleanStr(m["ceased_on"]) != "" {
+			continue
+		}
+		switch kind := cleanStr(m["kind"]); {
+		case strings.HasPrefix(kind, "individual-"), strings.HasPrefix(kind, "super-secure-"):
+			people = true
+		case strings.HasPrefix(kind, "corporate-entity-"), strings.HasPrefix(kind, "legal-person-"):
+			companies = true
+		default:
+			return ""
+		}
+	}
+	switch {
+	case people && companies:
+		return "mixed"
+	case people:
+		return "individuals"
+	case companies:
+		return "companies"
+	}
+	return ""
 }
 
 func chRoleLabel(role string) string {
@@ -274,9 +379,8 @@ func chDecisionMakers(officers, pscs []any) ([]jo, error) {
 		people = append(people, e)
 	}
 	type dir struct {
-		m      map[string]any
-		active bool
-		appt   string
+		m    map[string]any
+		appt string
 	}
 	var dirs []dir
 	for _, o := range officers {
@@ -284,17 +388,13 @@ func chDecisionMakers(officers, pscs []any) ([]jo, error) {
 		if !ok {
 			return nil, attrErr(o)
 		}
-		if chDirectorRoles[cleanStr(m["officer_role"])] {
-			dirs = append(dirs, dir{m, cleanStr(m["resigned_on"]) == "", cleanStr(m["appointed_on"])})
+		// Someone who resigned decides nothing any more, like a ceased owner below.
+		if chDirectorRoles[cleanStr(m["officer_role"])] && cleanStr(m["resigned_on"]) == "" {
+			dirs = append(dirs, dir{m, chAppointed(m)})
 		}
 	}
-	// sort key (not active, appointed_on): active first, then by date; stable.
-	sort.SliceStable(dirs, func(i, j int) bool {
-		if dirs[i].active != dirs[j].active {
-			return dirs[i].active
-		}
-		return dirs[i].appt < dirs[j].appt
-	})
+	// Longest-serving first; stable.
+	sort.SliceStable(dirs, func(i, j int) bool { return dirs[i].appt < dirs[j].appt })
 	for _, d := range dirs {
 		role := cleanStr(d.m["officer_role"])
 		if role == "" {
